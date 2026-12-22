@@ -136,8 +136,8 @@ export function install(app) {
     panel.classList.remove('hidden');
     stage.classList.add('is-learning');
   }
-  const learning = installLearning(app, { level: teacher.level, setLevel: teacher.setLevel, steps: () => getStory(), touring: () => teacher.subject.touring }, {
-    open: openPanel, show, close: closeLesson,
+  const learning = installLearning(app, { level: teacher.level, setLevel: teacher.setLevel, steps: () => getStory() }, {
+    open: openPanel, show, close: closeLesson, point: (ids) => { emphasise(ids, 0x2f86ff); teacher.fly(ids); },
     /** Words and buttons under the answers. */
     say(text, buttons) { const said = Object.assign(document.createElement('div'), { className: 'lesson-said' }); said.append(Object.assign(document.createElement('p'), { textContent: text })); $('lessonExtra').append(said); $('lessonActions').replaceChildren(...buttons); buttons[0]?.focus({ preventScroll: true }); },
   });

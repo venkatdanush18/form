@@ -151,6 +151,49 @@ def support(text: str, sentences: list[tuple[str, object]], name: str) -> dict |
     return best
 
 
+# Words that say what a part does or is for. A sentence without one ("The hub is black") fits too many parts to be asked about.
+_VERBS = (
+    r"absorb|allow|attach|beat|burn|carr|catch|chang|circulat|collect|compress|connect|contain|control|conver|cool|cover|creat|cut|deliver|digest|direct|driv(?!e\b)|exchang|feed|fill|filter|generat|grip|guid|heat|hold|"
+    r"insulat|join|keep|lift|link|lower|lubricat|measur|mix|open|pass|prevent|produc|protect|provid|pull|pump|push|rais|receiv|reduc|regulat|releas|remov|resist|rotat|seal|send|separat|show|slow|spin|squeez|start|steer|stop|stor|"
+    r"support|suspend|swing|transfer|transform|transmit|transport|turn"
+)
+# "The kidneys filter…", "A chain is used to transmit…", "The heart works by pumping…". "The door is opened" says nothing about the door.
+DOES = re.compile(rf"^(?:'s? \w+)?\s*(?:(?:also|then|usually|often|normally|mainly|both|can|may|will|works? by|is used|are used|used)\s+){{0,2}}(?:to\s+)?(?:{_VERBS})(?:e|es|s|ies|y|ts?|ing)?\b(?!\s+(?:is|are|was|were)\b)", re.I)
+VAGUE = re.compile(r"^(?:it|its|this|these|those|they|their|he|she|his|her|such|however|also|but|and|or|then|for example|in this|another|other|some|both|as such|here|there)\b", re.I)
+
+
+def _whole(name: str) -> re.Pattern:
+    """Finds a part by its whole name, in the singular or the plural. A left lung is found as a lung."""
+    plain = re.sub(r"^(?:left|right|front|rear|upper|lower)\s+|\s+\d+$", "", name.strip(), flags=re.I)
+    words = [re.escape(word) for word in re.split(r"[\s\-]+", re.sub(r"(?<=[^s])s$", "", plain)) if word]
+    return re.compile(r"\b" + r"[\s\-]+".join(words) + r"(?:e?s)?\b", re.I)
+
+
+def facts(sentences: list[tuple[str, object]], names: list[str], each: int = 2) -> dict[str, list[dict]]:
+    """Whole sentences from the articles that say what a part does. A student is only tested on these, never on the model's own words."""
+    tidy = [(re.sub(r"\s+", " ", re.sub(r"\s*\([^()]*\)", "", sentence)).strip(), document) for sentence, document in sentences]
+    tidy = [(text, document) for text, document in tidy if 8 <= len(text.split()) <= 38 and text[:1].isupper() and text[-1:] in ".!" and not VAGUE.match(text) and not re.search(r"\b(?:was|were|had)\b", text)]
+    found: dict[str, list[dict]] = {}
+    for name in dict.fromkeys(names):
+        whole, rated = _whole(name), []
+        for order, (text, document) in enumerate(tidy):
+            at = whole.search(text)
+            # The part has to be what the sentence is about, so it is near the beginning and what it does comes straight after.
+            if at and at.start() <= 60 and DOES.match(text[at.end():]):
+                rated.append((at.start() > 25, order, {"text": text, "title": document.title, "url": document.url}))
+        if rated:
+            found[name] = [item[2] for item in sorted(rated, key=lambda item: item[:2])][:each]
+    return found
+
+
+def facts_about(name: str, parts: list[str]) -> dict[str, dict]:
+    """The facts for each part, and how often the articles talk about it: that shows which parts matter most."""
+    documents = research.collect(name, "").documents
+    text = " ".join(document.text for document in documents)
+    told = {part: len(_whole(part).findall(text)) for part in dict.fromkeys(parts)}
+    return {"facts": facts([(sentence, document) for document in documents for sentence in research.split_sentences(document.text)], [part for part in told if told[part]]), "told": {part: times for part, times in told.items() if times}}
+
+
 def check(raw: dict, names: list[str], sentences: list[tuple[str, object]], name: str, complete: bool = True) -> dict:
     """Drop anything about parts that do not exist, repeats and empty text. Attach sources."""
     known, steps, seen, free = {_same(item): item for item in reversed(names)}, [], set(), not complete or len(names) < ENOUGH

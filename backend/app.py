@@ -20,7 +20,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 from collections import OrderedDict
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import JSONResponse, FileResponse, Response
@@ -1158,6 +1158,11 @@ class LessonPart(BaseModel):
     role: str = Field(default="", max_length=300)
 
 
+class FactsRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=90)
+    parts: list[Annotated[str, Field(min_length=2, max_length=90)]] = Field(default_factory=list, max_length=500)
+
+
 class LessonRequest(BaseModel):
     name: str = Field(min_length=1, max_length=90)
     complete: bool = False  # True when the model's parts are a full plan of the object, not what an artist chose to make
@@ -1238,6 +1243,12 @@ def _read_subject(request: SubjectRequest) -> dict:
 async def read_subject(request: SubjectRequest) -> dict:
     """What a name means, what kind of thing it is, and for a place its history and contents."""
     return await asyncio.to_thread(_read_subject, request)
+
+
+@app.post("/api/facts")
+async def read_facts(request: FactsRequest) -> dict:
+    """Article sentences that say what each part does, to test a student on. No AI takes part in this."""
+    return await asyncio.to_thread(teacher.facts_about, request.name, request.parts)
 
 
 @app.post("/api/lesson")

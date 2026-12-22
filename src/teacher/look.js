@@ -28,6 +28,7 @@ export class Look {
     this.plain = new Map();
     this.variants = new Map();
     this.helpers = [];
+    this.raised = new Map(); // meshes drawn after the faded ones, with their own order
     this.focus = null; // { ids, tint, keep }: keep is how visible the other parts stay
     this.inside = 'solid'; // solid, glass or cut
     this.cutAxis = 2;
@@ -43,6 +44,8 @@ export class Look {
 
   clear() {
     for (const [mesh, material] of this.plain) mesh.material = material;
+    for (const [mesh, order] of this.raised) mesh.renderOrder = order;
+    this.raised.clear();
     this.plain.clear();
     for (const material of this.variants.values()) material.dispose();
     this.variants.clear();
@@ -77,6 +80,8 @@ export class Look {
       if (!this.variants.has(key)) {
         const next = material.clone();
         if (bright && next.emissive) { next.emissive.setHex(this.focus.tint); next.emissiveIntensity = 0.35; }
+        // Drawn after the faded parts, or many thin layers in front would hide a small part completely.
+        if (bright && opacity === 1 && !cut) next.transparent = true;
         if (opacity < 1) { next.transparent = true; next.opacity = (material.opacity ?? 1) * opacity; next.depthWrite = false; }
         if (cut) { next.clippingPlanes = [this.plane]; next.clipShadows = true; next.side = THREE.DoubleSide; }
         this.variants.set(key, next);
@@ -91,6 +96,7 @@ export class Look {
         this.plain.set(mesh, mesh.material);
         const source = [mesh.material].flat()[0];
         mesh.material = Array.isArray(mesh.material) ? mesh.material.map((item) => variant(item, opacity, bright)) : variant(mesh.material, opacity, bright);
+        if (bright && opacity === 1 && !cut) { this.raised.set(mesh, mesh.renderOrder); mesh.renderOrder += 5; }
         if (cut && opacity > 0.5 && part.userHidden !== true) this.capHelpers(mesh, order);
         if (cut && opacity > 0.5 && mesh === meshes[0] && !part.userHidden) this.cap(source, order, bright);
       }

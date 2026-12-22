@@ -56,3 +56,8 @@
 .how-panel .check-box p.check-ask { margin-top: 0; font-weight: 600; color: #f3f8ff; }
 .lesson-said { margin-top: 12px; }
 .lesson-said p { margin-bottom: 12px; }
+
+/* A session that follows the student */
+.lesson-panel .learn-why { margin: 10px 0; padding: 8px 12px; border-radius: 12px; background: var(--fill); font-size: 13px; }
+.lesson-panel .learn-fact { margin: 10px 0 4px; }
+.learn-source { display: block; margin-top: 8px; opacity: .85; }
