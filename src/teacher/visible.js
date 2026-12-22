@@ -11,7 +11,7 @@ export class Visible {
   look(width, height, through) {
     const { app } = this, now = performance.now();
     this.through = through;
-    if (through || now - this.at < 450) return false;
+    if (now - this.at < 450) return false;
     const key = [...app.camera.matrixWorld.elements, ...app.modelRoot.matrixWorld.elements, app.apart(), app.moving() ? now : 0, app.components.filter((part) => !part.userHidden).length, width, height].map((value) => Number(value).toFixed(3)).join();
     this.at = now;
     if (key === this.key) return false;
@@ -69,6 +69,13 @@ export class Visible {
       if (this.pixels[at] + (this.pixels[at + 1] << 8) === wanted) return true;
     }
     return false;
+  }
+
+  /** The part at this place on screen, as it was when the picture was last taken. */
+  partAt(x, y) {
+    if (!this.pixels || !this.numbers || x < 0 || y < 0 || x >= 1 || y >= 1) return null;
+    const at = (Math.floor((1 - y) * this.target.height) * WIDE + Math.floor(x * WIDE)) * 4, number = this.pixels[at] + (this.pixels[at + 1] << 8);
+    return number ? this.app.components[number - 1] || null : null;
   }
 
   forget() { this.key = ''; this.at = -1e9; this.numbers = null; }

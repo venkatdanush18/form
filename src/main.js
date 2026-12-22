@@ -5949,6 +5949,7 @@ upgrades = installUpgrades({
   },
   setVoicePace(value) { voicePace = value; if (voiceAudio) voiceAudio.playbackRate = value; },
   components, geometryById, artistMoves, restArtistClips, info: () => projectInfo, selected: () => selectedId, xray: () => xrayEnabled,
+  handsOn: () => !$('#gestureHud').classList.contains('hidden'), nightFrom: () => (look ? look.nightFrom() : 1),
   moving: () => engineMotion, setMotion, explode: setExploded, closePart: closePartView, closeGuide: () => showHowPanel(false),
   guideSteps: guideStepsForCurrentModel, guideIndex: () => guideStep, showStep: updateGuide,
   speak: speakVoice, stopSpeaking: stopVoicePlayback, toast: showToast, status: updateStatus,

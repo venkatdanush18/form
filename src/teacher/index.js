@@ -164,7 +164,7 @@ export function installTeacher(app, mechanism) {
     labels.guesses = false;
     showLabels();
     const sure = app.components.some((part) => !isGuess(part) && !isUnknown(part));
-    app.toast(!labels.on ? 'Part names off' : guessed ? `${sure ? 'Certain part names on' : 'No part name is certain here'}. Press Labels again to see the guesses.` : 'Part names on');
+    app.toast(!labels.on ? 'Part names off. Point at a part to see its name.' : guessed ? `${sure ? 'Certain part names on' : 'No part name is certain here'}. Press Labels again to see the guesses.` : 'Main part names on');
   }
   function toggleInside() { const open = insideBar.classList.toggle('hidden'); insideButton.setAttribute('aria-expanded', String(!open)); if (!open && look.inside === 'solid') setInside('glass'); }
   showLabels();

@@ -11,6 +11,8 @@
 .look-name { position: absolute; top: 122px; left: 50%; display: grid; justify-items: center; transform: translateX(-50%); color: #fff; font-family: var(--display-font); font-weight: 800; line-height: .86; letter-spacing: -.055em; white-space: nowrap; transition: left .35s, opacity .4s; }
 .experience[data-view='hologram'] .look-name { opacity: .16; }
 .experience[data-view='both'] .look-name { opacity: .6; }
+/* The big name steps back while part names are shown. */
+.experience:has(.part-labels:not([hidden], .is-one)) .look-name { opacity: .22; }
 .experience.no-model .look-name { top: 15%; opacity: 1; }
 .experience.no-model .look-ellipse { display: none; }
 .look .scene-effects, .look .hologram-overlay, .look .scene-caption, .look .model-chip, .look .empty-project { display: none !important; }
@@ -116,7 +118,7 @@
 .look .more-controls #hologramButton { display: none; }
 
 /* Panels: white glass with dark blue text */
-.look :is(.app-sidebar, .more-controls, .parts-drawer, .part-panel, .how-panel, .lesson-panel, .gesture-hud, .heart-flow-legend, .import-toast, .inside-bar, .focus-label, .part-label, #projectOverlay .project-dialog, .share-dialog, .look-guide-card, .name-suggestions) {
+.look :is(.app-sidebar, .more-controls, .parts-drawer, .part-panel, .how-panel, .lesson-panel, .gesture-hud, .heart-flow-legend, .import-toast, .inside-bar, #projectOverlay .project-dialog, .share-dialog, .look-guide-card, .name-suggestions) {
   --ink: #08275c; --soft: #35547f; --mute: #4a6890; --cyan-bright: #0b4fc0; --line: rgb(11 79 192 / .16);
   --fill: rgb(20 99 224 / .07); --fill-hover: rgb(20 99 224 / .15); --fill-line: rgb(20 99 224 / .2); --tint: #1463e0; --tint-line: #1463e0; --glass-line: #fff;
   color-scheme: light; border: 1.5px solid #fff; background: linear-gradient(140deg, rgb(255 255 255 / .97), rgb(236 244 255 / .92)); box-shadow: 0 24px 60px #04153a40; color: var(--ink);
@@ -161,13 +163,16 @@
 .look .heart-flow-legend { top: 150px; right: auto; left: 28px; }
 .look .import-toast { z-index: 20; color: var(--ink); }
 .look .import-toast.error { background: #fff0ed; color: #8a2414; }
-.look .part-label { background: #fff; color: #0b3f9c; font-weight: 600; box-shadow: 0 4px 14px #04153a33; }
-.look .part-label.is-inside { color: #35547f; }
-.look .part-label:hover { background: #e6f0ff; }
-.look .part-labels path { stroke: #0b4fc0; }
-.look .part-labels circle { fill: #0b4fc0; stroke: #fff; }
-.experience[data-view='hologram'] .part-labels path { stroke: #fff; }
-.experience[data-view='hologram'] .part-labels circle { fill: #fff; stroke: #0b4fc0; }
+.look .focus-label { display: none; }
+.look .part-label { max-width: 260px; min-height: 0; padding: 2px 0; border: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; color: #061c44; font-size: 17px; font-weight: 600; letter-spacing: -.01em; text-shadow: 0 0 3px #fffc, 0 0 12px #fffc, 0 0 22px #fff9; }
+.look .part-label:hover { background: none; text-decoration: underline; text-underline-offset: 4px; }
+.look .part-label.is-inside { color: #061c44; font-weight: 500; }
+.look .part-label.is-night { color: #fff; text-shadow: 0 0 10px #020b24, 0 0 4px #020b24; }
+.look .part-labels path { stroke: #061c44; stroke-width: 1; opacity: .75; }
+.look .part-labels circle { fill: #fff; stroke: #061c44; }
+.look .part-labels path.is-night { stroke: #fff; }
+.look .is-narrow .part-label { max-width: 130px; font-size: 14px; }
+.look .control-button[hidden], .look #projectOverlay button[hidden] { display: none; }
 
 /* Menu */
 .look .app-sidebar { inset: 12px auto 12px 12px; width: 252px; padding: 22px 12px 14px; overflow-y: auto; visibility: hidden; transform: translateX(-110%); transition: transform .3s, visibility 0s .3s; }

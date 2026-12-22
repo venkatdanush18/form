@@ -61,6 +61,10 @@ export function installLook(app) {
   const extras = make('<div class="look-extras"></div>');
   stage.append(extras);
   extras.append($('explainerVideoButton'), document.querySelector('.control-more'));
+  // Buttons that do not help yet stay out of sight. Remove a line here when its feature works.
+  $('explainerVideoButton').hidden = true; // the narration it needs times out; the new video maker replaces it
+  $('generateReferenceImageButton').hidden = true; // uses a paid image service, and FORM should cost nothing
+  $('checkHunyuanButton').hidden = true; // does the same as Check, just above it
   const video = $('explainerVideoButton').querySelector('span');
   const shorten = () => { if (video.textContent === 'Make explainer video') video.textContent = 'Make video'; };
   shorten();
@@ -197,9 +201,11 @@ export function installLook(app) {
     /** A panel on the right was opened or closed. */
     refit: () => requestAnimationFrame(place),
     setView, view: () => views.view, paint: (...rest) => views.paint(...rest), home,
+    /** Everything right of this part of the width is the dark room. */
+    nightFrom: () => views.split,
     /** The camera was pointed somewhere new. */
     framed() { settle = 2; },
-    modelChanged(ready) { open = ready; views.forget(); settle = 2; writeName(); home.show(!ready); if (ready) guide.modelReady(); },
+    modelChanged(ready) { open = ready; views.forget(); settle = 2; writeName(); $('exportStepButton').hidden = !app.info()?.assembly?.step; home.show(!ready); if (ready) guide.modelReady(); },
     render(delta) { follow(delta); drawLine(views.render(delta)); },
   };
 }
