@@ -8,7 +8,7 @@ const { lessonNames, writtenLesson } = await import('../src/teacher/lessons.js')
 const { chain, carried } = await import('../src/teacher/pass.js');
 const { watchLine } = await import('../src/teacher/subject.js');
 
-const text = fs.readFileSync(new URL('../backend/assembly/blueprints.py', import.meta.url), 'utf8');
+const text = fs.readFileSync(new URL('../backend/assembly/blueprints.py', import.meta.url), 'utf8').replace(/\r\n/g, '\n'); // Git gives Windows other line ends
 const layouts = [...text.matchAll(/"""(mm|cm|m)\n([\s\S]*?)"""/g)].map((match) => match[2].trim().split('\n').map((row) => ({ id: row.split('|')[0], name: row.split('|')[0] })));
 
 test('every hand-written lesson fits the parts of a built-in object', () => {

@@ -2,6 +2,8 @@
 
 A dual-mode 3D object explorer with a simple create flow, searchable parts, hand gestures, object sound, and portable study exports.
 
+[About FORM](ABOUT.md) says what it does, who made it, what it is built with, and what it cannot do yet.
+
 ## Run locally
 
 ```sh
