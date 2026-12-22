@@ -14,3 +14,4 @@
 .what-body input[type='range'] { width: 100%; min-height: 32px; accent-color: #1463e0; }
 .what-body table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .what-body :is(td, th) { padding: 6px 4px; border-top: 1px solid #c4d6f1; color: #08275c; text-align: left; font-variant-numeric: tabular-nums; }
+#formTrust:not(:has(:not([hidden]))) { display: none; }

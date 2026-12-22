@@ -83,6 +83,7 @@ export function installWhatIf(app) {
       const note = typeof rule.note === 'function' ? rule.note(name) : rule.note;
       body.append(element('p', { textContent: `${text === right ? 'Right.' : `Not quite. The answer is: ${right.toLowerCase()}.`} ${rule.law}` }), said, slider, table,
         element('small', {}, `Worked out with a formula. ${note} `, element('a', { href: rule.source.url, target: '_blank', rel: 'noreferrer', textContent: `Read more: ${rule.source.title}` })), back());
+      list.nextElementSibling.scrollIntoView({ block: 'start', behavior: 'smooth' });
     });
   }
 
@@ -90,7 +91,7 @@ export function installWhatIf(app) {
     const mine = asking = new AbortController(), object = app.info().name, options = [WAYS.findIndex(([key]) => key === way) > 2 ? 'better' : 'stops', 'worse', 'same'];
     const moving = [...new Set(parts().filter((item) => app.moving().includes(item.id)).map((item) => item.name.slice(0, 90)))].slice(0, 40);
     // The answer is written while the student thinks.
-    const answer = fetch('/api/what-if', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: mine.signal, body: JSON.stringify({ name: object.slice(0, 90), part: part.name.slice(0, 90), change: way, moving }) })
+    const answer = fetch('/api/what-if', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: mine.signal, body: JSON.stringify({ name: object.replace(/\s+sample$/i, '').slice(0, 90), part: part.name.slice(0, 90), change: way, moving }) })
       .then(async (response) => { const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'FORM could not work this out.'); return data; });
     answer.catch(() => {});
     guess(`${label}: ${part.name.toLowerCase()}`, options.map((key) => SAY[key]), async (text, list) => {
@@ -106,6 +107,7 @@ export function installWhatIf(app) {
         if (data.outcome === 'stops') app.run(false); else if (app.moving().length) { app.hold([...(way === 'jam' ? [part.id] : []), ...ids]); app.run(true); }
         const source = data.source ? element('small', {}, 'Closest sentence FORM found, in ', element('a', { href: data.source.url, target: '_blank', rel: 'noreferrer', textContent: data.source.title }), `: “${data.source.quote}”`) : small('FORM found no sentence that backs this up, so check it with a teacher or a book.', 'is-unsure');
         body.append(element('p', { textContent: `${text === SAY[data.outcome] ? 'FORM thinks so too.' : `FORM thinks: ${SAY[data.outcome].toLowerCase()}.`} ${data.effect}` }), data.fix ? element('p', {}, element('strong', { textContent: SCALE[way] ? 'What else must change: ' : 'How to fix it: ' }), data.fix) : null, small('This is an estimate by the AI on this computer, not a test or a measurement.'), source, back());
+        list.nextElementSibling?.scrollIntoView({ block: 'start', behavior: 'smooth' });
       } catch (error) {
         if (error.name === 'AbortError') return;
         wait.replaceWith(small(error.message, 'is-unsure'), back());
