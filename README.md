@@ -161,3 +161,13 @@ Sculta can build editable, named primitive assemblies for quick previews. It top
 The app’s pipeline check evaluated boxes, spheres, cylinders, cones, pipes, gears, toruses, and the ribbed, perforated, slotted, panelled, spoked, and treaded Sculta details. These all produced watertight solids in the local engine. That confirms the Sculta WASM path runs; its visible limitation is the recipe’s primitive geometry, not the mesh exporter.
 
 Sculta is pinned to [`sculta-3d` 0.4.7](https://github.com/wrong-nebula/sculta) and is licensed [GPL-3.0-or-later](https://github.com/wrong-nebula/sculta/blob/main/LICENSE). Review that license before distributing the app or bundling the Sculta runtime.
+
+## Logo and icons
+
+The FORM logo is an F made of three separate parts. The files are in `brand/`:
+
+- `form-icon.svg` and `form-icon-1024.png`: the app icon
+- `form-mark.svg`: the F alone, with a clear background
+- `form.icns` for macOS, `form.ico` for Windows, and `favicon.svg` and `apple-touch-icon.png` for browsers and phones
+
+To change the logo, edit `tools/build_icons.mjs` and run `node tools/build_icons.mjs` on a Mac with Google Chrome.
