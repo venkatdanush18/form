@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from backend.assembly import anatomy, blueprints, checker, jobs, layout, planner
+from backend.assembly import anatomy, blueprints, checker, jobs, layout, planner, teacher
 from backend.assembly.research import Document, Research, extract_measurements, find_evidence, split_sentences
 
 
@@ -225,6 +225,31 @@ class Anatomy(unittest.TestCase):
             self.assertGreaterEqual(len(names), least)
             self.assertEqual(len(names), len(set(names)))
             self.assertLessEqual(len(names), 500)
+
+
+class Teacher(unittest.TestCase):
+    ARTICLE = Document("w1", "Toaster", "https://example.org/toaster", "", "wikipedia")
+    SENTENCES = [("The nichrome heating wires glow red and radiate infrared heat that browns the bread.", ARTICLE)]
+
+    def step(self, **changes):
+        return {"title": "Step 2: Heating", "parts": ["Heating element"], "simple": "It gets hot.", "school": "The nichrome wires glow and radiate infrared heat onto the bread.", "expert": "Joule heating.", **changes}
+
+    def test_steps_about_missing_parts_and_repeats_are_dropped(self):
+        lesson = teacher.check({"steps": [self.step(), self.step(), self.step(parts=["Warp drive"], school="It flies.")], "faults": [{"name": "x", "part": "Warp drive", "what_happens": "y"}]}, ["Heating element"], self.SENTENCES, "Toaster")
+        self.assertEqual([step["title"] for step in lesson["steps"]], ["Heating"])
+        self.assertEqual(lesson["faults"], [])
+
+    def test_a_step_without_a_matching_sentence_is_marked(self):
+        lesson = teacher.check({"steps": [self.step(), self.step(school="A lever lowers the carriage against a spring.", expert="It latches.")]}, ["Heating element"], self.SENTENCES, "Toaster")
+        self.assertEqual(lesson["steps"][0]["source"]["title"], "Toaster")
+        self.assertIsNone(lesson["steps"][1]["source"])
+
+    def test_the_heart_has_its_great_vessels_in_blood_colours(self):
+        chosen = anatomy.select("Human heart")
+        if chosen is None:
+            self.skipTest("the anatomy library is not installed")
+        colours = {part["name"]: part["material"] for part in chosen["parts"]}
+        self.assertEqual((colours["Pulmonary trunk"], colours["Superior vena cava"], colours["Arch of aorta"], colours["Left superior pulmonary vein"]), ("venous", "venous", "arterial", "arterial"))
 
 
 if __name__ == "__main__":

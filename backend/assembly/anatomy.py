@@ -32,6 +32,21 @@ BY_CONCEPT = {
     "eye": ["right eye", "left eye"], "eyes": ["right eye", "left eye"], "spine": ["vertebral column"], "backbone": ["vertebral column"], "ribs": ["rib cage"],
     "teeth": ["tooth"], "hand": ["right hand"], "foot": ["right foot"], "arm": ["right upper limb"], "leg": ["right lower limb"], "knee": ["right knee"],
 }
+# The atlas counts the great vessels as separate structures. A heart without them cannot show where
+# the blood comes from and goes to. Only the piece of the inferior vena cava next to the heart is used.
+HEART_VESSELS = ["FJ3413", "FJ3411", "FJ2966", "FJ2924", "FJ3019", "FJ3645", "FJ3441", "FJ2925", "FJ2933", "FJ2944", "FJ2950", "FJ2955", "FJ3020", "FJ3040", "FJ2428"]
+# Textbook colours follow the blood, not the vessel type: the lung arteries carry blood that is low in oxygen.
+BLOOD = [
+    (re.compile(r"pulmonary (?:trunk|artery)|vena cava|cavity of right", re.I), "venous"),
+    (re.compile(r"pulmonary vein|aorta|cavity of left (?:atrium|ventricle)", re.I), "arterial"),
+]
+
+
+def revision(name: str) -> str:
+    """Added to the cache key, so that a change to one selection does not discard every other build."""
+    return "-vessels" if _query(name) == "heart" else ""
+
+
 BODY = {"body", "human body", "human", "man", "person", ""}
 MAX_NAMED = 420
 # Major muscle groups, smallest region first, so a hand muscle is not swallowed by "upper limb".
@@ -82,6 +97,8 @@ def select(name: str) -> dict | None:
     else:
         names = BY_CONCEPT.get(query) or ([query] if query in concepts else [f"right {query}", f"left {query}"])
         wanted = {element for item in names if item in concepts for element in concepts[item]["elements"]}
+        if query == "heart":
+            wanted |= set(HEART_VESSELS)
         chosen = [part for part in atlas["parts"] if part["id"] in wanted]
         if query in {"skull", "spine", "backbone", "ribs"}:
             chosen = [part for part in chosen if part["system"] == "skeletal"]
@@ -100,7 +117,7 @@ def select(name: str) -> dict | None:
             # Hundreds of tiny vessel and ligament pieces stay together as one selectable system.
             label = {"arterial": "Arterial system", "venous": "Venous system", "connective": "Ligaments and connective tissue"}.get(part["system"]) \
                 or (regions.get(part["id"], "Other muscles") if part["system"] == "muscular" else _both_sides(label))
-        group = groups.setdefault(label, {"name": label, "system": SYSTEM_LABELS[part["system"]], "material": part["system"], "meshes": [], "concepts": []})
+        group = groups.setdefault(label, {"name": label, "system": SYSTEM_LABELS[part["system"]], "material": next((colour for pattern, colour in BLOOD if pattern.search(label)), part["system"]), "meshes": [], "concepts": []})
         group["meshes"].append(part["id"])
         if part["conceptId"] not in group["concepts"]:
             group["concepts"].append(part["conceptId"])

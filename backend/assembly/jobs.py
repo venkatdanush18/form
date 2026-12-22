@@ -61,7 +61,7 @@ def ready() -> tuple[bool, str]:
 
 
 def start(name: str, description: str, images: list[bytes], model: str) -> Job:
-    digest = hashlib.sha256(json.dumps([REVISION, model, name.strip().casefold(), description.strip(), [hashlib.sha256(item).hexdigest() for item in images]]).encode()).hexdigest()[:20]
+    digest = hashlib.sha256(json.dumps([REVISION + anatomy.revision(name), model, name.strip().casefold(), description.strip(), [hashlib.sha256(item).hexdigest() for item in images]]).encode()).hexdigest()[:20]
     with _JOBS_LOCK:
         job = JOBS.get(digest)
         if job and job.state in {"queued", "running", "done"} and not job.cancelled.is_set() and (job.state != "done" or (job.folder / "manifest.json").is_file()):

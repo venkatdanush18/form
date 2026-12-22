@@ -1,0 +1,152 @@
+"""Write a lesson for any object with the local model, and check it against what was read.
+
+The model may only talk about parts that are in the 3D model. Every step is compared with the
+articles FORM read. A step without a matching sentence is kept, but marked as unchecked, so the
+app can say so to a student.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import threading
+import urllib.request
+from pathlib import Path
+
+from . import research
+
+ROOT = Path(__file__).resolve().parents[2]
+STORE = ROOT / ".cache" / "lessons"
+REVISION = "lesson-v1"
+MAX_PARTS = 18
+LEVELS = ("simple", "school", "expert")
+SYSTEM = (
+    "You are a careful science and engineering teacher. You explain how an object works to students, in clear English. "
+    "Use only facts that are in the notes or that are basic, well-established science. Never invent numbers, names or history. "
+    "If you are not sure of something, leave it out."
+)
+_jobs: dict[str, dict] = {}
+_lock = threading.Lock()
+_one_at_a_time = threading.Lock()  # one local model run at a time keeps the computer usable
+
+
+def _schema(names: list[str]) -> dict:
+    text = {"type": "string"}
+    part_list = {"type": "array", "items": {"type": "string", "enum": names}, "minItems": 1, "maxItems": 3}
+    step = {"type": "object", "properties": {"title": text, "parts": part_list, "simple": text, "school": text, "expert": text}, "required": ["title", "parts", "simple", "school", "expert"]}
+    fault = {"type": "object", "properties": {"name": text, "part": {"type": "string", "enum": names}, "what_happens": text, "signs": text}, "required": ["name", "part", "what_happens", "signs"]}
+    return {"type": "object", "properties": {
+        "steps": {"type": "array", "items": step, "minItems": 4, "maxItems": 7},
+        "faults": {"type": "array", "items": fault, "minItems": 1, "maxItems": 2},
+    }, "required": ["steps", "faults"]}
+
+
+def build_prompt(name: str, parts: list[dict], context: str) -> str:
+    listing = "\n".join(f"- {part['name']}" + (f": {part['role'][:110]}" if part.get("role") else "") for part in parts)
+    return (
+        f"Explain how a {name} works, from what goes in to what comes out.\n\nParts of the 3D model (use these exact names):\n{listing}\n\n"
+        f"Notes from public articles:\n{context or '(none found)'}\n\n"
+        "Write 5 or 6 steps in the order things happen when it is used. Each step is about one to three of the parts, and says what they do and what they pass on to the next step. "
+        "Write every step three times:\n"
+        "- simple: for a ten-year-old, one or two short sentences, everyday words, a comparison if it helps.\n"
+        "- school: for a high-school student, two or three sentences that explain the cause and the effect.\n"
+        "- expert: for an engineering or medical student, two or three sentences with the correct technical terms and the principle behind it.\n"
+        "Then give 1 or 2 common faults: which part fails, what happens inside, and what a person would notice.\n"
+        "Titles are short, at most six words. Do not mention the 3D model, these instructions or the notes."
+    )
+
+
+def _ask(model: str, prompt: str, schema: dict) -> dict:
+    payload = {
+        "model": model, "stream": False, "think": False, "format": schema, "keep_alive": "5m",
+        "options": {"temperature": 0.2, "num_predict": 2600, "num_ctx": 8192, "repeat_penalty": 1.05},
+        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
+    }
+    request = urllib.request.Request("http://127.0.0.1:11434/api/chat", json.dumps(payload).encode(), {"content-type": "application/json"})
+    with urllib.request.urlopen(request, timeout=420) as response:
+        message = json.loads(response.read()).get("message", {})
+    return json.loads(message.get("content") or message.get("thinking") or "{}")
+
+
+def _clean(text: object, limit: int = 420) -> str:
+    value = re.sub(r"\s+", " ", str(text or "")).strip()
+    if len(value) > limit:
+        value = value[:limit].rsplit(". ", 1)[0].rstrip(".") + "."
+    return value
+
+
+def support(text: str, sentences: list[tuple[str, object]], name: str) -> dict | None:
+    """The sentence that best backs a statement: it has to share at least three telling words."""
+    ignore = research.title_terms(name) | {research.stem(word) for word in ("work", "make", "use", "used", "using", "part", "called", "when", "which", "into", "also", "other")}
+    words = {word for word in research.terms(text)} - ignore
+    best, score = None, 0.0
+    for sentence, document in sentences:
+        shared = words & (set(research.terms(sentence)) - ignore)
+        if len(shared) >= 3 and (value := len(shared) / (6 + len(research.terms(sentence)) ** 0.5)) > score:
+            best, score = {"quote": sentence[:320], "title": document.title, "url": document.url}, value
+    return best
+
+
+def check(raw: dict, names: list[str], sentences: list[tuple[str, object]], name: str) -> dict:
+    """Drop anything about parts that do not exist, repeats and empty text. Attach sources."""
+    known, steps, seen = {item.casefold(): item for item in names}, [], set()
+    for step in raw.get("steps") or []:
+        parts = [known[item.casefold()] for item in step.get("parts") or [] if str(item).casefold() in known]
+        texts = {level: _clean(step.get(level)) for level in LEVELS}
+        title = re.sub(r"^step\s*\d+\s*[:.\-]\s*", "", _clean(step.get("title"), 60), flags=re.I).rstrip(".")
+        if not parts or not title or not texts["school"] or texts["school"].casefold() in seen:
+            continue
+        seen.add(texts["school"].casefold())
+        texts["simple"], texts["expert"] = texts["simple"] or texts["school"], texts["expert"] or texts["school"]
+        steps.append({"title": title, "parts": list(dict.fromkeys(parts)), **texts, "source": support(f"{texts['school']} {texts['expert']}", sentences, name)})
+    faults = []
+    for fault in raw.get("faults") or []:
+        part, text = known.get(str(fault.get("part", "")).casefold()), _clean(fault.get("what_happens"))
+        if part and text:
+            faults.append({"name": _clean(fault.get("name"), 60).rstrip("."), "part": part, "text": text, "signs": _clean(fault.get("signs"), 260), "source": support(text, sentences, name)})
+    return {"steps": steps, "faults": faults[:2]}
+
+
+def write_lesson(name: str, parts: list[dict], model: str) -> dict:
+    found = research.collect(name, "")
+    sentences = [(sentence, document) for document in found.documents for sentence in research.split_sentences(document.text)]
+    names = [part["name"] for part in parts]
+    lesson = check(_ask(model, build_prompt(name, parts, research.context_for_planner(found, 5200)), _schema(names)), names, sentences, name)
+    if len(lesson["steps"]) < 3:
+        raise ValueError("The local model did not give a usable lesson.")
+    return {**lesson, "model": model, "sources": [{"title": document.title, "url": document.url} for document in found.documents][:4]}
+
+
+def key_for(name: str, parts: list[dict], model: str) -> str:
+    return hashlib.sha256(json.dumps([REVISION, model, name.strip().casefold(), sorted(part["name"] for part in parts)]).encode()).hexdigest()[:20]
+
+
+def start(name: str, parts: list[dict], model: str) -> dict:
+    parts = parts[:MAX_PARTS]
+    key = key_for(name, parts, model)
+    path = STORE / f"{key}.json"
+    with _lock:
+        if key in _jobs and _jobs[key]["state"] != "failed":
+            return _jobs[key]
+        if path.is_file():
+            _jobs[key] = {"id": key, "state": "done", "lesson": json.loads(path.read_text(encoding="utf-8"))}
+            return _jobs[key]
+        job = _jobs[key] = {"id": key, "state": "running", "lesson": None}
+
+    def run() -> None:
+        try:
+            with _one_at_a_time:
+                lesson = write_lesson(name, parts, model)
+            STORE.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(lesson), encoding="utf-8")
+            job.update(state="done", lesson=lesson)
+        except Exception as error:  # the app keeps its own simpler explanation
+            job.update(state="failed", error=f"{type(error).__name__}: {error}"[:200])
+
+    threading.Thread(target=run, daemon=True).start()
+    return job
+
+
+def get(key: str) -> dict | None:
+    return _jobs.get(key)
