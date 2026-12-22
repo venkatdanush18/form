@@ -1,0 +1,190 @@
+/* Glass theme. Loaded last, so it restyles the app without changing its layout rules or scripts.
+   Only the outer panels blur what is behind them. Things inside a panel use plain translucent
+   fills, which look the same and keep the 3D view fast. */
+:root {
+  --glass-font: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', 'Manrope', system-ui, sans-serif;
+  --display-font: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Display', 'Segoe UI', 'Sora', system-ui, sans-serif;
+  --mono: var(--glass-font);
+  --bg: #101a2e; --ink: #f5f7fb; --soft: #d3dae6; --mute: #b4bfd0;
+  --cyan: #7cc4ff; --cyan-bright: #cfe8ff; --line: rgb(255 255 255 / .14);
+  --glass: rgb(52 70 108 / .4);
+  --glass-strong: rgb(34 45 68 / .62);
+  --glass-line: rgb(255 255 255 / .2);
+  --glass-blur: blur(26px) saturate(190%) brightness(.62); /* dimmed, so white text stays readable over a white model */
+  --glass-shade: inset 0 1px 0 rgb(255 255 255 / .34), inset 0 -1px 0 rgb(255 255 255 / .07), inset 0 0 22px rgb(255 255 255 / .045), 0 18px 48px rgb(2 6 16 / .38);
+  --fill: rgb(255 255 255 / .075); --fill-hover: rgb(255 255 255 / .15); --fill-line: rgb(255 255 255 / .13);
+  --tint: rgb(64 156 255 / .34); --tint-line: rgb(140 200 255 / .6);
+}
+html, body { font-family: var(--glass-font); }
+/* The coloured light that the glass picks up. */
+body, .experience { background-color: var(--bg); }
+body { background:
+  radial-gradient(48vw 62vh at 8% 4%, rgb(52 126 204 / .62), transparent 70%),
+  radial-gradient(52vw 66vh at 98% 92%, rgb(34 142 150 / .58), transparent 72%),
+  radial-gradient(40vw 52vh at 88% 2%, rgb(118 98 190 / .5), transparent 70%),
+  radial-gradient(44vw 50vh at 26% 104%, rgb(184 106 82 / .34), transparent 70%), var(--bg); }
+.experience { background: none; }
+.experience.hologram-view { background: #000; }
+.scene-glow { display: none; }
+.scene-vignette { background: none; }
+
+/* Panels */
+.app-sidebar, .control-buttons::before, .top-button, .more-controls, .parts-drawer, .part-panel, .how-panel, .gesture-hud, .empty-project, .lesson-panel,
+.heart-flow-legend, .focus-label, .import-toast, .gesture-brightness, #projectOverlay .project-dialog, .project-dialog.is-building, .share-dialog {
+  border: 1px solid var(--glass-line); background: linear-gradient(155deg, rgb(255 255 255 / .13), rgb(255 255 255 / .03) 46%, rgb(255 255 255 / .07)), var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shade);
+}
+/* Panels with a lot of text sit on darker glass so that they stay readable over a bright model. */
+.more-controls, .parts-drawer, .part-panel, .how-panel, .gesture-hud, .lesson-panel, .import-toast, .heart-flow-legend, .focus-label,
+#projectOverlay .project-dialog, .project-dialog.is-building, .share-dialog { background: linear-gradient(155deg, rgb(255 255 255 / .1), rgb(255 255 255 / .015) 46%, rgb(255 255 255 / .05)), var(--glass-strong); }
+.more-controls, .parts-drawer, .part-panel, .how-panel, .gesture-hud, .lesson-panel { border-radius: 24px; }
+.empty-project, #projectOverlay .project-dialog, .share-dialog { border-radius: 32px; }
+.heart-flow-legend, .import-toast, .gesture-brightness { border-radius: 18px; }
+.focus-label { border-radius: 99px; }
+
+/* Sidebar */
+.app-sidebar { inset: 12px auto 12px 12px; width: calc(var(--sidebar-width) - 12px); padding: 22px 12px 14px; border-radius: 28px; }
+.sidebar-brand { margin-bottom: 26px; letter-spacing: .1em; }
+.sidebar-brand-sub, .sidebar-section-label { color: var(--mute); font-size: 11px; font-weight: 600; letter-spacing: .03em; }
+.sidebar-section-spaced { margin: 18px 0 4px; }
+.sidebar-nav { gap: 3px; }
+.sidebar-nav-button, .sidebar-fullscreen-button { min-height: 42px; border-radius: 14px; font-size: 14px; color: var(--ink); }
+.sidebar-nav-button:hover:not(:disabled), .sidebar-fullscreen-button:hover { border-color: var(--fill-line); background: var(--fill-hover); }
+.sidebar-nav-icon { display: grid; place-items: center; }
+.sidebar-nav-icon svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.sidebar-nav-button:not(.sidebar-nav-primary) .sidebar-nav-icon, .sidebar-fullscreen-button .sidebar-nav-icon { color: var(--cyan-bright); }
+.sidebar-nav-primary { margin: 6px 0 4px; }
+.sidebar-nav-primary .sidebar-nav-icon { color: inherit; }
+.sidebar-bottom { border-top-color: var(--line); }
+.sidebar-status { color: var(--soft); font-size: 12px; letter-spacing: 0; }
+.sidebar-status i { background: #5ddc8b; box-shadow: 0 0 10px rgb(93 220 139 / .6); }
+.sidebar-fullscreen-button { border-color: var(--fill-line); background: var(--fill); }
+.sidebar-fullscreen-button kbd { color: var(--soft); border-color: var(--fill-line); border-radius: 6px; font-size: 11px; }
+.sidebar-count { font-size: 11px; }
+
+/* Main buttons */
+.sidebar-nav-primary, .control-button.primary, .empty-primary, .create-workspace-button, #projectOverlay .image-generate-button, .library-search-button, .play-story-button,
+.lesson-actions button.is-primary, .share-dialog section button.is-primary {
+  color: #0a1426; border: 1px solid rgb(255 255 255 / .85); background: linear-gradient(180deg, rgb(255 255 255 / .96), rgb(222 234 250 / .84)); box-shadow: inset 0 1px 0 #fff, 0 8px 22px rgb(6 14 32 / .28);
+}
+.sidebar-nav-primary:hover:not(:disabled), .control-button.primary:hover:not(:disabled), .empty-primary:hover, .create-workspace-button:hover:not(:disabled) { color: #050c1a; background: #fff; box-shadow: inset 0 1px 0 #fff, 0 10px 28px rgb(140 190 255 / .3); }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #9fd0ff; outline-offset: 2px; }
+
+/* Top bar */
+.topbar { background: none; }
+.top-button { height: 42px; border-radius: 99px; color: var(--ink); font-size: 13px; }
+.top-button.icon-only { width: 42px; flex: 0 0 42px; }
+.top-button:hover { border-color: rgb(255 255 255 / .42); color: #fff; background: var(--fill-hover); }
+.model-chip { left: auto; right: clamp(20px, 3vw, 48px); color: var(--soft); font-size: 12px; letter-spacing: 0; transform: none; }
+.scene-status { color: var(--soft); font-size: 12px; letter-spacing: 0; }
+.status-ring i, .live-dot, .footer-led, .part-panel-top i, .how-panel-top i, .toast-led { background: #7cc4ff; box-shadow: 0 0 9px rgb(124 196 255 / .75); }
+.scene-caption, .caption-meta { color: var(--soft); font-size: 12px; letter-spacing: 0; }
+.scene-heading h1 { font-weight: 600; letter-spacing: -.035em; }
+.focus-label { color: #fff; font-size: 12px; letter-spacing: 0; }
+
+/* Dock. Its glass is a layer of its own: a blurred parent would stop the More menu from blurring the model. */
+.control-dock .control-buttons { position: relative; isolation: isolate; }
+.control-buttons::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; }
+.control-dock { background: none; pointer-events: none; }
+.control-dock > * { pointer-events: auto; }
+.control-dock .control-buttons { width: fit-content; max-width: 100%; height: 66px; margin: 0 auto; padding: 0 9px; gap: 4px; border-radius: 99px; }
+.control-button { min-width: 104px; height: 48px; border: 1px solid transparent; border-radius: 99px; background: transparent; color: var(--ink); font-size: 13px; }
+.control-button.voice-button { min-width: 92px; }
+.control-button svg { color: currentColor; }
+.control-button:hover:not(:disabled) { border-color: var(--fill-line); background: var(--fill-hover); color: #fff; transform: none; }
+.control-button.active, .control-button.voice-button.active, .control-button.primary.active { color: #fff; border-color: var(--tint-line); background: var(--tint); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3); }
+.control-button kbd { border-radius: 6px; font-size: 11px; }
+.control-separator { background: var(--line); }
+.dock-footer { color: var(--soft); font-size: 12px; letter-spacing: 0; }
+
+/* Things inside panels */
+.more-controls button, .parts-list button, .model-result-card, .saved-model-card, .model-result-action, .saved-model-open, .saved-model-delete, .hand-preference-button, .gesture-tile, .gesture-practice-card, .gesture-more-button,
+.practice-card-foot button, .how-actions button, .back-button, .ask-part-button, .part-answer, .review-part, .empty-secondary, .empty-examples span, .source-model-callout, .project-choice, .choice-icon, .live-build-step, .live-build-parts li,
+#recentObjectList button, .open-sound-panel, .open-sound-result, .open-sound-search-button, .research-status, .part-reference-image, .object-image-preview, .analysis-button, .analysis-result, .reference-drop, .local-fallback-button, .gesture-camera-layout,
+.lesson-actions button:not(.is-primary), .share-dialog section button:not(.is-primary), .hud-topline .gesture-practice-button,
+#projectOverlay .generator-status, #projectOverlay .object-image-row, #projectOverlay .prompt-examples button, #projectOverlay .generator-status > button, #projectOverlay .image-pick-button, #projectOverlay .image-remove-button {
+  border-color: var(--fill-line); background-color: var(--fill); background-image: none; color: var(--ink);
+}
+.more-controls button:hover:not(:disabled), .parts-list button:hover, .model-result-action:hover, .saved-model-open:hover, .saved-model-delete:hover, .gesture-more-button:hover, .practice-card-foot button:hover, .how-actions button:hover, .back-button:hover,
+.ask-part-button:hover:not(:disabled), .empty-secondary:hover, #recentObjectList button:hover, .open-sound-result:hover, .open-sound-search-button:hover, .analysis-button:hover:not(:disabled), .reference-drop:hover, .local-fallback-button:hover:not(:disabled), .hud-topline .gesture-practice-button:hover,
+#projectOverlay .prompt-examples button:hover, #projectOverlay .generator-status > button:hover, #projectOverlay .image-pick-button:hover, #projectOverlay .image-remove-button:hover { border-color: rgb(255 255 255 / .3); background-color: var(--fill-hover); }
+.parts-list button.active, .gesture-tile.is-active, .live-build-step.is-active, .research-status.is-working, .gesture-camera-layout button.active, .hud-topline .gesture-practice-button.active { color: #fff; border-color: var(--tint-line); background: var(--tint); box-shadow: none; }
+.more-controls button, .parts-list button, .model-result-action, .saved-model-open, .saved-model-delete, .hand-preference-button, .gesture-tile, .gesture-more-button, .gesture-camera-layout, .gesture-camera-layout button, .part-reference-image, .open-sound-result { border-radius: 14px; }
+.model-result-card, .saved-model-card, .gesture-practice-card, .part-answer, .source-model-callout, .project-choice, .open-sound-panel, .research-status, .live-build-step, .review-part, .analysis-result, .reference-drop, .object-image-preview, .live-build-current,
+#projectOverlay .generator-status, #projectOverlay .object-image-row { border-radius: 18px; }
+.how-actions button, .back-button, .ask-part-button, .practice-card-foot button, .open-sound-search-button, .analysis-button, .local-fallback-button, .create-workspace-button, .empty-actions button, #recentObjectList button, .hud-topline .gesture-practice-button, .library-search-button,
+#projectOverlay .generator-status > button, #projectOverlay .image-pick-button, #projectOverlay .image-remove-button, #projectOverlay .image-generate-button { border-radius: 99px; }
+.parts-search, .open-sound-panel input, .share-link input, .project-name-field input, .project-name-field textarea, .reference-choice textarea, #projectOverlay .project-name-field input, #projectOverlay .project-name-field textarea {
+  border: 1px solid var(--fill-line); border-radius: 16px; background: rgb(4 10 24 / .3); color: var(--ink); box-shadow: inset 0 1px 3px rgb(0 0 0 / .25);
+}
+.how-progress i, .practice-progress i, .live-build-progress i, .brightness-track i { background: linear-gradient(90deg, #7cc4ff, #d6ecff); box-shadow: 0 0 10px rgb(124 196 255 / .5); }
+
+/* Dialogs */
+.project-overlay { background: none; }
+.project-scrim { background: rgb(5 10 22 / .42); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); }
+.share-dialog::backdrop { background: rgb(5 10 22 / .45); }
+
+/* Labels under 10 pixels were hard to read, above all on a Windows screen at 100% scale. */
+.heart-flow-legend strong, .heart-flow-legend span, .heart-flow-legend small, .caption-meta, .sound-volume-control, .sound-volume-control b, .open-sound-panel > label, .open-sound-panel input,
+.open-sound-search-button, .open-sound-results > small, .open-sound-result strong, .open-sound-result small, .open-sound-source, .gesture-camera-layout button, .parts-drawer-head, .parts-drawer-head strong,
+.parts-list button span, .parts-list-empty, .library-search-button, .source-model-callout button, .library-search-status, .library-key-link, .model-result-copy strong, .saved-model-copy strong,
+.model-result-copy small, .saved-model-copy small, .model-result-action, .saved-model-open, .saved-models-section > span, .source-guide-link, .hud-topline, .hud-topline .gesture-practice-button,
+.gesture-brightness, .gesture-brightness strong, .gesture-brightness small, .gesture-readout, .practice-card-head, .practice-step-row small, .practice-card-foot small, .practice-card-foot button,
+.gesture-more-button, .part-panel-top, .part-system-label, .part-detail-grid span, .part-detail-grid strong, .part-sources > span, .part-sources a, .back-button,
+.import-toast, .hand-preference-button, .how-panel-top, .how-progress, .how-panel .how-note, .how-actions .listen-button, .empty-kicker, .review-plan-meta,
+.review-part small, .review-plan-sources summary, .advanced-reference summary, .advanced-reference-note, .project-choice p, .model-choice > button, .reference-drop, .analysis-button,
+.project-dialog-foot > span, .live-build-step > span, .live-build-step small, .live-build-parts > span, .live-build-parts li, .ask-part-button, .ask-part-button i, .part-answer,
+.recent-objects > span, #recentObjectList button { font-size: 11px; letter-spacing: 0; }
+.heading-kicker, .parts-drawer-note, .source-model-callout small, .practice-step-row strong, .part-panel > p, .part-panel p, .part-sources p, .gesture-note,
+.how-panel > p, .empty-examples span, .review-plan-heading, .review-plan-sources li, .project-eyebrow, .project-name-field label, .reference-choice textarea, .generator-status > button,
+.object-image-copy strong, .project-analysis-row > span, .live-build-current small, .live-build-step strong, .live-build-note, .how-note, .local-preview-note { font-size: 12.5px; letter-spacing: 0; }
+.heading-kicker, .scene-heading h1 span, .sound-volume-control, .open-sound-panel > label, .open-sound-results > small, .open-sound-result small, .open-sound-source, .footer-right, .gesture-camera-layout button,
+.parts-drawer-head strong, .parts-drawer-head button, .parts-search, .parts-list button, .parts-list button.is-hidden, .parts-list button span, .parts-list-empty, .parts-drawer-note, .library-search-status,
+.model-result-copy small, .saved-model-copy small, .saved-model-delete, .saved-models-section > span, .source-model-callout small, .hud-topline, .hud-topline button, .gesture-brightness, .gesture-brightness small,
+.camera-loading, .camera-loading small, .practice-card-head strong, .practice-step-row small, .practice-card-foot small, .gesture-more-button, .gesture-tile strong, .gesture-tile small, .part-panel-top,
+.part-panel-top button, .part-system-label, .part-panel > p, .part-panel p, .part-detail-grid span, .part-detail-grid strong, .part-sources > span, .part-sources p, .part-sources a,
+.gesture-note, .hand-preference-button, .how-panel-top, .how-panel-top button, .project-dialog-head > button, .how-progress, .how-panel > p, .how-panel .how-note, .how-actions button,
+.empty-kicker, .empty-project p, .empty-examples span, .review-plan-summary, .review-part small, .review-part p, .review-plan-sources li, .project-dialog-head p, .project-name-field label,
+.local-builder-note, .generator-status small, .object-image-copy strong span, .object-image-copy small, .advanced-reference summary, .advanced-reference-note, .model-link-button, .choice-icon, .project-choice p,
+.project-analysis-row > span, .analysis-result, .project-dialog-foot > span, .live-build-current small, .live-build-step > span, .live-build-step strong, .live-build-step small, .live-build-parts > span, .live-build-parts li.build-empty,
+.live-build-note, .ask-part-button i, .part-answer, .part-answer small, .recent-objects > span, #recentObjectList button, .research-status, .local-preview-note { color: var(--soft); }
+.caption-meta { font-size: 12px; }
+/* A side panel covers the title, so the title steps aside. */
+.scene-heading { transition: opacity .2s ease; }
+.experience:has(:is(.how-panel, .part-panel, .parts-drawer):not(.hidden)) .scene-heading { opacity: 0; }
+.how-panel h2, .part-panel h2, .empty-project h2, .project-dialog-head h2, .lesson-panel h2 { font-weight: 600; letter-spacing: -.02em; }
+.gesture-hud { max-height: calc(100% - 226px); overflow-y: auto; scrollbar-width: none; }
+.gesture-camera-layout { gap: 2px; padding: 2px; }
+.hud-topline .gesture-camera-layout button { width: auto; min-width: 0; padding: 4px 10px; }
+input, textarea { font-family: var(--glass-font) !important; }
+::placeholder { color: var(--mute) !important; opacity: 1; }
+input[type='range'] { accent-color: #7cc4ff; }
+.source-model-callout button { border: 1px solid var(--fill-line); border-radius: 99px; background: var(--fill); color: var(--ink); }
+.source-model-callout button:hover { background: var(--fill-hover); }
+.more-controls { bottom: calc(100% + 14px); max-height: min(560px, calc(100vh - 210px)); scrollbar-width: none; }
+.more-controls button { border-color: transparent; background: none; }
+.sound-volume-control { white-space: nowrap; }
+.part-panel .part-detail-grid strong { white-space: normal; }
+
+@media (max-width: 900px) {
+  .app-sidebar { inset: 8px auto 8px 8px; width: calc(var(--sidebar-width) - 8px); padding: 16px 6px 10px; border-radius: 24px; }
+}
+@media (max-width: 620px) {
+  .app-sidebar { inset: 6px auto 6px 5px; width: calc(var(--sidebar-width) - 5px); padding: 12px 4px 8px; border-radius: 20px; }
+  .top-button, .top-button.icon-only { width: 40px; height: 40px; flex: 0 0 40px; }
+  .control-dock .control-buttons { height: 58px; justify-content: flex-start; border-radius: 24px; }
+  .control-button, .control-button.primary, .control-button.voice-button { min-width: 86px; height: 44px; font-size: 12px; }
+  .how-panel, .part-panel, .parts-drawer, .lesson-panel { max-width: calc(100% - 20px); }
+  .control-dock .control-buttons { scrollbar-width: none; }
+  .control-button.primary { min-width: 132px; }
+  .control-button:not(.primary) { min-width: 46px; }
+  .model-chip { left: auto !important; right: 12px; top: 64px; font-size: 11px; }
+  .scene-status { top: 84px; font-size: 11px; }
+}
+/* People who turn transparency off get solid panels. */
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass: #1b2740; --glass-strong: #17213a; --glass-blur: none; }
+  .project-scrim { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(5 10 22 / .85); }
+}
+@media (prefers-contrast: more) { :root { --glass: #141d32; --glass-strong: #10182b; --glass-line: rgb(255 255 255 / .6); --fill-line: rgb(255 255 255 / .5); --soft: #fff; --mute: #e5ebf5; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --glass: rgb(27 39 64 / .94); --glass-strong: rgb(23 33 58 / .96); } }
