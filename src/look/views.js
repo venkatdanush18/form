@@ -23,7 +23,7 @@ export class Views {
     this.blur = 0;
     this.calm = true; // false while a person studies parts, so that nothing they look at is out of focus
     this.film = true;
-    this.quality = 0; // 0 is the full film look, 1 leaves out blur, soft shade and glass, 2 is a plain picture
+    this.quality = 0; // 0 is the full film look, 1 leaves out the focus blur, 2 and 3 are a plain picture. src/pace.js decides
     this.forming = new Forming(scene);
 
     this.floor = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.ShadowMaterial({ color: 0x0a2550, opacity: 0.4 }));
@@ -89,7 +89,7 @@ export class Views {
       this.blur += ((this.calm && !still.matches ? 1 : 0) - this.blur) * Math.min(1, delta * 3);
       this.surfaces.tick();
       const level = this.quality;
-      if (this.film && shown && level < 2) this.cinema.render(scene, camera, { part: split, radius: this.deep, blur: level > 0 ? 0 : this.blur, shade: level < 1, focus: { at: this.centre.distanceTo(camera.position) - this.deep * 0.25, deep: this.deep * 0.62 } });
+      if (this.film && shown && level < 2) this.cinema.render(scene, camera, { part: split, radius: this.deep, blur: level > 0 ? 0 : this.blur, shade: true, focus: { at: this.centre.distanceTo(camera.position) - this.deep * 0.25, deep: this.deep * 0.62 } });
       else renderer.render(scene, camera);
       floor.visible = false;
     }

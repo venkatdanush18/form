@@ -268,6 +268,8 @@ export function installLook(app) {
     modelChanged(ready) { open = fresh = ready; views.surfaces.living = !!app.info()?.anatomy; views.forget(); settle = 2; writeName(); $('exportStepButton').hidden = !app.info()?.assembly?.step; home.show(!ready); if (ready) guide.modelReady(); },
     /** How much the look may cost: 0 and 1 are the full film look, 2 is a light one, 3 is the lightest. */
     setQuality(level) { views.quality = level; },
+    /** True while the look itself moves something. */
+    moving: () => fresh || settle > 0 || !!opening || !!glide || views.busy,
     render(delta) { follow(delta); drawLine(views.render(delta)); },
   };
 }

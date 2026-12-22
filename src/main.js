@@ -3525,7 +3525,7 @@ function cameraMoved() {
 function animate() {
   requestAnimationFrame(animate);
   const now = performance.now();
-  if (cameraMoved() || engineMotion || clipRecorder || throwAnimations.length || upgrades?.teaching()) pace.wake(now, 400);
+  if (cameraMoved() || engineMotion || clipRecorder || throwAnimations.length || upgrades?.teaching() || look?.moving()) pace.wake(now, 400);
   // The local model shares the graphics chip, so FORM draws less while an object is being built.
   if (!pace.due(now, { building: assemblyBuildActive })) return;
   const delta = Math.min((now - lastFrame) / 1000, 0.05);
