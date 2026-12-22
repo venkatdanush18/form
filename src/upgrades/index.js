@@ -1,6 +1,7 @@
 // Lessons, quizzes, working animations, STEP import and sharing. main.js calls the hooks returned
 // by install(); everything else, including the panels, lives in this folder.
 import { installTeacher } from '../teacher/index.js';
+import { installPrint } from '../making/print.js';
 import { Mechanism } from './mechanisms.js';
 import { buildQuiz, buildStory, lessonParts, firstSentences } from './story.js';
 import { isStepFile, openStepFile } from './step-file.js';
@@ -20,6 +21,7 @@ export function install(app) {
 
   const teacher = installTeacher(app, mechanism);
   const { look } = teacher;
+  const printing = installPrint(app);
   app.testing = () => !!quiz;
   const emphasise = (ids = [], tint = 0x1f6f9c) => look.emphasise(ids, { tint });
   function setMoving(on) {
@@ -264,6 +266,7 @@ export function install(app) {
     modelChanged(ready) {
       mechanism.forget();
       teacher.modelChanged(ready);
+      printing.modelChanged(ready);
       story = null;
       if (playing) setPlaying(false);
       closeLesson();

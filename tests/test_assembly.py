@@ -227,6 +227,28 @@ class Anatomy(unittest.TestCase):
             self.assertLessEqual(len(names), 500)
 
 
+@unittest.skipUnless(jobs.CAD_PYTHON.is_file(), "needs the separate-part builder")
+class PrintMesh(unittest.TestCase):
+    def test_solids_of_one_part_come_back_together_and_smoother(self):
+        script = (
+            "import sys; from build123d import *\n"
+            "parts = [Pos(0, 0, 0) * Cylinder(20, 10), Pos(100, 0, 0) * Cylinder(20, 10), Box(200, 60, 4)]\n"
+            "for part, name in zip(parts, ['Front wheels-0', 'Front wheels-1', 'Base']): part.label = name\n"
+            "export_step(Compound(label='Cart', children=parts), sys.argv[1])\n"
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            job = jobs.Job("print-test", "Cart", "", [], "")
+            job.folder = Path(folder)
+            with self.assertRaises(FileNotFoundError):
+                jobs.print_mesh(job, 180)
+            subprocess.run([str(jobs.CAD_PYTHON), "-c", script, str(job.folder / "model.step")], check=True, capture_output=True)
+            data = jobs.print_mesh(job, 180)
+        header = json.loads(data[20:20 + int.from_bytes(data[12:16], "little")])
+        self.assertEqual(sorted(mesh["name"] for mesh in header["meshes"]), ["Base", "Front wheels"])
+        wheels = next(mesh for mesh in header["meshes"] if mesh["name"] == "Front wheels")
+        self.assertGreater(header["accessors"][wheels["primitives"][0]["indices"]]["count"] / 3, 300)
+
+
 class Teacher(unittest.TestCase):
     ARTICLE = Document("w1", "Toaster", "https://example.org/toaster", "", "wikipedia")
     SENTENCES = [("The nichrome heating wires glow red and radiate infrared heat that browns the bread.", ARTICLE)]

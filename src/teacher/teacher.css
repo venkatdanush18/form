@@ -5,6 +5,7 @@
 .part-labels circle { fill: #fff; stroke: rgb(8 18 34 / .7); stroke-width: 1.5; }
 .part-label { position: absolute; left: 0; top: 0; max-width: 236px; min-height: 26px; padding: 4px 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: auto; cursor: pointer;
   border: 1px solid var(--glass-line); border-radius: 999px; background: var(--glass-strong); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); color: #f3f8ff; font: 600 12.5px/1.35 inherit; font-family: inherit; }
+.is-narrow .part-label { max-width: 112px; font-size: 11.5px; padding: 3px 8px; }
 .part-label:hover { background: rgb(40 62 92 / .92); }
 .teach-row { display: flex; gap: 6px; margin: 12px 0 0; }
 .teach-row button, .inside-bar button { flex: 1; min-height: 34px; padding: 0 12px; border: 1px solid var(--fill-line); border-radius: 999px; background: var(--fill); color: inherit; font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
@@ -16,7 +17,7 @@
 .inside-bar.hidden, .inside-bar [hidden] { display: none; }
 .inside-bar label { display: flex; align-items: center; gap: 8px; padding: 0 8px; font-size: 12.5px; font-weight: 600; }
 .inside-bar input { width: 130px; accent-color: #9fd0ff; }
-@media (max-width: 760px) { .inside-bar { max-width: calc(100% - 20px); flex-wrap: wrap; justify-content: center; border-radius: 22px; } .part-label { max-width: 112px; font-size: 11.5px; padding: 3px 8px; } .how-panel { max-height: 46%; } }
+@media (max-width: 760px) { .inside-bar { max-width: calc(100% - 20px); flex-wrap: wrap; justify-content: center; border-radius: 22px; } .how-panel { max-height: 46%; } }
 .experience:has(.part-labels:not([hidden])) .focus-label { visibility: hidden; }
 .experience:has(.inside-bar:not(.hidden)) .scene-caption { visibility: hidden; }
 .teach-row[hidden] { display: none; }

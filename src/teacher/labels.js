@@ -74,6 +74,7 @@ export class Labels {
     const width = this.layer.clientWidth, height = this.layer.clientHeight;
     if (!width) return;
     const narrow = width < 760;
+    this.layer.classList.toggle('is-narrow', narrow);
     const [left, right, top, bottom] = [app.leftEdge(), width - app.rightEdge(), narrow ? 150 : 96, height - Math.max(app.bottomEdge(), narrow ? 210 : 170)];
     const most = Math.max(1, Math.floor((bottom - top) / ROW) + 1);
     const point = new THREE.Vector3();
