@@ -6,7 +6,8 @@
   "description": "An evidence-aware 3D intelligence studio prototype.",
   "scripts": {
     "dev": "node server.mjs",
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "test": "node --test tests/server.test.mjs"
   },
   "dependencies": {
     "sculta-3d": "0.4.7"

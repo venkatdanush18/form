@@ -1,7 +1,7 @@
 import { createServer, request as httpRequest } from 'node:http';
 import { spawn } from 'node:child_process';
 import { createReadStream, existsSync, statSync } from 'node:fs';
-import { extname, resolve, sep } from 'node:path';
+import { extname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -54,8 +54,28 @@ const contentTypes = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.wasm': 'application/wasm',
 };
 
-const server = createServer(async (incoming, response) => {
-  const pathname = decodeURIComponent(new URL(incoming.url || '/', `http://${incoming.headers.host || 'localhost'}`).pathname);
+// Only files the browser needs are served. Everything else, such as .env and backend code, is a 404.
+const publicFiles = new Set(['index.html']);
+const publicFolders = ['src', 'vendor', 'docs', 'node_modules/sculta-3d/lib', 'node_modules/sculta-3d/wasm'];
+
+function publicFilePath(pathname) {
+  const targetPath = resolve(root, `.${pathname === '/' ? '/index.html' : pathname}`);
+  const name = relative(root, targetPath).split(sep).join('/');
+  if (name.split('/').some((segment) => segment.startsWith('.'))) return null;
+  if (!publicFiles.has(name) && !publicFolders.some((folder) => name.startsWith(`${folder}/`))) return null;
+  return statSync(targetPath, { throwIfNoEntry: false })?.isFile() ? targetPath : null;
+}
+
+async function handleRequest(incoming, response) {
+  let requestUrl;
+  let pathname;
+  try {
+    requestUrl = new URL(`http://localhost${incoming.url?.startsWith('/') ? incoming.url : '/'}`);
+    pathname = decodeURIComponent(requestUrl.pathname);
+    if (pathname.includes('\0')) throw new URIError('Null byte in path');
+  } catch (error) {
+    response.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' }); response.end('Bad request'); return;
+  }
   if (pathname.startsWith('/api/')) {
     if (!backendReadyPromise || !await backendReadyPromise) {
       response.writeHead(503, { 'content-type': 'application/json; charset=utf-8' });
@@ -68,7 +88,7 @@ const server = createServer(async (incoming, response) => {
       return;
     }
     const proxyTimeout = pathname === '/api/hunyuan3d/generate' ? 1860000 : pathname === '/api/build' || pathname === '/api/analyze' ? 240000 : pathname === '/api/ask' ? 150000 : 100000;
-    const proxy = httpRequest({ hostname: '127.0.0.1', port: backendPort, path: `${pathname}${new URL(incoming.url || '/', `http://${incoming.headers.host || 'localhost'}`).search}`, method: incoming.method, headers: { ...incoming.headers, host: `127.0.0.1:${backendPort}` }, timeout: proxyTimeout }, (upstream) => {
+    const proxy = httpRequest({ hostname: '127.0.0.1', port: backendPort, path: `${requestUrl.pathname}${requestUrl.search}`, method: incoming.method, headers: { ...incoming.headers, host: `127.0.0.1:${backendPort}` }, timeout: proxyTimeout }, (upstream) => {
       response.writeHead(upstream.statusCode || 502, upstream.headers);
       upstream.pipe(response);
     });
@@ -82,15 +102,20 @@ const server = createServer(async (incoming, response) => {
     return;
   }
 
-  let targetPath = resolve(root, `.${pathname === '/' ? '/index.html' : pathname}`);
-  if (!targetPath.startsWith(resolve(root) + sep) && targetPath !== resolve(root, 'index.html')) {
-    response.writeHead(403); response.end('Forbidden'); return;
-  }
-  if (!existsSync(targetPath) || statSync(targetPath).isDirectory()) {
+  const targetPath = publicFilePath(pathname);
+  if (!targetPath) {
     response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); response.end('Not found'); return;
   }
   response.writeHead(200, { 'content-type': contentTypes[extname(targetPath)] || 'application/octet-stream', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
-  createReadStream(targetPath).pipe(response);
+  createReadStream(targetPath).on('error', () => response.destroy()).pipe(response);
+}
+
+const server = createServer((incoming, response) => {
+  handleRequest(incoming, response).catch((error) => {
+    console.error('FORM could not answer a request:', error);
+    if (response.headersSent) return response.destroy();
+    response.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' }); response.end('Server error');
+  });
 });
 
 server.listen(port, '127.0.0.1', () => {
