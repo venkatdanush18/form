@@ -53,11 +53,8 @@ export function buildStory(name, parts, motions, anatomy) {
 }
 
 /** The parts worth teaching, best described first, then in story order. */
-/** The local AI guessed this part's name, or nobody could name it. Such names are often wrong, so FORM never teaches or animates by them. */
-export const unsure = (part) => /^Unidentified part\b/.test(part.name) || /suggested by the local vision model/.test(part.accuracy || part.specs?.accuracy || '');
-
 export function lessonParts(parts, story, limit = 10) {
-  parts = parts.filter((part) => !unsure(part));
+  parts = parts.filter((part) => !/^Unidentified part\b/.test(part.name)); // nothing to teach about these
   const order = story.flatMap((step) => step.parts);
   const rank = (part) => { const at = order.indexOf(part.id); return at < 0 ? order.length : at; };
   const visible = parts.filter((part) => !part.userHidden);

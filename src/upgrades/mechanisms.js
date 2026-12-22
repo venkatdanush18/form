@@ -1,6 +1,5 @@
 // Works out how each part of a model could move, and moves it. Motion is a teaching illustration:
 // what turns, slides or swings is planned in machines.js, and nothing here is a physics simulation.
-import { unsure } from './story.js';
 import * as THREE from 'three';
 import { lungs } from './breath.js';
 import { machineFor, mightMove, motionNote, pistonDrop, planMotions } from './machines.js';
@@ -83,8 +82,8 @@ export class Mechanism {
     const parts = this.app.components.map((part) => {
       const group = this.app.geometryById.get(part.id);
       const box = localBox(group);
-      const measured = { id: part.id, name: unsure(part) ? '' : part.name, parent: part.parent, size: box.getSize(new THREE.Vector3()).toArray(), center: box.getCenter(new THREE.Vector3()).add(part.home || group.position).toArray() };
-      if (this.anatomy() || !group || unsure(part) || !mightMove(part.name)) return measured;
+      const measured = { id: part.id, name: part.name, parent: part.parent, size: box.getSize(new THREE.Vector3()).toArray(), center: box.getCenter(new THREE.Vector3()).add(part.home || group.position).toArray() };
+      if (this.anatomy() || !group || !mightMove(part.name)) return measured;
       // Four wheels in one mesh are measured as one wheel, so they turn on their own axles.
       const pieces = this.split(group, part.id);
       const boxes = pieces.map(({ geometry }) => indexedBox(geometry).getSize(new THREE.Vector3()));

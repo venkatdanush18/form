@@ -1,6 +1,5 @@
 // The teacher: explanations at three levels, a camera that goes to the parts being explained, names on
 // parts, seeing inside, moving blood, and sounds that belong to the object. upgrades/index.js uses it.
-import { unsure } from '../upgrades/story.js';
 import * as THREE from 'three';
 import { Look, hiddenParts } from './look.js';
 import { Labels } from './labels.js';
@@ -166,7 +165,7 @@ export function installTeacher(app, mechanism) {
       }
       if (lesson !== mine) return;
       if (job.state !== 'done') throw new Error(job.error || 'The lesson could not be written.');
-      const idOf = new Map(app.components.filter((part) => !unsure(part)).map((part) => [part.name, part.id]));
+      const idOf = new Map(app.components.map((part) => [part.name, part.id]));
       Object.assign(mine, job.lesson, { state: 'done', steps: job.lesson.steps.map((step) => ({ ...step, text: step.school, parts: step.parts.map((name) => idOf.get(name)).filter(Boolean) })) });
     } catch (error) {
       if (lesson !== mine) return;

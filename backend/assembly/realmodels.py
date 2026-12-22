@@ -369,6 +369,17 @@ def is_kind(word: str) -> bool:
         database.close()
 
 
+def titled(name: str) -> int:
+    """How many models have exactly this title."""
+    if not ready():
+        return 0
+    database = sqlite3.connect(f"file:{INDEX}?mode=ro", uri=True)
+    try:
+        return database.execute("SELECT count(*) FROM search JOIN models ON models.id=search.rowid WHERE search MATCH ? AND lower(trim(name)) = ?", (f'"{name}"', name.casefold())).fetchone()[0]
+    finally:
+        database.close()
+
+
 def stated_kinds(name: str, title: str, about: str) -> list[str]:
     """The article's own title when it is another spelling, then the kind its first sentence gives: "is an entry-level motorcycle"."""
     title = re.sub(r"\s*\(.*?\)", "", title).strip()
@@ -379,6 +390,10 @@ def stated_kinds(name: str, title: str, about: str) -> list[str]:
     said = re.search(r"\b(?:is|are|was|were)\s+(?:an?\s+|the\s+)?([^.;]{3,160})", about[:600])
     if said:
         phrase = re.split(r"\b(?:that|which|who|located|built|made|manufactured|produced|designed|developed|used|in|of|by|for|from|with|on|at)\b", said[1])[0]
+        # "a minaret and victory tower": the first thing named is the closest, when the library has some.
+        first = words(re.split(r",|\band\b", phrase)[0])[-1:]
+        if first and singular(first[0]) not in VAGUE and not is_kind(first[0]) and titled(singular(first[0])) >= 3:
+            found.append(singular(first[0]))
         kinds = [singular(word) for word in words(phrase) if singular(word) not in VAGUE and is_kind(word)]
         found += kinds[-1:] if not {singular(word) for word in words(name)} & set(kinds) else []
     return found

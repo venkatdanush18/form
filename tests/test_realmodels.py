@@ -57,9 +57,17 @@ class RealModelTests(unittest.TestCase):
         kinds = realmodels.stated_kinds
         self.assertIn("motorcycle", kinds("Royal enfield classic 350", "Royal Enfield Classic", "The Royal Enfield Classic models are Royal Enfield motorcycles that have been in production."))
         self.assertEqual(kinds("Hero Splendor", "Splendor (motorcycle)", "The Hero Splendor is an entry-level motorcycle manufactured in India."), ["motorcycle"])
-        self.assertEqual(kinds("Qutub Minar", "Qutb Minar", "")[0], "Qutb Minar")
+        self.assertEqual(kinds("Qutub Minar", "Qutb Minar", "The Qutb Minar is a minaret and victory tower, built in Delhi.")[:2], ["Qutb Minar", "minaret"])
         self.assertEqual(kinds("Pacemaker", "Pacemaker", "A pacemaker is an implanted medical device that generates pulses."), [])
         self.assertEqual(kinds("Pacemaker", "Football", "Football is a ball game."), [])
+
+    def test_groups_and_fans_without_blades_do_not_fit(self):
+        from backend.assembly import jobs
+        single = {"objects": 1, "labels": ["Tower", ""], "materials": ["", "Blades"]}
+        self.assertTrue(jobs.fits(single, True))
+        self.assertFalse(jobs.fits({**single, "objects": 3}, True))
+        self.assertFalse(jobs.fits({**single, "materials": ["", ""]}, True))
+        self.assertTrue(jobs.fits({**single, "materials": ["", ""]}, False))
 
     def test_interior_is_only_claimed_when_the_creator_says_so(self):
         self.assertTrue(realmodels.has_interior({"name": "Church with interior", "tags": ""}))
