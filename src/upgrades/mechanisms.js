@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { lungs } from './breath.js';
 import { machineFor, mightMove, motionNote, pistonDrop, planMotions } from './machines.js';
+import { LOOSE, hangOnHubs, stretch } from './rotors.js';
+import { isGuess } from '../teacher/names.js';
 
 const GLOW = { heat: 0xff5a1c, light: 0xffe2a8, charge: 0x2fbf71 };
 
@@ -92,10 +94,37 @@ export class Mechanism {
       measured.copies = pieces.length || 1;
       return measured;
     });
-    this.motions = planMotions(parts, this.anatomy(), this.app.info()?.name || '');
+    this.motions = this.hang(planMotions(parts, this.anatomy(), this.app.info()?.name || ''));
     this.pistons = parts.filter((part) => /\bpistons?$/i.test(part.name) && this.motions.some((motion) => motion.id === part.id)).reduce((sum, part) => sum + part.copies, 0);
     this.machine = machineFor(this.app.info()?.name || '');
     return this.motions;
+  }
+
+  /** Loose blades turn around their hub. What cannot be placed for certain stays still. */
+  hang(motions) {
+    this.hubs = new Map();
+    const partOf = new Map(this.app.components.map((part) => [part.id, part])), loose = [];
+    for (const motion of motions) {
+      const part = partOf.get(motion.id), group = this.app.geometryById.get(motion.id);
+      const name = String(part?.name).replace(/\s*\d+$/, '');
+      if (motion.kind !== 'spin' || motion.pivot || !group || !LOOSE.test(name)) continue;
+      const home = (part.home || group.position).toArray();
+      this.split(group, motion.id).forEach(({ geometry }, index) => loose.push({ motion, index, home, axis: motion.axis, lone: /\bblade$/i.test(name), ...stretch(pointsOf(geometry, home)) }));
+    }
+    hangOnHubs(loose).forEach((hub, i) => {
+      const { motion, index, home } = loose[i];
+      if (!hub) return;
+      if (hub.still) { motion.unsure = true; return; }
+      motion.axis = hub.axis;
+      this.hubs.set(motion.id, [...(this.hubs.get(motion.id) || []), [index, new THREE.Vector3(...hub.pivot.map((value, k) => value - home[k]))]]);
+    });
+    // A name that is only a guess may be shown as moving when the shape agrees: a round part turning around its own middle.
+    return motions.filter((motion) => !motion.unsure && !(isGuess(partOf.get(motion.id)) && !(motion.kind === 'spin' && this.round(motion))));
+  }
+
+  round({ id, axis }) {
+    const pieces = this.split(this.app.geometryById.get(id), id);
+    return pieces.every(({ geometry }) => { const size = indexedBox(geometry).getSize(new THREE.Vector3()).toArray().filter((_, i) => i !== axis); return Math.min(...size) > Math.max(...size) * 0.9; });
   }
 
   note() { return motionNote(this.app.info()?.name, this.plan(), this.anatomy()); }
@@ -134,9 +163,10 @@ export class Mechanism {
         continue;
       }
       const middle = motion.pivot && new THREE.Vector3(...motion.pivot).sub(rig.part.home || group.position);
-      for (const { geometry, mesh } of this.split(group, motion.id)) {
+      const hubs = new Map(this.hubs.get(motion.id));
+      for (const [index, { geometry, mesh }] of this.split(group, motion.id).entries()) {
         const centre = surfaceCentre(geometry);
-        const hinge = middle && !motion.level ? middle.clone() : centre;
+        const hinge = hubs.get(index)?.clone() || (middle && !motion.level ? middle.clone() : centre);
         const pivot = new THREE.Group();
         pivot.position.copy(hinge);
         const moving = new THREE.Mesh(geometry, mesh.material);
@@ -213,6 +243,7 @@ export class Mechanism {
   forget() {
     this.rigs = this.motions = null;
     this.cuts = new Map();
+    this.hubs = new Map();
     this.machine = machineFor('');
     this.time = this.turns = this.level = this.pistons = 0;
   }
@@ -229,6 +260,13 @@ function indexedBox(geometry) {
   const box = new THREE.Box3(), point = new THREE.Vector3(), { position } = geometry.attributes, { index } = geometry;
   for (let i = 0; i < (index ? index.count : position.count); i += 1) box.expandByPoint(point.fromBufferAttribute(position, index ? index.getX(i) : i));
   return box;
+}
+
+/** Up to 1,500 points of a piece, moved by its part's place in the model. */
+function pointsOf(geometry, home) {
+  const { position } = geometry.attributes, { index } = geometry, count = index ? index.count : position.count, step = Math.max(1, Math.floor(count / 1500)), points = [];
+  for (let i = 0; i < count; i += step) { const at = index ? index.getX(i) : i; points.push([position.getX(at) + home[0], position.getY(at) + home[1], position.getZ(at) + home[2]]); }
+  return points;
 }
 
 function localBox(group) {

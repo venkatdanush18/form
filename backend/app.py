@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from dotenv import load_dotenv
 
 from backend.assembly import jobs as assembly_jobs
-from backend.assembly import step_import, teacher
+from backend.assembly import kinds, places, step_import, teacher
 
 load_dotenv()
 
@@ -1115,6 +1115,27 @@ class LessonPart(BaseModel):
 class LessonRequest(BaseModel):
     name: str = Field(min_length=1, max_length=90)
     parts: list[LessonPart] = Field(min_length=3, max_length=60)
+
+
+class SubjectRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=90)
+    parts: list[str] = Field(default_factory=list, max_length=60)
+
+
+def _read_subject(request: SubjectRequest) -> dict:
+    subject = kinds.understand(request.name)
+    if subject["kind"] == "place" and subject["title"]:
+        try:
+            subject["tour"] = places.tour(subject, request.parts)
+        except Exception as error:  # the app says that the sources could not be read
+            subject["error"] = type(error).__name__
+    return subject
+
+
+@app.post("/api/subject")
+async def read_subject(request: SubjectRequest) -> dict:
+    """What a name means, what kind of thing it is, and for a place its history and contents."""
+    return await asyncio.to_thread(_read_subject, request)
 
 
 @app.post("/api/lesson")

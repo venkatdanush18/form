@@ -14,11 +14,11 @@ import threading
 import urllib.request
 from pathlib import Path
 
-from . import research
+from . import kinds, research
 
 ROOT = Path(__file__).resolve().parents[2]
 STORE = ROOT / ".cache" / "lessons"
-REVISION = "lesson-v1"
+REVISION = "lesson-v2"
 MAX_PARTS = 18
 LEVELS = ("simple", "school", "expert")
 SYSTEM = (
@@ -42,12 +42,19 @@ def _schema(names: list[str]) -> dict:
     }, "required": ["steps", "faults"]}
 
 
-def build_prompt(name: str, parts: list[dict], context: str) -> str:
+# Things that do not run are taught by how they are made and how they carry load, not by an invented motion.
+AIMS = {
+    "works": ("how a {name} works, from what goes in to what comes out", "in the order things happen when it is used. Each step is about one to three of the parts, and says what they do and what they pass on to the next step"),
+    "object": ("how a {name} is made and why it is shaped that way", "in this order: what it is for, the parts that touch the person, the parts that carry the weight or force down to the ground, how the parts are joined, and why these materials suit it. Do not describe any part as moving by itself. Each step is about one to three of the parts"),
+}
+
+
+def build_prompt(name: str, parts: list[dict], context: str, aim: str = "works") -> str:
     listing = "\n".join(f"- {part['name']}" + (f": {part['role'][:110]}" if part.get("role") else "") for part in parts)
     return (
-        f"Explain how a {name} works, from what goes in to what comes out.\n\nParts of the 3D model (use these exact names):\n{listing}\n\n"
+        f"Explain {AIMS[aim][0].format(name=name)}.\n\nParts of the 3D model (use these exact names):\n{listing}\n\n"
         f"Notes from public articles:\n{context or '(none found)'}\n\n"
-        "Write 5 or 6 steps in the order things happen when it is used. Each step is about one to three of the parts, and says what they do and what they pass on to the next step. "
+        f"Write 5 or 6 steps {AIMS[aim][1]}. "
         "Write every step three times:\n"
         "- simple: for a ten-year-old, one or two short sentences, everyday words, a comparison if it helps.\n"
         "- school: for a high-school student, two or three sentences that explain the cause and the effect.\n"
@@ -112,7 +119,8 @@ def write_lesson(name: str, parts: list[dict], model: str) -> dict:
     found = research.collect(name, "")
     sentences = [(sentence, document) for document in found.documents for sentence in research.split_sentences(document.text)]
     names = [part["name"] for part in parts]
-    lesson = check(_ask(model, build_prompt(name, parts, research.context_for_planner(found, 5200)), _schema(names)), names, sentences, name)
+    aim = "object" if kinds.understand(name)["kind"] == "object" else "works"
+    lesson = check(_ask(model, build_prompt(name, parts, research.context_for_planner(found, 5200), aim), _schema(names)), names, sentences, name)
     if len(lesson["steps"]) < 3:
         raise ValueError("The local model did not give a usable lesson.")
     return {**lesson, "model": model, "sources": [{"title": document.title, "url": document.url} for document in found.documents][:4]}

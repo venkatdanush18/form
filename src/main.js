@@ -3101,6 +3101,7 @@ function openSavedModelsDrawer() {
 }
 
 function setModelReady(ready) {
+  guideStep = 0;
   projectAwaitingModel = !ready;
   upgrades?.modelChanged(ready);
   experience.classList.toggle('no-model', !ready);

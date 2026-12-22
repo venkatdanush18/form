@@ -136,10 +136,20 @@ def terms(text: str) -> list[str]:
     return [stem(word) for word in re.findall(r"[A-Za-z][A-Za-z-]+", text) if word.casefold() not in STOP_WORDS and len(word) > 2]
 
 
+ABBREVIATION = re.compile(r"(?:\b[A-Z]|\b(?:r|c|ca|Rs|Dr|St|Mr|Mrs|Ms|No|lit|approx|Lt|Col|Gen|Prof|vs|Jr|Sr))\.$")
+
+
 def split_sentences(text: str) -> list[str]:
     text = re.sub(r"==+[^=\n]+==+", "\n", text)
     pieces = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"“(])|\n+", text)
-    return [re.sub(r"\s+", " ", piece).strip() for piece in pieces if 25 <= len(piece.strip()) <= 700]
+    joined: list[str] = []
+    for piece in pieces:
+        # "Franklin D. Roosevelt" and "Rs. 5000" are not two sentences.
+        if joined and ABBREVIATION.search(joined[-1]) and piece.strip():
+            joined[-1] += " " + piece
+        else:
+            joined.append(piece)
+    return [re.sub(r"\s+", " ", piece).strip() for piece in joined if 25 <= len(piece.strip()) <= 700]
 
 
 def _dimension_for(sentence: str, start: int, end: int) -> str:
