@@ -22,6 +22,7 @@ from typing import Callable
 
 from . import gentle
 from .part_names import readable
+from .research import LENGTH_UNITS, MEASUREMENT
 
 ROOT = Path(__file__).resolve().parents[2]
 INDEX = ROOT / ".third_party" / "objaverse" / "index.sqlite"
@@ -44,6 +45,10 @@ UNREAL = {
 SOFT_TAGS = {"cartoon", "stylized", "toon", "sci-fi", "scifi", "cyberpunk", "fantasy", "minecraft", "voxel", "lego", "handpainted", "hand-painted", "low-poly", "lowpoly"}
 # A noun straight after the object's name names something else: "motorcycle helmet", "car seat".
 NEUTRAL_AFTER = {"model", "3d", "highpoly", "high", "hd", "pbr", "realistic", "free", "download", "textured", "rigged", "animated", "version", "final", "detailed", "cutaway", "exploded", "interior"}
+
+
+SEVERAL = {"two", "three", "four", "five", "six", "several", "many", "various", "multiple", "both", "pair", "group", "row"}
+SCANNED = re.compile(r"photogrammetr|photoscan|3d-?scan|realitycapture|metashape|agisoft|\bscan(ned)?\b", re.IGNORECASE)
 
 
 # Too general to stand in for a named object: a "device" is not a pacemaker.
@@ -83,6 +88,11 @@ def relevance(query: list[str], name: str, tags: str, lvis: str) -> float:
     # "Tree scanned with a smartphone" is a tree.
     if wanted and re.search(rf"\b(with|from|using|by|for|on|near|inside)\b.*\b{re.escape(wanted[0])}", name.casefold()):
         score -= 3
+    # "Two tractors with a splitting machine" is not a tractor.
+    if set(title) & SEVERAL - set(wanted):
+        score -= 3
+    if wanted and re.search(rf"\b{re.escape(wanted[-1])}s?\b.*\b(with|and|on|in) (a|an|the|his|her|its|two|three)\b", name.casefold()):
+        score -= 1.2
     score -= sum(1.6 for word in title if word in UNREAL and word not in wanted)
     score -= sum(0.45 for tag in tags.casefold().split() if tag in SOFT_TAGS and tag not in wanted)
     return score
@@ -288,7 +298,15 @@ def probe(item: dict) -> dict | None:
         found = facts(item)
     except OSError:
         return None
-    return {**item, **found, "score": item["score"] + found["quality"]} if found else None
+    if not found:
+        return None
+    # The pieces of a scan are where the file was cut, not parts of the object.
+    pieces = 0.42 * min(4.0, math.log(found["pieces"])) if is_scan(item) and found["materials"] <= 2 else 0
+    return {**item, **found, "score": item["score"] + found["quality"] - pieces}
+
+
+def is_scan(item: dict) -> bool:
+    return bool(SCANNED.search(f"{item['name']} {item['tags']}"))
 
 
 def candidates(name: str) -> list[dict]:
@@ -469,11 +487,8 @@ def credit(item: dict) -> str:
 PART_SCHEMA = {"type": "object", "required": ["parts"], "properties": {"parts": {"type": "array", "maxItems": 6, "items": {"type": "object", "required": ["part", "name"], "properties": {"part": {"type": "integer"}, "name": {"type": "string", "maxLength": 32}}}}}}
 OTHER_SCHEMA = {"type": "object", "required": ["same_thing", "kind", "wider_kind"], "properties": {
     "same_thing": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 40}}, "kind": {"type": "string", "maxLength": 40}, "wider_kind": {"type": "string", "maxLength": 40}}}
-# Things everyone knows, with the shortest and longest that still fits, in metres. A bare number from the local AI is
-# often in the wrong unit, so it has to agree with one of these.
-LIKE = {"a coin": (0.003, 0.05), "a hand": (0.05, 0.4), "a chair": (0.4, 1.8), "a car": (1.8, 7), "a bus": (7, 25), "a tall building": (25, 900), "a mountain": (900, 20000)}
-METRES = {"mm": 0.001, "cm": 0.01, "m": 1, "km": 1000}
-SIZE_SCHEMA = {"type": "object", "required": ["like", "number", "unit"], "properties": {"like": {"type": "string", "enum": list(LIKE)}, "number": {"type": "number"}, "unit": {"type": "string", "enum": list(METRES)}}}
+# Asked for a bare number, the local AI says a helicopter is 1.5 mm long. Saying the fact in a sentence first makes it right far more often.
+SIZE_SCHEMA = {"type": "object", "required": ["fact", "metres"], "properties": {"fact": {"type": "string", "maxLength": 160}, "metres": {"type": "number"}}}
 
 
 def name_parts(model: str, name: str, sheet: Path, count: int, stopped: Callable[[], bool], seconds: float) -> dict[int, str]:
@@ -528,16 +543,19 @@ def odd_ones_out(labels: list[str], sizes: list[list[float]]) -> list[int]:
 def typical_size(model: str, name: str, stopped: Callable[[], bool], seconds: float = 25) -> float:
     """The longest side in centimetres, or 0 when the answer does not agree with itself."""
     try:
-        said = ask_vision(model, f"How big is a real, full-size {name}, not a toy or a scale model? like: the thing closest to it in size. number and unit: its longest side.", [], SIZE_SCHEMA, 50, stopped, seconds)
+        said = ask_vision(model, f"How big is a real, full-size {name}? fact: one short sentence that says how long, tall or wide a typical one is, with its unit. metres: the same length of its longest side as a number of metres, such as 0.03 for 3 cm.", [], SIZE_SCHEMA, 90, stopped, seconds)
     except (OSError, ValueError):
         return 0.0
     return agreed_size(said)
 
 
 def agreed_size(said: dict) -> float:
-    low, high = LIKE.get(said.get("like"), (0, 0))
-    metres = said["number"] * METRES.get(said.get("unit"), 0) if isinstance(said.get("number"), (int, float)) else 0
-    return metres * 100 if low / 1.5 <= metres <= high * 1.5 and metres > 0 else 0.0
+    """The number, when the sentence gives the same one."""
+    metres = said.get("metres")
+    if not isinstance(metres, (int, float)) or not 0 < metres < 20_000:
+        return 0.0
+    stated = [float(match.group(1).replace(",", "")) * (LENGTH_UNITS.get(match.group(2).casefold()) or LENGTH_UNITS.get(match.group(2).casefold().rstrip("s")) or 0) / 1000 for match in MEASUREMENT.finditer(str(said.get("fact")))]
+    return metres * 100 if any(abs(size - metres) <= 0.1 * metres for size in stated) else 0.0
 
 
 def is_kind(word: str) -> bool:

@@ -207,7 +207,7 @@ def _real_size(job: Job, research, size: list[float], typical: list[float], gues
     if typical:
         return max(typical) / 1000 / max(size), "estimated", "typical size for this kind of object"
     if guess_cm:
-        return guess_cm / 100 / max(size), "estimated", "typical size suggested by the local model"
+        return guess_cm / 100 / max(size), "estimated", "typical size, estimated by the local AI"
     return 1 / max(size), "unknown", "real size not known"
 
 
@@ -476,7 +476,8 @@ def build_real(job: Job, work: Path) -> dict | None:
         shared = found_parts["materials"].count(material) > max(3, 0.7 * len(labels)) or material.casefold() in whole
         if not labels[index] and material and not shared and not SURFACE.search(material):
             labels[index], origin[index] = material, "material"
-    pictures = [picture for picture in found_parts["pictures"] if not all(labels[index] for index in picture["parts"])]
+    # The pieces of a scan are only where its file was cut, so they have no names to find.
+    pictures = [] if realmodels.is_scan(item) and len(set(found_parts["materials"])) <= 2 else [picture for picture in found_parts["pictures"] if not all(labels[index] for index in picture["parts"])]
     deadline = time.monotonic() + NAMING_SECONDS
     with _PLAN_LOCK:
         for number, picture in enumerate(pictures):

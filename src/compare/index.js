@@ -69,7 +69,8 @@ export function installCompare(app) {
   }
 
   /** A size the local AI only guessed is never used to say which one is larger. */
-  const sure = (model) => !!model.metres && !/suggested by the local model/.test(model.source.info.assembly.overall || '');
+  const sure = (model) => !!model.metres && !/local (model|AI)/.test(model.source.info.assembly.overall || '');
+  const estimate = (model) => !!model.metres && /estimated by the local AI/.test(model.source.info.assembly.overall || '');
 
   function arrange() {
     const known = models.every(sure);
@@ -184,7 +185,7 @@ export function installCompare(app) {
   const pictures = (name, options, mine) => new Promise((resolve, reject) => {
     mine.signal.addEventListener('abort', () => reject(new DOMException('Stopped', 'AbortError')));
     side.replaceChildren(element('h2', { textContent: `Which ${name} is right?` }), element('div', { className: 'compare-pictures' }, ...options.slice(0, 6).map((item) => {
-      const picture = element('button', { type: 'button', onclick: () => resolve(item.uid) }, item.preview ? element('img', { src: item.preview.startsWith('data:') || item.preview.startsWith('/') ? item.preview : `data:image/jpeg;base64,${item.preview}`, alt: '' }) : null, element('span', { textContent: item.name }));
+      const picture = element('button', { type: 'button', onclick: () => resolve(item.uid) }, item.picture ? element('img', { src: item.picture, alt: '' }) : null, element('span', { textContent: item.name }));
       return picture;
     })), button('Back', () => { stopJob(); choose(); }));
   });
@@ -212,8 +213,8 @@ export function installCompare(app) {
     names.replaceChildren(...models.map((model) => element('span', { textContent: model.name })));
     const table = element('table'), row = (kind, cells) => element('tr', {}, ...cells.map((cell) => element(kind, { textContent: cell })));
     table.append(row('th', ['', a.name, b.name]));
-    for (const [what, axis] of [['Width', 'x'], ['Height', 'y'], ['Depth', 'z']]) table.append(row('td', [what, ...models.map((model) => (sure(model) ? length(model.metres[axis]) : 'not known'))]));
-    table.append(row('td', ['How the size is known', ...models.map(({ metres, source }) => (!metres ? 'this file does not say' : !sure({ metres, source }) ? 'only guessed by the AI, so not shown' : source.info.assembly.overall || (source.info.assembly.kind === 'reference-anatomy' ? 'measured on real anatomy' : 'a typical size, from FORM’s own plan')))]));
+    for (const [what, axis] of [['Width', 'x'], ['Height', 'y'], ['Depth', 'z']]) table.append(row('td', [what, ...models.map((model) => (sure(model) ? length(model.metres[axis]) : estimate(model) ? `about ${length(model.metres[axis])}` : 'not known'))]));
+    table.append(row('td', ['How the size is known', ...models.map(({ metres, source }) => (!metres ? 'this file does not say' : estimate({ metres, source }) ? 'an estimate by the AI, so check it' : !sure({ metres, source }) ? 'only guessed by the AI, so not shown' : source.info.assembly.overall || (source.info.assembly.kind === 'reference-anatomy' ? 'measured on real anatomy' : 'a typical size, from FORM’s own plan')))]));
     table.append(row('td', ['Separate parts in the model', a.parts.length, b.parts.length]));
     const larger = known && timesBigger(Math.max(...a.metres), Math.max(...b.metres));
     const rows = [element('h2', { textContent: `${a.name} and ${b.name}` })];

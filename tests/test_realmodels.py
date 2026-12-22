@@ -114,11 +114,20 @@ open(sys.argv[1], "wb").write(struct.pack("<4sII", b"glTF", 2, 28 + len(text) + 
 
 
 
+class SeveralTests(unittest.TestCase):
+    def test_a_title_about_several_things_is_not_one_of_them(self):
+        rate = lambda name, title: realmodels.relevance(realmodels.words(name), title, "", "")
+        self.assertLess(rate("tractor", "Two tractors with a splitting machine"), 1)
+        self.assertGreater(rate("tractor", "Final Tractor"), 2.5)
+        self.assertGreater(rate("two stroke engine", "Two Stroke Engine"), 2.5)
+        self.assertGreater(rate("tractor", "Tractor with interior"), 2)
+
+
 class SizeTests(unittest.TestCase):
     def test_a_guess_must_agree_with_itself(self):
-        self.assertEqual(realmodels.agreed_size({"like": "a bus", "number": 12, "unit": "m"}), 1200)
-        self.assertEqual(realmodels.agreed_size({"like": "a bus", "number": 12, "unit": "cm"}), 0)
-        self.assertEqual(realmodels.agreed_size({"like": "a hand", "number": 200, "unit": "mm"}), 20)
+        self.assertEqual(realmodels.agreed_size({"fact": "A typical helicopter is about 15 meters long.", "metres": 15}), 1500)
+        self.assertEqual(realmodels.agreed_size({"fact": "A honey bee is about 1.2 centimeters long.", "metres": 0.012}), 1.2)
+        self.assertEqual(realmodels.agreed_size({"fact": "A submarine is about 120 meters long.", "metres": 1.2}), 0)
         self.assertEqual(realmodels.agreed_size({}), 0)
 
     def test_sizes_of_the_whole_object_from_its_article(self):

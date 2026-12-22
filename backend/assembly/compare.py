@@ -35,14 +35,14 @@ def answer(a: str, b: str, model: str) -> dict:
         notes.append(f"Notes about {name}:\n{doubts.notes_for(f'{name} {ASPECTS}', sentences, 3000) or '(none found)'}")
         sources += [{"title": document.title, "url": document.url} for document in found.documents[:2] if document.url]
     schema = {"type": "object", "properties": {
-        "alike": TEXT,
         "rows": {"type": "array", "minItems": 3, "maxItems": 5, "items": {"type": "object", "properties": {"what": TEXT, "a": TEXT, "b": TEXT}, "required": ["what", "a", "b"]}},
-    }, "required": ["alike", "rows"]}
+        "alike": TEXT,
+    }, "required": ["rows", "alike"]}
     prompt = (
         "\n\n".join(notes) + f"\n\nCompare a = {a} with b = {b}.\n"
-        "alike: one or two short sentences on what they share.\n"
         f"rows: the three to five differences that matter most, such as {ASPECTS}. "
         "what: two to four words. a and b: one short sentence each about the same point, so that they can be read side by side.\n"
+        "alike: one short sentence on something that is true of both, and that agrees with every row above.\n"
     )
     raw = teacher.ask(model, SYSTEM, prompt, schema, 800)
     rows, alike = tidy_rows(raw.get("rows")), re.sub(r"\s+", " ", str(raw.get("alike") or "")).strip()[:400]
