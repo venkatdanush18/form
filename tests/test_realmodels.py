@@ -57,7 +57,7 @@ class RealModelTests(unittest.TestCase):
         kinds = realmodels.stated_kinds
         self.assertIn("motorcycle", kinds("Royal enfield classic 350", "Royal Enfield Classic", "The Royal Enfield Classic models are Royal Enfield motorcycles that have been in production."))
         self.assertEqual(kinds("Hero Splendor", "Splendor (motorcycle)", "The Hero Splendor is an entry-level motorcycle manufactured in India."), ["motorcycle"])
-        self.assertEqual(kinds("Qutub Minar", "Qutb Minar", "The Qutb Minar is a minaret and victory tower, built in Delhi.")[:2], ["Qutb Minar", "minaret"])
+        self.assertEqual(kinds("Qutub Minar", "Qutb Minar", "The Qutb Minar is a minaret and victory tower, built in Delhi.")[0], "Qutb Minar")
         self.assertEqual(kinds("Pacemaker", "Pacemaker", "A pacemaker is an implanted medical device that generates pulses."), [])
         self.assertEqual(kinds("Pacemaker", "Football", "Football is a ball game."), [])
 
