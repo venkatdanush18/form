@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import base64
 import json
 import math
@@ -361,6 +362,20 @@ def is_kind(word: str) -> bool:
         return bool(database.execute("SELECT 1 FROM models WHERE lvis = ? OR lvis LIKE ? ESCAPE '\\' LIMIT 1", (singular(word), f"{singular(word)}\\_(%")).fetchone())
     finally:
         database.close()
+
+
+def stated_kinds(name: str, title: str, about: str) -> list[str]:
+    """The article's own title when it is another spelling, then the kind its first sentence gives: "is an entry-level motorcycle"."""
+    title = re.sub(r"\s*\(.*?\)", "", title).strip()
+    if difflib.SequenceMatcher(None, title.casefold(), name.casefold()).ratio() < 0.6 and title.casefold() not in name.casefold():
+        return []
+    found = [title] if words(title) != words(name) else []
+    said = re.search(r"\b(?:is|are|was|were)\s+(?:an?\s+|the\s+)?([^.;]{3,160})", about[:600])
+    if said:
+        phrase = re.split(r"\b(?:that|which|who|located|built|made|manufactured|produced|designed|developed|used|in|of|by|for|from|with|on|at)\b", said[1])[0]
+        kinds = [singular(word) for word in words(phrase) if singular(word) not in VAGUE and is_kind(word)]
+        found += kinds[-1:] if not {singular(word) for word in words(name)} & set(kinds) else []
+    return found
 
 
 def other_names(model: str, name: str, about: str, stopped: Callable[[], bool]) -> list[str]:

@@ -25,7 +25,7 @@ CLIP = ROOT / ".third_party" / "clip"
 # Material names that describe a surface, not a part.
 SURFACE = re.compile(r"plastic|metal|steel|chrome|iron|rubber|glass|wood|leather|paint|colou?r|black|white|red|blue|green|yellow|gr[ae]y|silver|gold|shader|surface|emission|gloss|matte|shiny|dark|light|mirror|cloth|fabric", re.I)
 NAMING_SECONDS = 75  # part names are helpful, but never worth a stalled build
-REVISION = "assembly-v18"
+REVISION = "assembly-v19"
 EARLIER_REVISIONS = ("assembly-v11", "assembly-v10")  # their plans are still good, and only the solids are drawn again
 KEEP = 40
 FILES = {"model.glb": "model/gltf-binary", "model.step": "application/step", "manifest.json": "application/json"}
@@ -208,14 +208,19 @@ def _unique_names(labels: list[str]) -> list[str]:
     return result
 
 
-def _find(job: Job, work: Path, about: str) -> tuple[list[dict], str]:
+def _find(job: Job, work: Path, title: str, about: str) -> tuple[list[dict], str]:
     """Realistic matches for the name, and the other name they were found under when the library lacks the exact one."""
     tried = [realmodels.spelling(job.name)]
-    for position in range(8):
-        if position == 1:
+    stated = realmodels.stated_kinds(job.name, title, about)
+    tried += [text for text in stated if text.casefold() != tried[0].casefold()]
+    asked = False
+    for position in range(10):
+        # The article answers at once. The local model is asked only when that is not enough.
+        if position == len(tried) and not asked:
+            asked = True
             job.report(1, 20, "No exact match, so looking for other names")
             with _PLAN_LOCK:
-                tried += realmodels.other_names(job.model, job.name, about, job.cancelled.is_set)
+                tried += [text for text in realmodels.other_names(job.model, job.name, about, job.cancelled.is_set) if text.casefold() not in {old.casefold() for old in tried}]
         if position >= len(tried) or job.cancelled.is_set():
             break
         found = realmodels.candidates(tried[position])
@@ -270,7 +275,7 @@ def build_real(job: Job, work: Path) -> dict | None:
     job.report(1, 4, "Searching 723,000 open 3D models")
     research = collect(job.name, job.description)
     try:
-        found, closest = _find(job, work, next((document.text for document in research.documents if document.url), ""))
+        found, closest = _find(job, work, *next(((document.title, document.text) for document in research.documents if document.url), ("", "")))
     except OSError:
         return None
     if job.cancelled.is_set():
