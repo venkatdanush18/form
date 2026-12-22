@@ -1523,11 +1523,11 @@ function setLiveBuildProgress({ title, detail, progress, step, partName, complet
 
 function beginLiveBuild(name) {
   liveBuildPercent = 0;
-  $('#liveBuildParts').innerHTML = '<li class="build-empty">Waiting for the object plan…</li>';
+  $('#liveBuildParts').innerHTML = '<li class="build-empty">Parts appear here once they are found</li>';
   $('#projectOverlay').classList.add('is-building');
   $('.project-dialog').classList.add('is-building');
   $('#projectDialogTitle').textContent = `Building ${name}`;
-  $('#projectDialogIntro').textContent = 'Watch the research and model take shape in the viewport.';
+  $('#projectDialogIntro').textContent = 'FORM finds a model, separates its parts and names them.';
   $('#liveBuildPanel').classList.remove('hidden');
   setLiveBuildProgress({ title: 'Planning object parts', detail: 'Gemini is preparing the part plan…', progress: 4, step: 1 });
 }

@@ -215,7 +215,7 @@
       <section class="project-overlay hidden" id="projectOverlay" role="dialog" aria-modal="true" aria-labelledby="projectDialogTitle">
         <button class="project-scrim" id="closeProjectScrim" aria-label="Close new object dialog"></button>
         <div class="project-dialog">
-          <div class="project-dialog-head"><div><span class="project-eyebrow">OBJECT INPUT · RESEARCH FIRST</span><h2 id="projectDialogTitle">Create an object</h2><p id="projectDialogIntro">FORM researches the object, then builds each part as its own solid. One click runs it to the end.</p></div><button id="closeProjectButton" aria-label="Close dialog" title="Close dialog"><svg viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></svg></button></div>
+          <div class="project-dialog-head"><div><span class="project-eyebrow">NEW OBJECT</span><h2 id="projectDialogTitle">Create an object</h2><p id="projectDialogIntro">FORM researches the object, then builds each part as its own solid. One click runs it to the end.</p></div><button id="closeProjectButton" aria-label="Close dialog" title="Close dialog"><svg viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></svg></button></div>
           <div class="project-name-field"><label for="projectNameInput">OBJECT NAME</label><input id="projectNameInput" type="text" maxlength="90" placeholder="Human body, Hoover Dam, nuclear reactor…" /></div>
           <div class="project-name-field"><label for="projectBriefInput">DESCRIPTION</label><textarea id="projectBriefInput" rows="3" maxlength="1200" placeholder="What it looks like, what it does, and any details you want to see…"></textarea></div>
           <div class="prompt-examples" aria-label="Example prompts">
@@ -242,12 +242,12 @@
             <div class="live-build-current"><span class="build-orbit"></span><div><strong id="liveBuildTitle">Preparing object</strong><small id="liveBuildDetail">Starting the build pipeline…</small></div></div>
             <div class="live-build-progress" role="progressbar" aria-label="Object build progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="liveBuildProgressFill"></i></div>
             <div class="live-build-steps">
-              <div class="live-build-step" data-step="1"><span>01</span><div><strong>Research</strong><small>Check visible details</small></div><i></i></div>
-              <div class="live-build-step" data-step="2"><span>02</span><div><strong>Build mesh</strong><small>Form the object</small></div><i></i></div>
+              <div class="live-build-step" data-step="1"><span>01</span><div><strong>Research</strong><small>Find the right model</small></div><i></i></div>
+              <div class="live-build-step" data-step="2"><span>02</span><div><strong>Separate the parts</strong><small>Split it and name each part</small></div><i></i></div>
               <div class="live-build-step" data-step="3"><span>03</span><div><strong>Check & load</strong><small>Prepare it to explore</small></div><i></i></div>
             </div>
-            <div class="live-build-parts"><span>PARTS TAKING SHAPE</span><ul id="liveBuildParts"><li class="build-empty">Waiting for the object plan…</li></ul></div>
-            <p class="live-build-note" id="liveBuildNote">The viewport updates as each solid is built.</p>
+            <div class="live-build-parts"><span>PARTS TAKING SHAPE</span><ul id="liveBuildParts"><li class="build-empty">Parts appear here once they are found</li></ul></div>
+            <p class="live-build-note" id="liveBuildNote">You can close this window. The model opens when it is ready.</p>
             <button class="local-fallback-button hidden" id="stopBuildButton" type="button">Stop build</button>
           </section>
         </div>

@@ -14,7 +14,7 @@ from . import kinds, research
 COMMONS = "https://commons.wikimedia.org/w/api.php"
 DETAILS = {"action": "query", "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata", "iiextmetadatafilter": "LicenseShortName|LicenseUrl|Artist"}
 # Spoken words, songs and whole articles read aloud are not the sound an object makes.
-SPEECH = re.compile(r"LL-Q|pronunc|\bspoken\b|\bsong\b|\banthem\b|interview|podcast|speech|\blecture\b|\((?:AmE|BrE|US|UK|AU)\)|^(?:File:)?(?:[A-Z][a-z]{1,2}-|En-)[a-z]{2}?-?", re.I)
+SPEECH = re.compile(r"LL-Q|pronunc|\bspoken\b|\bsong\b|\banthem\b|interview|podcast|speech|\blecture\b|\bis for\b|\balphabet\b|audio ?book|librivox|\bpoem\b|\bread by\b|\barticle\b|\((?:AmE|BrE|US|UK|AU)\)|^(?:File:)?(?:[A-Z][a-z]{1,2}-|En-)[a-z]{2}?-?", re.I)
 OPEN = re.compile(r"^(?:public domain|cc0|cc by(?:-sa)?\b|pd\b)", re.I)
 plain = lambda text: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", str(text or "")))).strip()
 
