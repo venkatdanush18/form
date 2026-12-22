@@ -7,6 +7,10 @@ import { LOOSE, hangOnHubs, stretch } from './rotors.js';
 import { findRotors, findWheels, turning } from './round.js';
 import { isGuess, isUnknown } from '../teacher/names.js';
 
+// Named parts that never turn with a rotor. Any other name, also one in a language FORM does not know, may belong to a blade
+// when the shape says so: alike, flat, in one plane and around one hub.
+const FIXED = /\b(?:stand|guard|cage|grill|grille|frame|legs?|arms?|housing|case|casing|body|base|roof|doors?|windows?|pillar|tower|mount|bracket|pipe|rod|tail|fins?|skids?|panel|seat|floor|cover|shroud|duct|cable|wire|cord|switch|chains?|lamp|light|bulb|shade|glass)s?(?: \d+)?$/i;
+
 const GLOW = { heat: 0xff5a1c, light: 0xffe2a8, charge: 0x2fbf71 };
 
 /** Split a mesh into its separate copies (four wheels in one mesh become four pieces). */
@@ -106,7 +110,7 @@ export class Mechanism {
     });
     this.motions = this.withHubs(this.hang(planMotions(parts, this.anatomy(), kind)));
     this.pistons = parts.filter((part) => /\bpistons?$/i.test(part.name) && this.motions.some((motion) => motion.id === part.id)).reduce((sum, part) => sum + part.copies, 0);
-    if (!this.anatomy()) { const seen = this.byShape(); this.motions = [...this.motions, ...seen]; }
+    if (!this.anatomy()) { const seen = this.byShape(); this.motions = this.withHubs([...this.motions, ...seen]); }
     // A parts diagram does not have its rods in the right places, so nothing slides there.
     if (this.app.info()?.assembly?.recognisable === false) this.motions = this.motions.filter((motion) => motion.kind !== 'slide');
     return this.motions;
@@ -179,7 +183,7 @@ export class Mechanism {
     if (flies && !this.motions.some((motion) => motion.kind === 'spin')) {
       const before = moving.size;
       for (const { items, pivot, way } of findRotors(pieces, height)) for (const piece of items) {
-        if (busy.has(piece.id) || !(isUnknown(piece.part) || isGuess(piece.part) || /rotor|blade|prop|fan|wing|imported|object|mesh|part/i.test(piece.part.name))) continue;
+        if (busy.has(piece.id) || (FIXED.test(piece.part.name) && !isGuess(piece.part))) continue;
         const axis = [0, 1, 2].reduce((top, i) => (Math.abs(way.getComponent(i)) > Math.abs(way.getComponent(top)) ? i : top), 0), home = piece.part.home || this.app.geometryById.get(piece.id).position;
         const motion = moving.get(piece.id) || { id: piece.id, kind: 'spin', axis, turns: 1, only: new Map() };
         motion.only.set(piece.index, 1);
