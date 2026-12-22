@@ -292,7 +292,7 @@ def count_objects(units: list[Unit]) -> int:
             if merged:
                 break
     top = max(high[1] - low[1] for low, high in boxes)
-    return sum(high[1] - low[1] > 0.6 * top for low, high in boxes)
+    return int(sum(high[1] - low[1] > 0.6 * top for low, high in boxes))
 
 
 SAME_SHAPE = np.array([0.15, 0.03, 0.08, 0.08])  # triangles, height, and the two sideways sizes
