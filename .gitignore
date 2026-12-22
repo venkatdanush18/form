@@ -8,3 +8,4 @@ __pycache__/
 .DS_Store
 .cache/
 public/assets/sounds/freesound/
+tools/logo/*.stl
