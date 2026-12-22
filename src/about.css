@@ -4,3 +4,6 @@
 .about-dialog ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.6; color: #ccd4dc; }
 .about-dialog a { color: #a9d6ff; text-underline-offset: 2px; }
 #aboutButton { width: 100%; margin-bottom: 6px; }
+/* On short screens the menu scrolls, so About and full screen stay in reach. */
+.sidebar-nav { min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.sidebar-brand, .sidebar-bottom { flex-shrink: 0; }
