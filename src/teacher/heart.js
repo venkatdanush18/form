@@ -1,5 +1,7 @@
 // The heart lesson, written by hand and checked against the articles listed below. Each step names the
 // parts it is about and the stretch of blood flow that is shown while it is explained.
+import { HEART_QUESTIONS } from './heart-questions.js';
+
 const SOURCES = {
   heart: { title: 'Heart', url: 'https://en.wikipedia.org/wiki/Heart' },
   cycle: { title: 'Cardiac cycle', url: 'https://en.wikipedia.org/wiki/Cardiac_cycle' },
@@ -50,6 +52,6 @@ const STEPS = [
 export const isHeart = (components) => /cavity of left ventricle/i.test(components.map((part) => part.name).join('|')) && components.length < 90;
 
 export function heartSteps(components) {
-  return STEPS.map((step) => ({ ...step, text: step.school, checked: true, source: SOURCES[step.source], parts: step.parts ? components.filter((part) => step.parts.test(part.name)).map((part) => part.id) : [] }))
+  return STEPS.map((step) => ({ ...step, question: HEART_QUESTIONS[step.title], text: step.school, checked: true, source: SOURCES[step.source], parts: step.parts ? components.filter((part) => step.parts.test(part.name)).map((part) => part.id) : [] }))
     .filter((step, index) => step.parts.length || !STEPS[index].parts);
 }

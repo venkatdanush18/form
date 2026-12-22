@@ -1,4 +1,5 @@
 // Names beside the model with a line to each part. Labels sit in two columns, so they never overlap.
+import { isGuess } from './names.js';
 import * as THREE from 'three';
 import { Visible } from './visible.js';
 
@@ -119,12 +120,14 @@ export class Labels {
     const [left, right, top, bottom] = [app.leftEdge(), width - app.rightEdge(), narrow ? 150 : 96, height - Math.max(app.bottomEdge(), narrow ? 210 : 170)];
     // The chosen part's name is at the bottom left. The note about speed is at the bottom right while the model runs.
     const lows = [narrow ? bottom : bottom - 18, narrow ? bottom : Math.min(bottom, app.noteTop() - 24)];
-    const room = lows.map((low) => Math.max(1, Math.floor((low - top) / ROW) + 1));
+    // The title fills the top left corner, so fewer names fit on that side.
+    const room = lows.map((low, side) => Math.max(1, Math.floor((low - (side ? top : Math.max(top, app.headingEdge()))) / ROW) + 1));
     const focus = this.focus?.length ? new Set(this.focus) : null;
     const parts = app.components.filter((part) => !part.userHidden && !/^Unidentified part\b/.test(part.name) && app.geometryById.get(part.id)?.visible && (!focus || focus.has(part.id)))
       .sort((a, b) => this.score(b) - this.score(a)).slice(0, Math.min(narrow ? 6 : 16, room[0] + room[1]));
     const placed = [];
     for (const part of parts) {
+      if (isGuess(part) && !this.guesses) continue; // these are sorted last, so they take no room
       const spot = this.spot(part, width, height, looked);
       if (spot) placed.push({ part, ...spot });
     }
@@ -153,7 +156,8 @@ export class Labels {
         item.node.style.transform = `translate(${x}px, ${y}px) translate(${side ? '0' : '-100%'}, -50%)`;
         item.line.setAttribute('d', `M${x + (side ? -4 : 4)} ${y} H${x + (side ? -16 : 16)} L${px} ${py}`);
         for (const node of [item.node, item.line, item.dot]) node.classList.toggle('is-inside', !!item.inside);
-        item.node.title = item.inside ? `${part.name} is inside or behind another part. Use Inside or Explode to see it.` : part.name;
+        if (isGuess(part)) { item.node.textContent = `${part.name}?`; item.node.title = 'The local AI guessed this name from a picture, so it may be wrong.'; }
+        else item.node.title = item.inside ? `${part.name} is inside or behind another part. Use Inside or Explode to see it.` : part.name;
         item.dot.setAttribute('cx', px);
         item.dot.setAttribute('cy', py);
       });

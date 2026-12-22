@@ -6,6 +6,11 @@ import { Labels } from './labels.js';
 import { BloodFlow, beatPhase } from './flow.js';
 import { heartSteps, isHeart } from './heart.js';
 import { ObjectSound, soundFor } from './sound.js';
+import { writtenLesson } from './lessons.js';
+import { Pass, chain } from './pass.js';
+import { dateQuestion } from './progress.js';
+import { isGuess, isUnknown } from './names.js';
+import { Subject, list, watchLine } from './subject.js';
 
 const make = (html) => { const holder = document.createElement('template'); holder.innerHTML = html.trim(); return holder.content.firstElementChild; };
 const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -19,17 +24,21 @@ export function installTeacher(app, mechanism) {
   const look = new Look(app);
   const labels = new Labels(app, stage);
   const flow = new BloodFlow(app);
+  const pass = new Pass(app);
+  const subject = new Subject(app);
+  let startedHere = false; // the guide started the model, so it stops it again
   const isOpen = () => !panel.classList.contains('hidden');
   const heart = () => isHeart(app.components);
   let level = recall('form-level', 'school');
   if (!LEVELS.some(([key]) => key === level)) level = 'school';
-  let pace = 1;
+  let pace = Number(recall('form-pace', '1')) === 0.75 ? 0.75 : 1;
   let lesson = null; // { state, steps, sources }
   let lessonTimer = 0;
   let base = null; // the heart lesson, once worked out
   let clock = 0;
   let flight = null;
   let home = null;
+  let nearest = null; // how close the camera could go before a lesson
   let sound = null;
   let chosenInside = false;
 
@@ -90,7 +99,10 @@ export function installTeacher(app, mechanism) {
   showLevel();
   levelBar.addEventListener('click', (event) => {
     const next = event.target.closest('button')?.dataset.level;
-    if (!next || next === level) return;
+    if (next) setLevel(next);
+  });
+  function setLevel(next) {
+    if (next === level) return;
     level = next;
     remember('form-level', level);
     showLevel();
@@ -98,7 +110,7 @@ export function installTeacher(app, mechanism) {
     app.stopSpeaking();
     app.showStep(app.guideIndex());
     if (talking) app.narrate();
-  });
+  }
   const pauseButton = voiceBar.querySelector('[data-voice=pause]');
   voiceBar.addEventListener('click', (event) => {
     const button = event.target.closest('button');
@@ -107,11 +119,17 @@ export function installTeacher(app, mechanism) {
     if (button.dataset.voice === 'repeat') { pauseButton.textContent = 'Pause'; app.narrate(); }
     if (button.dataset.voice === 'slow') {
       pace = pace === 1 ? 0.75 : 1;
-      button.classList.toggle('active', pace !== 1);
-      button.setAttribute('aria-pressed', String(pace !== 1));
-      app.setVoicePace(pace);
+      remember('form-pace', String(pace));
+      showPace();
     }
   });
+  function showPace() {
+    const button = voiceBar.querySelector('[data-voice=slow]');
+    button.classList.toggle('active', pace !== 1);
+    button.setAttribute('aria-pressed', String(pace !== 1));
+    app.setVoicePace(pace);
+  }
+  showPace();
 
   // ---- See inside
   const insideBar = make(`<div class="inside-bar hidden" role="group" aria-label="See inside">
@@ -138,7 +156,16 @@ export function installTeacher(app, mechanism) {
   const insideButton = make(`<button class="control-button" id="insideButton" type="button" title="See inside (I)" aria-expanded="false">${icon('M12 3a9 9 0 1 0 0 18zM12 3v18M12 3a9 9 0 0 1 0 18')}<span>Inside</span></button>`);
   document.querySelector('#explodeButton').after(labelButton, insideButton);
   const showLabels = () => { labelButton.classList.toggle('active', labels.on); labelButton.setAttribute('aria-pressed', String(labels.on)); };
-  function toggleLabels() { labels.set(!labels.on); showLabels(); app.toast(labels.on ? 'Part names on' : 'Part names off'); }
+  /** Names that are only guesses stay hidden until they are asked for, and then carry a question mark. */
+  function toggleLabels() {
+    const guessed = app.components.filter(isGuess).length;
+    if (labels.on && guessed && !labels.guesses) { labels.guesses = true; app.toast(`${guessed} guessed names shown with a question mark. They may be wrong.`); return; }
+    labels.set(!labels.on);
+    labels.guesses = false;
+    showLabels();
+    const sure = app.components.some((part) => !isGuess(part) && !isUnknown(part));
+    app.toast(!labels.on ? 'Part names off' : guessed ? `${sure ? 'Certain part names on' : 'No part name is certain here'}. Press Labels again to see the guesses.` : 'Part names on');
+  }
   function toggleInside() { const open = insideBar.classList.toggle('hidden'); insideButton.setAttribute('aria-expanded', String(!open)); if (!open && look.inside === 'solid') setInside('glass'); }
   showLabels();
   labelButton.addEventListener('click', toggleLabels);
@@ -146,15 +173,25 @@ export function installTeacher(app, mechanism) {
   setInside('solid', false);
 
   // ---- Lessons
+  const V8 = [
+    ['Intake', 'Air and fuel enter the cylinders as the piston moves down.', /intake manifold|piston/i], ['Compression', 'The piston moves up and compresses the mixture before ignition.', /piston/i],
+    ['Power', 'Combustion pushes the piston down and turns the crankshaft.', /piston|crankshaft/i], ['Exhaust', 'The piston moves up again and pushes exhaust gas out of the cylinder.', /piston|exhaust/i],
+  ];
+  const v8Steps = () => V8.map(([title, text, pattern]) => ({ title, text, parts: app.components.filter((part) => pattern.test(part.name)).map((part) => part.id) }));
   const inLevel = (step) => ({ ...step, text: step[level] || step.text });
+  let ownLesson; // the hand-written lesson for the open model: undefined until looked for, null when there is none
+  const written = () => (ownLesson === undefined ? (ownLesson = app.components.length ? writtenLesson(app.info()?.name || '', app.components, app.info()?.assembly?.kind === 'artist-model') : undefined) : ownLesson);
   /** Written steps for the open model, or null when the simpler built-in explanation should be used. */
   function steps() {
+    if (app.info()?.sample === 'standard-v8') return v8Steps();
+    if (subject.touring) return subject.tour.steps.map((step) => ({ ...inLevel(step), tour: true, question: step.timeline ? (subject.dated ??= dateQuestion(subject.tour.timeline) || false) : undefined }));
     if (heart()) return (base ||= heartSteps(app.components)).map(inLevel);
+    if (written()) return written().steps.map(inLevel);
     return lesson?.steps?.length ? lesson.steps.map(inLevel) : null;
   }
   async function writeLesson() {
     // A failed lesson may be asked for again, for example after Ollama was started.
-    if ((lesson && lesson.state !== 'failed') || heart() || !app.info()?.assembly || app.components.length < 3) return;
+    if ((lesson && lesson.state !== 'failed') || heart() || subject.touring || written() || !app.info()?.assembly || app.components.length < 3) return;
     const mine = lesson = { state: 'running' };
     const read = async (response) => { const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.detail || 'The teacher is not available.'); return data; };
     try {
@@ -179,6 +216,19 @@ export function installTeacher(app, mechanism) {
   const note = document.querySelector('#howNote');
   function writeNote(step) {
     const link = (source) => Object.assign(document.createElement('a'), { href: source.url, textContent: source.title, target: '_blank', rel: 'noreferrer' });
+    if (step?.tour) { note.replaceChildren(...(subject.data.corrected ? [`You typed “${subject.data.typed}”. `] : []), 'In the words of ', link(step.source), step.guess ? '. FORM only guessed which part of the model this is, so it does not point at one.' : step.parts.length ? '. The shape of the model is not from this article.' : '.'); note.classList.remove('is-unsure'); return; }
+    if (app.info()?.sample) return;
+    if (step?.written && step.missing.length) {
+      note.replaceChildren(`This model has no separate ${list(step.missing.map((name) => name.toLowerCase())).replace(/ and (?=[^,]*$)/, ' or ')} that FORM can point at. Read more: `, link(written().source), '. ');
+      if (document.querySelector('#schematicButton')) {
+        const inner = Object.assign(document.createElement('button'), { type: 'button', className: 'note-retry', textContent: 'Build the parts inside' });
+        inner.addEventListener('click', () => { const { name } = app.info(); document.querySelector('#createObjectButton').click(); document.querySelector('#projectNameInput').value = name; document.querySelector('#projectBriefInput').value = ''; document.querySelector('#schematicButton').click(); });
+        note.append(inner);
+      }
+      note.classList.remove('is-unsure');
+      return;
+    }
+    if (step?.written) { note.replaceChildren('Written by hand for this model. Read more: ', link(written().source), '. The dots and the movement are drawings of the explanation, not a simulation.'); note.classList.remove('is-unsure'); return; }
     if (heart()) { note.replaceChildren('Checked against: ', link(step.source), '. The shapes are real anatomy. The movement of blood is a teaching animation, not a simulation, and not medical advice.'); return; }
     if (!lesson?.steps?.length) {
       note.textContent = lesson?.state === 'running' ? 'Writing a fuller lesson from public articles. This takes a minute or two on this computer. Until then, this order is worked out from part names.'
@@ -202,7 +252,7 @@ export function installTeacher(app, mechanism) {
     const whole = all.getSize(new THREE.Vector3()).length();
     const box = ids?.length ? boxOf(ids) : all;
     if (box.isEmpty()) return;
-    const size = Math.max(box.getSize(new THREE.Vector3()).length(), whole * 0.6);
+    const size = Math.max(box.getSize(new THREE.Vector3()).length(), whole * (ids?.length && !app.info()?.sample && !heart() ? 0.17 : 0.6)) * (ids?.length ? 1.25 : 1);
     const target = box.getCenter(new THREE.Vector3());
     const direction = app.camera.position.clone().sub(app.controls.target).normalize();
     // Look a little from the side the parts are on, so they are not behind the rest.
@@ -210,6 +260,9 @@ export function installTeacher(app, mechanism) {
     if (outward.length() > whole * 0.08) direction.addScaledVector(outward.normalize(), 0.55).normalize();
     direction.y = THREE.MathUtils.clamp(direction.y, -0.35, 0.75);
     direction.normalize();
+    // Small parts deep inside a big machine need a closer look than people can normally go.
+    nearest ??= app.controls.minDistance;
+    app.controls.minDistance = ids?.length ? nearest * 0.3 : nearest;
     const distance = Math.min(app.controls.maxDistance, Math.max(app.controls.minDistance, size / (2 * Math.tan(THREE.MathUtils.degToRad(app.camera.fov / 2))) * 1.35 / Math.min(1, app.camera.aspect * 0.8)));
     // Leave room for the panel, at the left or, on a phone, at the bottom.
     if (stage.clientWidth < 760) { if (isOpen()) target.y -= distance * 0.16; }
@@ -220,6 +273,59 @@ export function installTeacher(app, mechanism) {
 
   /** The level buttons only make sense for a step that is written at all three levels. */
   const showLevels = (step) => { levelBar.hidden = !step?.expert; };
+  const extra = make('<div class="how-extra" hidden></div>');
+  document.querySelector('#howStepText').after(extra);
+  const storyBar = make('<div class="teach-row story-bar" role="group" aria-label="What to learn about" hidden><button type="button" data-story="works">How it works</button><button type="button" data-story="place">History and place</button></div>');
+  document.querySelector('#howStepTitle').before(storyBar);
+  storyBar.addEventListener('click', (event) => {
+    const next = event.target.closest('button')?.dataset.story;
+    if (!next || (next === 'place') === subject.story) return;
+    subject.story = next === 'place';
+    app.stopSpeaking();
+    app.showStep(0);
+  });
+  const panelTitle = panel.querySelector('.how-panel-top span'), openButton = document.querySelector('#howButton span'), sideButton = document.querySelector('#sidebarGuideButton > span:last-child');
+  function showKind() {
+    const exploring = subject.touring;
+    panelTitle.lastChild.textContent = exploring ? 'EXPLORE THIS PLACE' : 'HOW IT WORKS';
+    openButton.textContent = sideButton.textContent = subject.tour && !subject.data.works ? 'Explore' : 'How it works';
+    storyBar.hidden = !subject.choice;
+    storyBar.querySelectorAll('button').forEach((button) => { const on = (button.dataset.story === 'place') === subject.story; button.classList.toggle('active', on); button.setAttribute('aria-pressed', String(on)); });
+  }
+  /** Facts for a place, or what to look for while something works. */
+  function writeExtra(step) {
+    showKind();
+    const parts = app.components.filter((part) => step.parts?.includes(part.id));
+    const facts = step.tour && app.guideIndex() === 0 ? subject.tour.facts : [];
+    const line = step.tour || heart() || app.info()?.sample ? '' : watchLine(step.written ? parts.filter((part) => mechanism.plan().some((item) => item.id === part.id)) : parts, mechanism.plan(), pass.carries);
+    extra.replaceChildren(...(facts.length ? [make('<dl></dl>')] : []), ...(line ? [Object.assign(document.createElement('p'), { textContent: line })] : []));
+    for (const fact of facts) extra.firstChild.append(Object.assign(document.createElement('dt'), { textContent: fact.label }), Object.assign(document.createElement('dd'), { textContent: fact.value }));
+    extra.hidden = !extra.childElementCount;
+  }
+  /** Wind and moving air, seen only where it is certain which way it goes. */
+  function airThrough(ids) {
+    const name = app.info()?.name || '', first = app.components.find((part) => part.id === ids[0]);
+    const motion = first && /\b(blades?|fan|propellers?|rotor blades?)$/i.test(first.name) && mechanism.plan().find((item) => item.id === first.id && item.kind === 'spin');
+    if (!motion) return null;
+    const wind = /wind (turbine|mill)|windmill/i.test(name), blows = /\bfan\b|propeller|drone|helicopter/i.test(name);
+    if (!wind && !blows) return null;
+    const centre = boxOf([first.id]).getCenter(new THREE.Vector3()), middle = app.bounds().getCenter(new THREE.Vector3());
+    // The blades are at the front, so the rest of the machine is behind them.
+    const front = motion.axis === 1 ? 1 : Math.sign(centre.getComponent(motion.axis) - middle.getComponent(motion.axis)) || 1;
+    return { axis: motion.axis, towards: motion.axis === 1 ? -1 : wind ? -front : front, out: !wind, what: wind ? 'wind' : 'air', colour: '#c9f1ff' };
+  }
+  function showPassing(step) {
+    pass.clear();
+    const plan = app.info()?.sample ? [] : mechanism.plan();
+    if (step.tour) return;
+    const none = step.dots === false;
+    if (app.canMove() && !app.moving()) { startedHere = true; app.setMotion(true); }
+    if (none || (!plan.length && !step.path) || app.info()?.sample) return;
+    const name = new Map(app.components.map((part) => [part.id, part.name]));
+    const ids = step.path || chain(app.guideSteps(), app.guideIndex(), (id) => name.get(id));
+    const air = airThrough(ids);
+    if (ids.length > 1 || air) pass.show(ids, boxOf, new Set(plan.filter((item) => item.kind !== 'glow').map((item) => item.id)), air, step.carry);
+  }
   function guideStep(step) {
     if (!step) return;
     home ||= { position: app.camera.position.clone(), target: app.controls.target.clone() };
@@ -229,7 +335,11 @@ export function installTeacher(app, mechanism) {
       if (look.inside === 'solid' && !chosenInside) setInside('glass', false);
       look.focus = step.parts.length ? { ids: step.parts, tint: 0x000000, keep: 0.08 } : null;
       look.apply();
-    } else look.emphasise(step.parts || [], { keep: 0.16 });
+    } else {
+      look.emphasise(step.parts || [], { keep: 0.16 });
+      showPassing(step);
+    }
+    writeExtra(step);
     labels.focus = step.parts?.length ? step.parts : null;
     fly(step.parts);
     writeNote(step);
@@ -239,6 +349,9 @@ export function installTeacher(app, mechanism) {
     if (!home) return;
     labels.focus = null;
     flow.show(null);
+    pass.clear();
+    if (nearest != null) { app.controls.minDistance = nearest; nearest = null; }
+    if (startedHere) { startedHere = false; app.setMotion(false); }
     if (!chosenInside && !app.moving()) setInside('solid', false);
     flight = { from: app.camera.position.clone(), to: home.position, look: app.controls.target.clone(), target: home.target, at: 0 };
     home = null;
@@ -261,7 +374,7 @@ export function installTeacher(app, mechanism) {
     const on = app.moving() && !!app.info() && app.info().sample !== 'standard-v8';
     motionBar.classList.toggle('hidden', !on);
     if (!on) return;
-    motionBar.querySelector('p').textContent = mechanism.note();
+    motionBar.querySelector('p').textContent = subject.place && !mechanism.plan().length ? 'A place has no parts that run. Press Explore to learn about it.' : mechanism.note();
     stepButton.hidden = !(sound && rhythm() && mechanism.machine.slower > 1.05);
     stepButton.textContent = inStep ? 'Sound: in step with the picture' : 'Sound: real speed';
     stepButton.setAttribute('aria-pressed', String(inStep));
@@ -280,7 +393,7 @@ export function installTeacher(app, mechanism) {
   });
 
   return {
-    look, labels, flow, steps, guideStep, guideClosed, showLevels, writeLesson, describe, startSound, setInside, fly,
+    look, labels, flow, steps, subject, setLevel, level: () => level, guideStep, guideClosed, showLevels, writeLesson, describe, startSound, setInside, fly,
     /** The lesson as written, for quizzes and other tools. */
     lesson: () => lesson,
     dropSound() { sound = null; writeMotion(); },
@@ -293,15 +406,23 @@ export function installTeacher(app, mechanism) {
       if (!on && !isOpen() && !chosenInside) setInside('solid', false);
     },
     /** Take away everything that is not part of the model, for saving and exporting. */
-    pause() { look.clear(); const mesh = flow.mesh; mesh?.parent?.remove(mesh); return () => { if (mesh && flow.mesh === mesh) app.modelRoot.add(mesh); look.apply(); }; },
+    pause() { look.clear(); pass.clear(); const mesh = flow.mesh; mesh?.parent?.remove(mesh); return () => { if (mesh && flow.mesh === mesh) app.modelRoot.add(mesh); look.apply(); }; },
     modelChanged(ready) {
       clearTimeout(lessonTimer);
       flow.remove();
       flow.show(null);
+      pass.clear();
+      startedHere = false;
+      subject.forget();
+      if (ready) subject.read().then(() => { showKind(); writeMotion(); if (isOpen()) app.showStep(0); });
+      else showKind();
       look.forget();
       look.flowing = false;
       labels.forget();
+      labels.guesses = false;
+      if (nearest != null) { app.controls.minDistance = nearest; nearest = null; }
       lesson = base = flight = home = null;
+      ownLesson = undefined;
       note.classList.remove('is-unsure');
       setInside('solid', false);
       depth.value = 50;
@@ -314,7 +435,7 @@ export function installTeacher(app, mechanism) {
       const hidden = hiddenParts(shells);
       // Which names to show when they do not all fit: the parts a lesson is about, then the biggest.
       const key = /atrium|ventricle|aorta|vena cava|pulmonary (trunk|artery|vein)|tricuspid|mitral/i;
-      labels.score = (part) => (key.test(part.name) ? 1 : 0) - (/cavity|branch of|cusp|leaflet/i.test(part.name) ? 0.8 : 0) + (size.get(part.id) || 0) / largest - (look.inside === 'solid' && hidden.has(part.id) ? 1.5 : 0);
+      labels.score = (part) => (isGuess(part) ? -9 : 0) + (key.test(part.name) ? 1 : 0) - (/cavity|branch of|cusp|leaflet/i.test(part.name) ? 0.8 : 0) + (size.get(part.id) || 0) / largest - (look.inside === 'solid' && hidden.has(part.id) ? 1.5 : 0);
     },
     /** A click on the part that was cut away should reach the part behind it. */
     cutAway: app.isCut,
@@ -332,6 +453,7 @@ export function installTeacher(app, mechanism) {
         count: ticking ? time * per : mechanism.turns * per, rate: ticking ? per : machine.real * per, locked,
         slowed: inStep && machine.slower > 1.05, level: mechanism.rigs?.length ? mechanism.level : mechanism.motions?.length ? 0 : 1,
       });
+      pass.tick(delta);
       if (flight) {
         flight.at = Math.min(1, flight.at + delta / 1.1);
         const eased = flight.at * flight.at * (3 - 2 * flight.at);
