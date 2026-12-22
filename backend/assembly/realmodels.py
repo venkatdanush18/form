@@ -375,7 +375,7 @@ def titled(name: str) -> int:
         return 0
     database = sqlite3.connect(f"file:{INDEX}?mode=ro", uri=True)
     try:
-        return database.execute("SELECT count(*) FROM search JOIN models ON models.id=search.rowid WHERE search MATCH ? AND lower(trim(name)) = ?", (f'"{name}"', name.casefold())).fetchone()[0]
+        return database.execute("SELECT count(*) FROM search JOIN models ON models.id=search.rowid WHERE search MATCH ? AND lower(trim(models.name)) = ?", (f'"{name}"', name.casefold())).fetchone()[0]
     finally:
         database.close()
 

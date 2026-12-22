@@ -304,7 +304,7 @@ def build_real(job: Job, work: Path) -> dict | None:
     turning = own_layout and bool(SPINS.search(job.name))
     chosen = spare = None
     for step in range(len(found)):
-        if step >= 4 and (spare is not None or own_layout):
+        if step >= (2 if turning else 4) and (spare is not None or own_layout):
             break
         item = found[(job.choice + step) % len(found)]
         try:
