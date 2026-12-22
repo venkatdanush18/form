@@ -204,6 +204,28 @@ export_step(Compound(label="Bracket", children=[plate, *bolts, lever]), sys.argv
             for value, exact in zip(built["Arm"]["size_mm"] + built["Arm"]["center_mm"], (10, 12, 30, 25, 0, 30)):
                 self.assertAlmostEqual(value, exact, places=3)
 
+    def test_other_programs_open_upright_and_different_sizes_stay_apart(self):
+        make = """
+import sys
+from build123d import *
+pins = [Pos(20 * i, 0, 0) * Cylinder(2, 14 if i < 4 else 30) for i in range(8)]
+pins[1] = Pos(20, 0, 0) * Rot(0, 90, 0) * Cylinder(2, 14)
+for pin in pins: pin.label = "Pin"
+export_step(Compound(label="Pins", children=pins), sys.argv[1])
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            source, recipe = Path(folder, "in.step"), Path(folder, "recipe.json")
+            subprocess.run([jobs.CAD_PYTHON, "-c", make, source], check=True, capture_output=True)
+            # Another program's file, with a common STEP word that contains the letters FORM.
+            text = source.read_text().replace("'build123d'", "'Other CAD'", 1).replace("DATA;", "DATA;\n/* ITEM_DEFINED_TRANSFORMATION */", 1)
+            source.write_text(text)
+            recipe.write_text(json.dumps({"file": str(source)}))
+            subprocess.run([jobs.CAD_PYTHON, jobs.ROOT / "tools" / "step_importer.py", recipe, folder], check=True, capture_output=True)
+            report = json.loads(Path(folder, "report.json").read_text())
+        self.assertEqual(report["written_by"], "Other CAD")
+        self.assertEqual(sorted(item["copies"] for item in report["parts"]), [4, 4])
+        self.assertEqual(sorted(round(item["size_mm"][1]) for item in report["parts"]), [14, 30], "z-up files are turned so height is y")
+
     def test_other_files_are_refused_in_plain_words(self):
         with tempfile.TemporaryDirectory() as folder:
             source, recipe = Path(folder, "in.step"), Path(folder, "recipe.json")
@@ -225,6 +247,28 @@ class Anatomy(unittest.TestCase):
             self.assertGreaterEqual(len(names), least)
             self.assertEqual(len(names), len(set(names)))
             self.assertLessEqual(len(names), 500)
+
+
+@unittest.skipUnless(jobs.CAD_PYTHON.is_file(), "needs the separate-part builder")
+class PrintMesh(unittest.TestCase):
+    def test_solids_of_one_part_come_back_together_and_smoother(self):
+        script = (
+            "import sys; from build123d import *\n"
+            "parts = [Pos(0, 0, 0) * Cylinder(20, 10), Pos(100, 0, 0) * Cylinder(20, 10), Box(200, 60, 4)]\n"
+            "for part, name in zip(parts, ['Front wheels-0', 'Front wheels-1', 'Base']): part.label = name\n"
+            "export_step(Compound(label='Cart', children=parts), sys.argv[1])\n"
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            job = jobs.Job("print-test", "Cart", "", [], "")
+            job.folder = Path(folder)
+            with self.assertRaises(FileNotFoundError):
+                jobs.print_mesh(job, 180)
+            subprocess.run([str(jobs.CAD_PYTHON), "-c", script, str(job.folder / "model.step")], check=True, capture_output=True)
+            data = jobs.print_mesh(job, 180)
+        header = json.loads(data[20:20 + int.from_bytes(data[12:16], "little")])
+        self.assertEqual(sorted(mesh["name"] for mesh in header["meshes"]), ["Base", "Front wheels"])
+        wheels = next(mesh for mesh in header["meshes"] if mesh["name"] == "Front wheels")
+        self.assertGreater(header["accessors"][wheels["primitives"][0]["indices"]]["count"] / 3, 300)
 
 
 class Teacher(unittest.TestCase):

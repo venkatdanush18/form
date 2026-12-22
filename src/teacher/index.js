@@ -151,7 +151,8 @@ export function installTeacher(app, mechanism) {
     return lesson?.steps?.length ? lesson.steps.map(inLevel) : null;
   }
   async function writeLesson() {
-    if (lesson || heart() || !app.info()?.assembly || app.components.length < 3) return;
+    // A failed lesson may be asked for again, for example after Ollama was started.
+    if ((lesson && lesson.state !== 'failed') || heart() || !app.info()?.assembly || app.components.length < 3) return;
     const mine = lesson = { state: 'running' };
     const read = async (response) => { const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.detail || 'The teacher is not available.'); return data; };
     try {
@@ -169,7 +170,8 @@ export function installTeacher(app, mechanism) {
       mine.state = 'failed';
       mine.error = error.message;
     }
-    if (isOpen() && !app.talking()) app.showStep(mine.state === 'done' ? 0 : app.guideIndex());
+    if (!isOpen()) return;
+    if (mine.state === 'done') { if (!app.talking()) app.showStep(0); } else writeNote(app.guideSteps()[app.guideIndex()]);
   }
 
   const note = document.querySelector('#howNote');
@@ -178,7 +180,12 @@ export function installTeacher(app, mechanism) {
     if (heart()) { note.replaceChildren('Checked against: ', link(step.source), '. The shapes are real anatomy. The movement of blood is a teaching animation, not a simulation, and not medical advice.'); return; }
     if (!lesson?.steps?.length) {
       note.textContent = lesson?.state === 'running' ? 'Writing a fuller lesson from public articles. This takes a minute or two on this computer. Until then, this order is worked out from part names.'
-        : `The order and movement are worked out from part names and shapes, so check them.${lesson?.state === 'failed' ? ' A fuller lesson could not be written.' : ''}`;
+        : `The order and movement are worked out from part names and shapes, so check them.${lesson?.state === 'failed' ? ' A fuller lesson could not be written. ' : ''}`;
+      if (lesson?.state === 'failed') {
+        const again = Object.assign(document.createElement('button'), { type: 'button', className: 'note-retry', textContent: 'Try again' });
+        again.addEventListener('click', () => { writeLesson(); writeNote(step); });
+        note.append(again);
+      }
       return;
     }
     if (step.source) note.replaceChildren('Written by the local AI. Closest sentence FORM found, in ', link(step.source), `: “${step.source.quote}”`);
