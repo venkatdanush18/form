@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadSculta } from 'sculta-3d/edge';
 import { OrbitControls } from '../vendor/three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 import { GLTFExporter } from '../vendor/three/addons/exporters/GLTFExporter.js';
@@ -15,6 +16,7 @@ const handCanvas = $('#gestureLandmarks');
 const handCursor = $('#handCursor');
 const cameraBackdrop = $('#cameraBackdrop');
 const gestureHud = $('#gestureHud');
+const gestureBrightness = $('#gestureBrightness');
 const cameraLoading = $('#cameraLoading');
 
 const scene = new THREE.Scene();
@@ -30,7 +32,14 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true,
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.3;
+let sceneBrightness = 1;
+try {
+  const savedBrightness = localStorage.getItem('voir-brightness');
+  if (savedBrightness !== null && Number.isFinite(Number(savedBrightness))) {
+    sceneBrightness = THREE.MathUtils.clamp(Number(savedBrightness), 0.55, 1.65);
+  }
+} catch (error) { sceneBrightness = 1; }
+renderer.toneMappingExposure = 1.3 * sceneBrightness;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -126,7 +135,7 @@ halo.visible = false;
 haloTwo.visible = false;
 
 const modelRoot = new THREE.Group();
-modelRoot.name = 'V8 engine';
+modelRoot.name = 'Object model';
 scene.add(modelRoot);
 const geometryById = new Map();
 const components = [];
@@ -153,11 +162,16 @@ let projectAnalysis = null;
 let projectAwaitingModel = false;
 let referenceFiles = [];
 let generatedReferenceImage = null;
+let generatedReferenceSource = null;
 let referencePreviewUrl = null;
+let pendingBuildPlan = null;
+let assemblyBuildActive = false;
+let lastBuildFrame = 0;
 let guideStep = 0;
 let guideAuto = false;
 let objectAudio = null;
 let objectAudioUrl = null;
+let openSoundAttribution = null;
 let soundEnabled = false;
 let audioContext = null;
 let engineAudioGain = null;
@@ -168,12 +182,49 @@ let lastAudioUpdate = 0;
 let clipRecorder = null;
 let clipChunks = [];
 let lastClipFrame = 0;
+let clipNarrationSource = null;
+let clipNarrationContext = null;
+let explainerVideoState = null;
+const throwAnimations = [];
 let activeQuestionRecognizer = null;
 let activeQuestionController = null;
+let voiceRecognizer = null;
+let voiceModeActive = false;
+let voiceSpeaking = false;
+let voiceRestartTimer = 0;
+let voiceAudio = null;
+let voiceAudioUrl = null;
+let voiceSpeechController = null;
+let voiceSpeechRequestId = 0;
+let voiceCommandQueue = Promise.resolve();
+const editUndoStack = [];
+const editColorDefaults = new Map();
+const voiceColorPalette = ['red', 'blue', 'green', 'gold', 'silver', 'black', 'white', 'purple', 'orange', 'teal'];
+const voiceColors = { red: 0xd94b43, blue: 0x3e78d4, green: 0x36a878, gold: 0xd4a33d, silver: 0xb9c6c7, black: 0x15191c, white: 0xf0f2ed, purple: 0x8858bd, orange: 0xe47731, teal: 0x38b4a7, yellow: 0xe0c433, pink: 0xe064a1, brown: 0x81502f, gray: 0x858d91, grey: 0x858d91 };
 let highlightedGesture = '';
 let lastFrame = performance.now();
 let toastTimer = 0;
 let pointerDown = null;
+let scultaEnginePromise = null;
+let gesturePractice = null;
+let gestureCameraLayout = 'full';
+let soundVolume = 1;
+let gestureLandmarksEnabled = true;
+try {
+  soundVolume = THREE.MathUtils.clamp(Number(localStorage.getItem('voir-sound-volume') || 100) / 100, 0.15, 1);
+  gestureCameraLayout = localStorage.getItem('voir-gesture-camera-layout') === 'side' ? 'side' : 'full';
+  gestureLandmarksEnabled = localStorage.getItem('voir-gesture-landmarks') !== 'off';
+} catch (error) { soundVolume = 1; gestureCameraLayout = 'full'; gestureLandmarksEnabled = true; }
+let liveBuildPreviewRoot = null;
+let liveBuildOriginalVisibility = true;
+let liveBuildPercent = 0;
+let assemblyJobId = '';
+let generationEngineState = null;
+let savedModelDbPromise = null;
+let savedModelsCache = [];
+let activeSavedModelId = null;
+let heartFlowPaths = [];
+let heartFlowParticles = [];
 
 function metal(color, roughness, metalness, glow) {
   return new THREE.MeshStandardMaterial({
@@ -222,12 +273,258 @@ function addTube(parent, points, radius, material) {
   parent.add(mesh);
   return mesh;
 }
+
+function addHeartTube(parent, points, radius, material) {
+  const curve = new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(...point)), false, 'centripetal');
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 72, radius, 14, false), material.clone());
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return curve;
+}
+
+function makeHeartChamberShape(commands) {
+  const shape = new THREE.Shape();
+  for (const [command, ...values] of commands) shape[command](...values);
+  return shape;
+}
+
+function addHeartChamber(group, name, shape, color, z, depth = 0.27) {
+  const material = new THREE.MeshPhysicalMaterial({ color, roughness: 0.34, metalness: 0.02, clearcoat: 0.42, clearcoatRoughness: 0.3, emissive: color, emissiveIntensity: 0.045 });
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.09, bevelThickness: 0.07, curveSegments: 16 });
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = name;
+  mesh.position.z = z;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  group.add(mesh);
+  return mesh;
+}
+
+function addHeartLumen(group, center, radius, color, z = 0.43) {
+  const shape = new THREE.Shape();
+  shape.absellipse(center[0], center[1], radius[0], radius[1], 0, Math.PI * 2, false, 0);
+  const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape, 40), new THREE.MeshPhysicalMaterial({ color, roughness: 0.48, metalness: 0, clearcoat: 0.24, side: THREE.DoubleSide }));
+  mesh.position.z = z;
+  mesh.name = 'Chamber lumen';
+  group.add(mesh);
+  return mesh;
+}
+
+function addHeartValve(group, center, label, color) {
+  const holder = new THREE.Group();
+  holder.position.set(...center);
+  group.add(holder);
+  const ringMaterial = new THREE.MeshPhysicalMaterial({ color: 0xd9c8ae, roughness: 0.3, metalness: 0.18, clearcoat: 0.45 });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.033, 12, 48), ringMaterial);
+  ring.scale.set(1.08, 0.78, 1);
+  holder.add(ring);
+  const leafletMaterial = new THREE.MeshPhysicalMaterial({ color, roughness: 0.4, side: THREE.DoubleSide, clearcoat: 0.28 });
+  for (let index = 0; index < 3; index++) {
+    const angle = index / 3 * Math.PI * 2 + Math.PI / 6;
+    const points = [
+      new THREE.Vector2(0, 0),
+      new THREE.Vector2(Math.cos(angle - 0.52) * 0.15, Math.sin(angle - 0.52) * 0.105),
+      new THREE.Vector2(Math.cos(angle) * 0.035, Math.sin(angle) * 0.025),
+      new THREE.Vector2(Math.cos(angle + 0.52) * 0.15, Math.sin(angle + 0.52) * 0.105),
+    ];
+    const leafletShape = new THREE.Shape();
+    leafletShape.moveTo(points[0].x, points[0].y);
+    leafletShape.quadraticCurveTo(points[1].x, points[1].y, points[2].x, points[2].y);
+    leafletShape.quadraticCurveTo(points[3].x, points[3].y, points[0].x, points[0].y);
+    const leaflet = new THREE.Mesh(new THREE.ShapeGeometry(leafletShape), leafletMaterial.clone());
+    leaflet.position.z = 0.015;
+    holder.add(leaflet);
+  }
+}
+
+function createHeartFlowPath(parent, points, color, count = 4) {
+  const curve = new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(...point)), false, 'centripetal');
+  heartFlowPaths.push(curve);
+  const beadMaterial = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.96 });
+  for (let index = 0; index < count; index++) {
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 12), beadMaterial.clone());
+    bead.userData.flowT = index / count;
+    bead.userData.flowSpeed = 0.12 + (index % 2) * 0.015;
+    bead.userData.flowPath = curve;
+    bead.renderOrder = 4;
+    parent.add(bead);
+    heartFlowParticles.push(bead);
+  }
+}
+
+function buildHeartAnatomyStudy(name, description) {
+  clearForNewGeneratedModel();
+  projectInfo = {
+    name: name.trim() || 'Human heart',
+    notes: description,
+    generator: 'curated-anatomy',
+    anatomy: 'human-heart',
+    category: 'human-heart',
+    soundKey: 'heartbeat',
+    sources: [{ title: 'NHLBI · Heart anatomy', url: 'https://www.nhlbi.nih.gov/health/heart/anatomy' }, { title: 'NIH 3D · Heart Library', url: 'https://3d.nih.gov/collections/heart-library' }],
+  };
+  experience.classList.add('colored-model');
+  projectAnalysis = null;
+  heartFlowPaths = [];
+  heartFlowParticles = [];
+  modelRoot.name = projectInfo.name;
+
+  const tissue = new THREE.MeshPhysicalMaterial({ color: 0x9b4853, roughness: 0.42, metalness: 0.015, clearcoat: 0.38, clearcoatRoughness: 0.3 });
+  const atriumRight = new THREE.MeshPhysicalMaterial({ color: 0x457ab8, roughness: 0.33, clearcoat: 0.48, emissive: 0x10274a, emissiveIntensity: 0.11 });
+  const ventricleRight = new THREE.MeshPhysicalMaterial({ color: 0x328bca, roughness: 0.31, clearcoat: 0.48, emissive: 0x082a48, emissiveIntensity: 0.12 });
+  const atriumLeft = new THREE.MeshPhysicalMaterial({ color: 0xc95d68, roughness: 0.33, clearcoat: 0.48, emissive: 0x38121b, emissiveIntensity: 0.1 });
+  const ventricleLeft = new THREE.MeshPhysicalMaterial({ color: 0xe07070, roughness: 0.31, clearcoat: 0.48, emissive: 0x351218, emissiveIntensity: 0.1 });
+  const blueVessel = new THREE.MeshPhysicalMaterial({ color: 0x3f89c8, roughness: 0.27, clearcoat: 0.55, clearcoatRoughness: 0.2, emissive: 0x08213c, emissiveIntensity: 0.12 });
+  const redVessel = new THREE.MeshPhysicalMaterial({ color: 0xc94d59, roughness: 0.26, clearcoat: 0.55, clearcoatRoughness: 0.2, emissive: 0x3b1017, emissiveIntensity: 0.1 });
+  const flowBlue = 0x7bc7ff;
+  const flowRed = 0xffa1a1;
+
+  addPart('myocardium', 'Myocardium · heart wall', [0, 0, -0.35], [], 'Muscular outer wall. The diagram is opened at the front so the four chambers and septum can be seen; shape and scale are educational, not patient-specific.', [0, 0, 0], 'heartbeat');
+  // The outer wall is a smooth asymmetrical cardiac silhouette, shown behind the chamber cutaway.
+  const wallShape = makeHeartChamberShape([
+    ['moveTo', -0.96, 0.92], ['bezierCurveTo', -1.52, 1.48, -0.58, 1.78, -0.11, 1.34],
+    ['bezierCurveTo', 0.42, 1.77, 1.34, 1.46, 1.14, 0.68], ['bezierCurveTo', 1.04, 0.16, 0.75, -0.51, 0.2, -1.37],
+    ['bezierCurveTo', -0.35, -0.93, -0.79, -0.55, -1.07, -0.03], ['bezierCurveTo', -1.38, 0.53, -1.39, 0.63, -0.96, 0.92],
+  ]);
+  const wall = new THREE.Mesh(new THREE.ExtrudeGeometry(wallShape, { depth: 0.38, bevelEnabled: true, bevelSegments: 5, steps: 1, bevelSize: 0.1, bevelThickness: 0.08, curveSegments: 24 }), tissue.clone());
+  wall.position.set(0, 0, -0.46);
+  wall.castShadow = true; wall.receiveShadow = true;
+  geometryById.get('myocardium').add(wall);
+
+  addPart('right-atrium', 'Right atrium', [-0.2, 0.16, 0.27], [], 'Receives oxygen-poor blood returning from the body through the superior and inferior vena cava. In an anterior view, the anatomical right side appears on the viewer’s left.', [0, 0, 0], 'heartbeat');
+  addHeartChamber(geometryById.get('right-atrium'), 'Right atrium chamber', makeHeartChamberShape([
+    ['moveTo', -1.03, 0.36], ['bezierCurveTo', -1.05, 0.75, -0.7, 1.02, -0.31, 0.86], ['bezierCurveTo', -0.08, 0.76, -0.12, 0.38, -0.28, 0.16], ['bezierCurveTo', -0.53, -0.02, -0.9, 0.04, -1.03, 0.36],
+  ]), 0x477cac, 0.05);
+  addHeartLumen(geometryById.get('right-atrium'), [-0.61, 0.49], [0.17, 0.19], 0x1b3656);
+
+  addPart('right-ventricle', 'Right ventricle', [-0.25, -0.2, 0.32], [], 'Pumps oxygen-poor blood through the pulmonary valve and pulmonary trunk toward the lungs. It forms much of the front surface of the heart.', [0, 0, 0], 'heartbeat');
+  addHeartChamber(geometryById.get('right-ventricle'), 'Right ventricle chamber', makeHeartChamberShape([
+    ['moveTo', -1.0, 0.08], ['bezierCurveTo', -0.73, 0.24, -0.38, 0.2, -0.2, 0.03], ['bezierCurveTo', -0.15, -0.34, -0.5, -0.73, -0.79, -0.98], ['bezierCurveTo', -1.02, -0.67, -1.13, -0.25, -1.0, 0.08],
+  ]), 0x3388bf, 0.06);
+  addHeartLumen(geometryById.get('right-ventricle'), [-0.66, -0.32], [0.18, 0.3], 0x153b55);
+
+  addPart('left-atrium', 'Left atrium', [0.21, 0.19, 0.21], [], 'Receives oxygen-rich blood from the four pulmonary veins and sends it through the mitral valve to the left ventricle. It sits mostly posteriorly; this front cutaway exposes it.', [0, 0, 0], 'heartbeat');
+  addHeartChamber(geometryById.get('left-atrium'), 'Left atrium chamber', makeHeartChamberShape([
+    ['moveTo', 0.18, 0.47], ['bezierCurveTo', 0.16, 0.82, 0.48, 1.02, 0.83, 0.83], ['bezierCurveTo', 1.07, 0.7, 1.02, 0.33, 0.81, 0.16], ['bezierCurveTo', 0.55, 0.04, 0.29, 0.18, 0.18, 0.47],
+  ]), 0xc95f68, 0.03);
+  addHeartLumen(geometryById.get('left-atrium'), [0.56, 0.57], [0.17, 0.16], 0x54242d);
+
+  addPart('left-ventricle', 'Left ventricle', [0.28, -0.19, 0.34], [], 'The thick-walled chamber that pumps oxygen-rich blood through the aortic valve into the aorta and systemic circulation. It forms the apex, toward the viewer’s right in this anterior view.', [0, 0, 0], 'heartbeat');
+  addHeartChamber(geometryById.get('left-ventricle'), 'Left ventricle chamber', makeHeartChamberShape([
+    ['moveTo', 0.13, 0.16], ['bezierCurveTo', 0.36, 0.29, 0.8, 0.21, 1.02, -0.04], ['bezierCurveTo', 1.0, -0.44, 0.61, -0.94, 0.19, -1.29], ['bezierCurveTo', -0.03, -0.9, -0.13, -0.3, 0.13, 0.16],
+  ]), 0xdd7173, 0.045);
+  addHeartLumen(geometryById.get('left-ventricle'), [0.59, -0.36], [0.2, 0.36], 0x62252c);
+
+  addPart('septum', 'Interventricular septum', [0, -0.16, -0.14], [], 'Thick muscular partition separating the right and left ventricles and limiting mixing of their blood supplies.', [0, 0, 0], 'heartbeat');
+  const septum = addBox(geometryById.get('septum'), [0.12, 1.3, 0.2], [-0.02, -0.35, 0.17], new THREE.MeshPhysicalMaterial({ color: 0xd28a88, roughness: 0.4, clearcoat: 0.35 }), false);
+  septum.rotation.z = -0.31;
+
+  addPart('vena-cavae', 'Superior + inferior vena cava', [-0.58, 0.18, -0.13], [], 'The superior vena cava returns blood from the upper body; the inferior vena cava returns it from the lower body. Both empty into the right atrium.', [0, 0, 0], 'heartbeat');
+  const venaGroup = geometryById.get('vena-cavae');
+  const superior = addHeartTube(venaGroup, [[-0.62, 1.85, -0.12], [-0.62, 1.34, -0.1], [-0.61, 0.98, 0.02], [-0.7, 0.65, 0.18]], 0.15, blueVessel);
+  const inferior = addHeartTube(venaGroup, [[-0.69, -1.7, -0.1], [-0.67, -1.2, -0.1], [-0.66, -0.72, 0.02], [-0.7, -0.18, 0.18]], 0.14, blueVessel);
+  createHeartFlowPath(venaGroup, superior.getPoints(80).map((point) => point.toArray()), flowBlue, 4);
+  createHeartFlowPath(venaGroup, inferior.getPoints(80).map((point) => point.toArray()), flowBlue, 4);
+
+  addPart('pulmonary-arteries', 'Pulmonary trunk + arteries', [-0.08, 0.5, -0.18], [], 'Carries oxygen-poor blood from the right ventricle through the pulmonary valve. The trunk divides into right and left pulmonary arteries for the lungs.', [0, 0, 0], 'heartbeat');
+  const pulmonary = geometryById.get('pulmonary-arteries');
+  addHeartTube(pulmonary, [[-0.18, -0.12, 0.47], [-0.06, 0.18, 0.52], [0.03, 0.56, 0.46], [-0.04, 0.91, 0.34]], 0.12, blueVessel);
+  const pulmonaryLeft = addHeartTube(pulmonary, [[-0.04, 0.91, 0.34], [0.25, 1.03, 0.28], [0.55, 1.04, 0.17], [0.88, 0.93, 0.08]], 0.095, blueVessel);
+  const pulmonaryRight = addHeartTube(pulmonary, [[-0.04, 0.91, 0.34], [-0.3, 1.05, 0.24], [-0.58, 1.0, 0.14], [-0.88, 0.89, 0.05]], 0.095, blueVessel);
+  createHeartFlowPath(pulmonary, [[-0.18, -0.12, 0.49], [-0.06, 0.18, 0.54], [0.03, 0.56, 0.48], [-0.04, 0.91, 0.36], [0.25, 1.03, 0.3], [0.55, 1.04, 0.19], [0.88, 0.93, 0.1]], flowBlue, 8);
+  createHeartFlowPath(pulmonary, [[-0.18, -0.12, 0.49], [-0.06, 0.18, 0.54], [0.03, 0.56, 0.48], [-0.04, 0.91, 0.36], [-0.3, 1.05, 0.26], [-0.58, 1.0, 0.16], [-0.88, 0.89, 0.07]], flowBlue, 8);
+
+  addPart('pulmonary-veins', 'Pulmonary veins · four', [0.38, 0.65, -0.18], [], 'Four pulmonary veins, usually two from each lung, return oxygen-rich blood to the left atrium.', [0, 0, 0], 'heartbeat');
+  const veins = geometryById.get('pulmonary-veins');
+  const veinRoutes = [
+    [[0.92, 0.78, -0.06], [0.65, 0.69, -0.02], [0.42, 0.66, 0.09]], [[0.9, 0.39, -0.06], [0.64, 0.48, -0.02], [0.43, 0.56, 0.09]],
+    [[-0.94, 0.77, -0.06], [-0.57, 0.69, -0.02], [0.27, 0.66, 0.08]], [[-0.92, 0.38, -0.06], [-0.55, 0.48, -0.02], [0.26, 0.55, 0.08]],
+  ];
+  for (const route of veinRoutes) {
+    const curve = addHeartTube(veins, route, 0.064, redVessel);
+    createHeartFlowPath(veins, curve.getPoints(50).map((point) => point.toArray()), flowRed, 3);
+  }
+
+  addPart('aorta', 'Aorta + arch branches', [0.46, 0.89, -0.14], [], 'The aorta carries oxygen-rich blood from the left ventricle to the body. The arch gives rise to the brachiocephalic trunk, left common carotid, and left subclavian arteries.', [0, 0, 0], 'heartbeat');
+  const aorta = geometryById.get('aorta');
+  const aorticRoute = [[0.43, 0.33, 0.43], [0.49, 0.7, 0.4], [0.53, 1.06, 0.31], [0.48, 1.35, 0.18], [0.23, 1.56, 0.07], [-0.15, 1.58, 0.02], [-0.4, 1.35, -0.01], [-0.42, 0.91, -0.03], [-0.39, 0.43, -0.05], [-0.38, -0.15, -0.06]];
+  const aortaCurve = addHeartTube(aorta, aorticRoute, 0.17, redVessel);
+  addHeartTube(aorta, [[0.32, 1.47, 0.06], [0.38, 1.82, 0.05], [0.42, 2.06, 0.04]], 0.068, redVessel);
+  addHeartTube(aorta, [[0.08, 1.56, 0.05], [0.08, 1.87, 0.05], [0.08, 2.1, 0.04]], 0.065, redVessel);
+  addHeartTube(aorta, [[-0.18, 1.52, 0.01], [-0.29, 1.83, 0], [-0.36, 2.02, 0]], 0.065, redVessel);
+  createHeartFlowPath(aorta, aortaCurve.getPoints(100).map((point) => point.toArray()), flowRed, 12);
+
+  addPart('tricuspid-valve', 'Tricuspid valve', [-0.42, 0.15, 0.53], [], 'Right atrioventricular valve between the right atrium and right ventricle. It closes during right ventricular contraction to limit backflow.', [0, 0, 0], 'heartbeat');
+  addHeartValve(geometryById.get('tricuspid-valve'), [-0.42, 0.15, 0.53], 'Tricuspid valve', 0x8cbbe5);
+  createHeartFlowPath(geometryById.get('tricuspid-valve'), [[-0.67, 0.53, 0.49], [-0.46, 0.25, 0.58], [-0.52, 0.02, 0.55], [-0.46, -0.23, 0.48]], flowBlue, 4);
+  addPart('pulmonary-valve', 'Pulmonary valve', [-0.02, 0.58, 0.49], [], 'Semilunar valve at the right ventricular outflow into the pulmonary trunk; it prevents blood returning to the right ventricle.', [0, 0, 0], 'heartbeat');
+  addHeartValve(geometryById.get('pulmonary-valve'), [-0.02, 0.58, 0.49], 'Pulmonary valve', 0x8cbbe5);
+  addPart('mitral-valve', 'Mitral valve', [0.39, 0.17, 0.5], [], 'Left atrioventricular valve between the left atrium and left ventricle; it closes during left ventricular contraction.', [0, 0, 0], 'heartbeat');
+  addHeartValve(geometryById.get('mitral-valve'), [0.39, 0.17, 0.5], 'Mitral valve', 0xe6a0a0);
+  createHeartFlowPath(geometryById.get('mitral-valve'), [[0.43, 0.58, 0.54], [0.43, 0.33, 0.57], [0.52, 0.08, 0.55], [0.52, -0.25, 0.48]], flowRed, 4);
+  addPart('aortic-valve', 'Aortic valve', [0.48, 0.56, 0.48], [], 'Semilunar valve at the left ventricular outflow into the aorta; it limits blood returning from the aorta.', [0, 0, 0], 'heartbeat');
+  addHeartValve(geometryById.get('aortic-valve'), [0.48, 0.56, 0.48], 'Aortic valve', 0xe6a0a0);
+
+  addPart('coronary-arteries', 'Coronary arteries', [0.18, -0.15, 0.38], [], 'Surface arteries arising near the aortic root supply oxygenated blood to the myocardium. This sketch shows only major coronary routes, not the full microvascular network.', [0, 0, 0], 'heartbeat');
+  const coronaries = geometryById.get('coronary-arteries');
+  addHeartTube(coronaries, [[0.45, 0.38, 0.52], [0.15, 0.23, 0.54], [-0.08, -0.02, 0.51], [-0.17, -0.43, 0.43], [-0.44, -0.84, 0.3]], 0.038, redVessel);
+  addHeartTube(coronaries, [[0.26, 0.25, 0.54], [0.5, 0.03, 0.53], [0.7, -0.25, 0.45], [0.71, -0.65, 0.28]], 0.034, redVessel);
+  addHeartTube(coronaries, [[0.13, 0.2, 0.54], [0.32, -0.12, 0.53], [0.39, -0.5, 0.42], [0.27, -0.92, 0.26]], 0.028, redVessel);
+
+  addPart('chordae-papillary', 'Chordae + papillary muscles', [0, -0.2, 0.24], [], 'In the ventricles, papillary muscles connect to atrioventricular valve leaflets through chordae tendineae. They help prevent the leaflets from prolapsing during contraction.', [0, 0, 0], 'heartbeat');
+  const chordae = geometryById.get('chordae-papillary');
+  for (const [x, y, z] of [[-0.56, -0.23, 0.48], [-0.34, -0.55, 0.44], [0.45, -0.25, 0.47], [0.65, -0.56, 0.38]]) {
+    const papillary = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.24, 4, 10), new THREE.MeshPhysicalMaterial({ color: 0xd48b8b, roughness: 0.38 }));
+    papillary.position.set(x, y, z); papillary.rotation.z = x < 0 ? -0.22 : 0.22; chordae.add(papillary);
+    const chordX = x < 0 ? -0.4 : 0.4;
+    addHeartTube(chordae, [[x, y + 0.12, z], [x * 0.72 + chordX * 0.28, y + 0.38, z + 0.015], [chordX, 0.15, z + 0.02]], 0.012, new THREE.MeshStandardMaterial({ color: 0xf0c5bb, roughness: 0.55 }));
+  }
+
+  for (const component of components) {
+    component.source = 'FORM educational anatomy build';
+    component.dimensions = 'Illustrative normalized proportions';
+    component.materials = 'Anatomical color key · blue oxygen-poor · red oxygen-rich';
+    component.accuracy = 'Organ layout only · not patient-specific or clinically measured';
+    component.sources = projectInfo.sources;
+  }
+
+  // Flow particles start moving immediately, while the Run/Pause button controls them.
+  selectedId = 'myocardium';
+  engineMotion = true;
+  $('#motionButton').classList.add('active');
+  $('#motionButton span').textContent = 'Pause';
+  $('#emptyProject').classList.add('hidden');
+  $('#sceneTitle').textContent = 'HUMAN HEART';
+  $('#sceneTitle').dataset.imported = 'true';
+  $('#sceneType').textContent = 'ANATOMY STUDY';
+  $('#sceneSubtitle').textContent = 'Anterior view · patient’s right is viewer-left · rotate to explore';
+  $('#heartFlowLegend').classList.remove('hidden');
+  setModelReady(true);
+  updatePartCount();
+  updateSelection();
+  focusModel(1.42, 6.4);
+  camera.position.set(0.04, 0.1, 7.7);
+  controls.target.set(0, 0.12, 0);
+  controls.update();
+  syncSoundButton();
+  rememberRecentStudy({ name: projectInfo.name, description, anatomy: 'human-heart', result: { components: [{ name: 'Heart anatomy and circulation' }] } });
+  updateStatus('Blood flow in motion', 'Blue: returning to right heart → lungs · red: lungs → left heart → body');
+  showHowPanel(true);
+  closeProjectDialog();
+  showToast('Human heart anatomy view ready · blue/red flow paths are moving');
+}
 function inferSoundKey(text) {
   const value = String(text || '').toLowerCase();
   if (/human|body|heart|blood|medical|anatom|person|breath/.test(value)) return 'heartbeat';
-  if (/dam|water|river|ocean|waterfall|hydro|pipe|flood/.test(value)) return 'water';
+  if (/animal|bird|duck|eagle|owl|cat|dog|wolf|lion|tiger|whale|dolphin|frog|insect|bee/.test(value)) return 'animal';
+  if (/bell|chime|clock|wind chime|gong|alarm/.test(value)) return 'bell';
+  if (/fire|flame|campfire|fireplace|burning|volcano|lava/.test(value)) return 'fire';
+  if (/wind|storm|weather|breeze|fan|airflow/.test(value)) return 'wind';
+  if (/dam|water|river|ocean|waterfall|hydro|pipe|flood|fountain|rain/.test(value)) return 'water';
   if (/reactor|nuclear|power plant|turbine|factory|industrial|generator/.test(value)) return 'reactor';
-  if (/car|engine|motor|vehicle|aircraft|airplane|plane|drone|helicopter|boat/.test(value)) return 'engine';
+  if (/car|engine|motor|vehicle|aircraft|airplane|plane|drone|helicopter|boat|train|truck/.test(value)) return 'engine';
   if (/robot|computer|device|electronic|phone|camera|machine/.test(value)) return 'servo';
   return 'ambient';
 }
@@ -255,13 +552,14 @@ function addPart(id, name, explode, build, description, origin = [0, 0, 0], soun
     source: projectInfo?.generator === 'local-procedural' ? 'Free local composer' : 'Procedural demo', dimensions: 'Concept scale', materials: 'Procedural materials', accuracy: 'Illustrative geometry',
     soundKey: soundKey || projectInfo?.soundKey || inferSoundKey(name + ' ' + description),
   };
-  build(group);
+  if (typeof build === 'function') build(group);
   component.home.copy(group.position);
   group.userData.voirManifest = { id, name, role: description, sound_key: component.soundKey || 'ambient' };
   components.push(component);
   return group;
 }
 function clearModelRoot() {
+  throwAnimations.length = 0;
   modelRoot.traverse((object) => {
     if (object.geometry?.dispose) object.geometry.dispose();
     const list = Array.isArray(object.material) ? object.material : [object.material];
@@ -278,6 +576,10 @@ function buildV8() {
   clearModelRoot();
   geometryById.clear();
   components.length = 0;
+  editUndoStack.length = 0;
+  editColorDefaults.clear();
+  experience.classList.remove('colored-model');
+  $('#heartFlowLegend').classList.add('hidden');
   pistonSliders.length = 0;
   importedFile = null;
   hologramEnabled = false;
@@ -288,6 +590,8 @@ function buildV8() {
   xrayEnabled = false;
   modelMixer = null;
   modelActions = [];
+  heartFlowPaths = [];
+  heartFlowParticles = [];
   selectedId = 'full-engine';
   $('#partPanel').classList.add('hidden');
   $('#hologramButton').classList.remove('active');
@@ -445,6 +749,41 @@ function buildV8() {
   updateSelection();
 }
 
+function loadV8Sample() {
+  clearForNewGeneratedModel();
+  projectInfo = {
+    name: 'V8 Engine Sample',
+    category: 'engine',
+    sample: 'standard-v8',
+    soundKey: 'engine',
+    notes: 'Standard educational V8 engine sample with two cylinder banks, eight pistons, a crankshaft, intake, and exhaust. Geometry is illustrative and is not a manufacturer-specific engine.',
+  };
+  projectAnalysis = null;
+  buildV8();
+  modelRoot.name = 'V8 engine sample';
+  engineMotion = false;
+  throttle = 0;
+  for (const component of components) {
+    component.source = 'FORM standard V8 sample';
+    component.accuracy = 'Illustrative educational geometry · dimensions are not verified';
+  }
+  selectedId = components.find((part) => part.id === 'bank-left')?.id || components[0]?.id || '';
+  $('#emptyProject').classList.add('hidden');
+  $('#sceneTitle').textContent = 'V8 ENGINE';
+  $('#sceneTitle').dataset.imported = 'true';
+  $('#sceneType').textContent = 'V8 SAMPLE';
+  $('#sceneSubtitle').textContent = 'Standard 8-cylinder teaching sample · illustrative dimensions';
+  setModelReady(true);
+  updatePartCount();
+  updateSelection();
+  focusModel();
+  syncSoundButton();
+  closeProjectDialog();
+  showHowPanel(true);
+  updateStatus('V8 sample ready', 'Eight cylinders · run the model to see the crank and pistons move');
+  showToast('Standard V8 engine sample ready · no API required');
+}
+
 function conceptMaterial(color, metalness = 0.28, roughness = 0.34) {
   return new THREE.MeshStandardMaterial({ color, metalness, roughness, envMapIntensity: 1.2 });
 }
@@ -471,7 +810,8 @@ function addConceptPart(id, name, position, explode, description, build) {
 function detectConceptType(prompt) {
   const text = prompt.toLowerCase();
   const choices = [
-    ['human-body', /\b(human[\s-]?body|human[\s-]?anatomy|anatomy|anatomical|skeleton)\b/],
+    ['ear', /\b(?:outer|middle|inner|human)?\s*ear(?:s)?\b/],
+    ['human-body', /\b(human[\s-]?body|human[\s-]?anatomy|full[\s-]?human|human[\s-]?skeleton|skeleton)\b/],
     ['dam', /\b(dams?|reservoirs?|hydroelectric(?:\s+(?:dam|plant|power))?)\b/],
     ['nuclear-reactor', /\b(nuclear[\s-]?reactors?|reactor vessels?|power reactors?|nuclear power plants?)\b/],
     ['lamp', /\b(lamp|lantern|light fixture)\b/],
@@ -588,6 +928,76 @@ function buildLocalConcept(prompt, title, type = detectConceptType(prompt)) {
       for (const side of [-1, 1]) {
         addTube(group, [[0, 0.43, 0.02], [side * 0.35, 0.33, 0.04], [side * 0.74, -0.1, 0.02]], 0.02, materials.glow);
         addTube(group, [[0, -0.32, 0.02], [side * 0.19, -0.64, 0.02], [side * 0.23, -1.13, 0.02]], 0.02, materials.glow);
+      }
+    });
+  } else if (type === 'ear') {
+    const cartilage = conceptMaterial(0xb98277, 0.02, 0.72);
+    const innerCartilage = conceptMaterial(0x754642, 0.03, 0.76);
+    const membrane = conceptMaterial(0xd58c7d, 0.02, 0.56);
+    const ossicle = conceptMaterial(0xe2cfad, 0.12, 0.5);
+    const nerve = conceptMaterial(0xe9c968, 0.02, 0.7);
+    addConceptPart('pinna', 'Auricle (pinna)', [-0.95, 0.05, 0], [-0.85, 0.1, 0], 'Outer-ear cartilage gathers sound. The shell, helix, antihelix, concha, and tragus are simplified; exact anatomy varies between people.', (group) => {
+      const shell = addConceptSphere(group, 0.47, [0, 0, 0], cartilage);
+      shell.scale.set(0.57, 1.02, 0.2);
+      const concha = addConceptSphere(group, 0.18, [0.08, -0.04, 0.18], innerCartilage);
+      concha.scale.set(0.68, 1.12, 0.42);
+      addTube(group, [[-0.06, -0.72, 0.18], [-0.28, -0.48, 0.2], [-0.28, 0.06, 0.21], [-0.12, 0.56, 0.19], [0.12, 0.72, 0.16], [0.29, 0.48, 0.16]], 0.055, cartilage);
+      addTube(group, [[-0.1, -0.45, 0.25], [0.07, -0.17, 0.26], [0.08, 0.2, 0.25], [-0.05, 0.45, 0.22]], 0.045, membrane);
+      addConceptSphere(group, 0.095, [0.25, -0.18, 0.27], cartilage);
+    });
+    addConceptPart('ear-canal', 'External auditory canal', [-0.18, -0.04, 0], [0.08, 0, 0], 'Curved passage that carries pressure waves from the pinna toward the tympanic membrane. The length and shape are illustrative.', (group) => {
+      addTube(group, [[-0.2, 0, 0], [0.02, -0.02, 0], [0.28, 0.03, 0], [0.5, 0.02, 0]], 0.13, innerCartilage);
+      addTube(group, [[-0.2, 0, 0.1], [0.02, -0.02, 0.1], [0.28, 0.03, 0.1], [0.5, 0.02, 0.1]], 0.075, membrane);
+    });
+    addConceptPart('eardrum', 'Tympanic membrane', [0.42, -0.02, 0], [0.6, 0.2, 0], 'Thin membrane that vibrates when sound pressure reaches it and transfers motion to the ossicles.', (group) => {
+      const drum = addCylinder(group, 0.245, 0.045, [0, 0, 0], membrane, [1, 0, 0], 36);
+      drum.rotation.z = -0.22;
+      addCylinder(group, 0.045, 0.06, [0.04, 0.035, 0.02], ossicle, [1, 0, 0], 18);
+    });
+    addConceptPart('malleus', 'Malleus (hammer)', [0.66, 0.13, 0.06], [0.62, 0.43, 0], 'First middle-ear ossicle. Its handle attaches to the tympanic membrane and its head meets the incus.', (group) => {
+      addConceptSphere(group, 0.085, [0, 0.1, 0], ossicle);
+      addCylinder(group, 0.035, 0.29, [0, -0.05, 0], ossicle, [0, 1, 0], 16);
+      addConceptSphere(group, 0.055, [0, -0.2, 0], ossicle);
+    });
+    addConceptPart('incus', 'Incus (anvil)', [0.91, 0.08, 0.08], [0.95, 0.24, 0], 'Middle ossicle that links the malleus to the stapes; the model enlarges it for visibility.', (group) => {
+      addConceptSphere(group, 0.09, [0, 0.07, 0], ossicle);
+      addCylinder(group, 0.03, 0.23, [0.03, -0.07, 0], ossicle, [0, 1, 0], 16);
+      addCylinder(group, 0.028, 0.17, [-0.04, 0.13, 0], ossicle, [0, 0, 1], 16);
+    });
+    addConceptPart('stapes', 'Stapes (stirrup)', [1.12, -0.03, 0.06], [1.15, -0.12, 0], 'Smallest ossicle. Its footplate couples the ossicle chain to the oval window of the inner ear.', (group) => {
+      addConceptSphere(group, 0.055, [0, 0.12, 0], ossicle);
+      for (const side of [-1, 1]) addCylinder(group, 0.022, 0.2, [side * 0.075, 0.02, 0], ossicle, [0, 1, 0], 14);
+      addBox(group, [0.19, 0.035, 0.06], [0, -0.1, 0], ossicle, false);
+    });
+    addConceptPart('cochlea', 'Cochlea', [1.62, -0.18, 0], [1.35, -0.3, 0.2], 'Spiral inner-ear structure. Hair cells along its fluid-filled chambers convert vibration into signals; fine internal anatomy is not shown.', (group) => {
+      const points = [];
+      for (let index = 0; index <= 100; index++) {
+        const t = index / 100;
+        const angle = t * Math.PI * 4.7;
+        const radius = 0.035 + (1 - t) * 0.2;
+        points.push([Math.cos(angle) * radius, Math.sin(angle) * radius, 0]);
+      }
+      addTube(group, points, 0.055, cartilage);
+      addTube(group, [[-0.25, -0.07, 0], [-0.13, 0.12, 0], [0.03, 0.02, 0], [0.19, -0.05, 0]], 0.022, nerve);
+    });
+    addConceptPart('vestibular-system', 'Vestibule and semicircular canals', [1.52, 0.62, 0], [1.2, 0.84, -0.12], 'Vestibular organs sense head rotation and linear acceleration for balance. Three loop planes are schematic and not to scale.', (group) => {
+      addConceptSphere(group, 0.18, [0, -0.06, 0], membrane);
+      const loops = [
+        { rotation: [0, 0, 0], position: [-0.05, 0.2, 0] },
+        { rotation: [Math.PI / 2, 0, 0.3], position: [0, 0.2, 0.06] },
+        { rotation: [0.3, Math.PI / 2, 0], position: [0.06, 0.2, 0] },
+      ];
+      for (const loop of loops) {
+        const canal = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.035, 12, 36), cartilage.clone());
+        canal.rotation.set(...loop.rotation);
+        canal.position.set(...loop.position);
+        group.add(canal);
+      }
+    });
+    addConceptPart('auditory-nerve', 'Auditory nerve', [2.04, -0.2, 0], [1.9, -0.42, 0], 'Bundle carrying encoded hearing signals from the cochlea toward the brainstem. Microscopic fibers are not modeled.', (group) => {
+      for (let index = 0; index < 7; index++) {
+        const offset = (index - 3) * 0.035;
+        addTube(group, [[0, offset, 0], [0.2, offset * 1.2, 0.02], [0.42, offset * 1.8, 0.04], [0.66, offset * 2.2, 0.05]], 0.015, nerve);
       }
     });
   } else if (type === 'dam') {
@@ -923,7 +1333,9 @@ function buildLocalConcept(prompt, title, type = detectConceptType(prompt)) {
 }
 
 function clearForNewGeneratedModel() {
+  activeSavedModelId = null;
   if (handTracking) stopHandTracking(false);
+  if (voiceModeActive) stopVoiceMode();
   showHowPanel(false);
   closePartView();
   setMotion(false);
@@ -932,12 +1344,19 @@ function clearForNewGeneratedModel() {
   modelRoot.position.set(0, 0, 0);
   modelRoot.rotation.set(0, 0, 0);
   modelRoot.scale.setScalar(1);
+  modelRoot.visible = true;
   geometryById.clear();
   components.length = 0;
+  editUndoStack.length = 0;
+  editColorDefaults.clear();
+  experience.classList.remove('colored-model');
+  $('#heartFlowLegend').classList.add('hidden');
   pistonSliders.length = 0;
   importedFile = null;
   modelMixer = null;
   modelActions = [];
+  heartFlowPaths = [];
+  heartFlowParticles = [];
   hologramEnabled = false;
   hologramMix = 0;
   hologramReady = false;
@@ -988,48 +1407,341 @@ function generateLocalObject(prompt, requestedName = '') {
   showToast('Free 3D preview ready · ' + type);
 }
 
-function buildGeminiStudy(result, name, description, imageDataUrl = null) {
+function buildLocalFallbackFromForm() {
+  const name = $('#projectNameInput').value.trim();
+  const description = $('#projectBriefInput').value.trim();
+  if (!name) {
+    $('#referenceStatus').textContent = 'Add an object name before building a local preview.';
+    $('#projectNameInput').focus();
+    return;
+  }
+  const button = $('#localFallbackButton');
+  button.disabled = true;
+  button.textContent = 'Building local preview…';
+  try {
+    generateLocalObject(description || name, name);
+  } catch (error) {
+    button.disabled = false;
+    button.textContent = 'Quick local preview';
+    $('#referenceStatus').textContent = error.message || 'Could not build the local preview.';
+    $('#referenceStatus').className = 'research-status is-error';
+  }
+}
+
+function scultaLiteral(value, fallback, minimum, maximum) {
+  const parsed = Number(value);
+  const safe = Number.isFinite(parsed) ? parsed : fallback;
+  return THREE.MathUtils.clamp(safe, minimum, maximum).toFixed(4);
+}
+
+async function checkGenerationEngines() {
+  const title = $('#generatorStatusTitle');
+  const copy = $('#generatorStatusCopy');
+  const wrapper = $('#generatorStatus');
+  if (!title || !copy || !wrapper) return null;
+  title.textContent = 'Checking 3D engines…';
+  copy.textContent = 'Checking the selected research provider and local mesh-generation services.';
+  wrapper.classList.remove('is-ready', 'is-warning', 'is-error');
+  try {
+    const response = await fetch('/api/health', { cache: 'no-store' });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || 'The local backend is not responding.');
+    generationEngineState = {
+      researchReady: !!data.configured,
+      provider: data.provider || 'Text provider',
+      hunyuanReady: !!data.image_to_3d?.ready,
+      hunyuanMessage: data.image_to_3d?.message || 'Hunyuan3D is not configured.',
+      hunyuanWorkerReady: !!data.image_to_3d?.worker_ready,
+      assembly: data.assembly || null,
+    };
+    if (data.assembly?.ready) {
+      title.textContent = data.assembly.planner_ready ? 'Separate-part builder ready' : 'Ready for built-in objects and anatomy';
+      copy.textContent = data.assembly.planner_ready ? data.assembly.message : `Start Ollama with ${data.assembly.planner_model} to plan other objects.`;
+      wrapper.classList.add(data.assembly.planner_ready ? 'is-ready' : 'is-warning');
+    } else if (data.assembly) {
+      title.textContent = 'Separate-part builder needs setup';
+      copy.textContent = data.assembly.message;
+      wrapper.classList.add('is-error');
+    } else if (!generationEngineState.researchReady) {
+      title.textContent = 'Local research model offline';
+      copy.textContent = `Start Ollama and make sure ${data.model || 'qwen3-vl:8b'} is installed.`;
+      wrapper.classList.add('is-error');
+    } else if (generationEngineState.hunyuanReady) {
+      title.textContent = generationEngineState.hunyuanWorkerReady ? 'Hunyuan3D model loaded' : 'Hunyuan3D shape engine ready';
+      copy.textContent = `${generationEngineState.hunyuanMessage} One image makes one shape mesh; its hidden details are inferred.`;
+      wrapper.classList.add('is-ready');
+    } else {
+      title.textContent = data.image_to_3d?.state === 'error' ? 'Hunyuan3D failed to load' : 'Hunyuan3D setup needed';
+      copy.textContent = `${generationEngineState.hunyuanMessage} You can still create a quick illustrative preview.`;
+      wrapper.classList.add('is-warning');
+    }
+    return generationEngineState;
+  } catch (error) {
+    generationEngineState = { researchReady: false, provider: 'Ollama (local)', hunyuanReady: false, hunyuanMessage: error.message };
+    title.textContent = '3D backend is offline';
+    copy.textContent = 'Start the app with npm run dev, then check again.';
+    wrapper.classList.add('is-error');
+    return generationEngineState;
+  }
+}
+
+function setLiveBuildProgress({ title, detail, progress, step, partName, completed, total, note } = {}) {
+  if (title) $('#liveBuildTitle').textContent = title;
+  if (detail) $('#liveBuildDetail').textContent = detail;
+  if (note) $('#liveBuildNote').textContent = note;
+  if (Number.isFinite(progress)) liveBuildPercent = Math.max(liveBuildPercent, THREE.MathUtils.clamp(progress, 0, 100));
+  const progressBar = $('.live-build-progress');
+  progressBar.setAttribute('aria-valuenow', String(Math.round(liveBuildPercent)));
+  $('#liveBuildProgressFill').style.width = `${liveBuildPercent}%`;
+  document.querySelectorAll('.live-build-step').forEach((element) => {
+    const number = Number(element.dataset.step);
+    element.classList.toggle('is-complete', Number.isFinite(step) && number < step);
+    element.classList.toggle('is-active', Number.isFinite(step) && number === step);
+  });
+  if (completed && total) {
+    $('#liveBuildDetail').textContent = `${completed} of ${total} parts · ${partName || 'building next part'}`;
+  }
+  if (partName) {
+    const list = $('#liveBuildParts');
+    if (list.querySelector('.build-empty')) list.replaceChildren();
+    const item = document.createElement('li');
+    item.className = 'build-part-added';
+    item.textContent = partName;
+    list.append(item);
+    while (list.children.length > 7) list.firstElementChild.remove();
+  }
+}
+
+function beginLiveBuild(name) {
+  liveBuildPercent = 0;
+  $('#liveBuildParts').innerHTML = '<li class="build-empty">Waiting for the object plan…</li>';
+  $('#projectOverlay').classList.add('is-building');
+  $('.project-dialog').classList.add('is-building');
+  $('#projectDialogTitle').textContent = `Building ${name}`;
+  $('#projectDialogIntro').textContent = 'Watch the research and model take shape in the viewport.';
+  $('#liveBuildPanel').classList.remove('hidden');
+  setLiveBuildProgress({ title: 'Planning object parts', detail: 'Gemini is preparing the part plan…', progress: 4, step: 1 });
+}
+
+function disposePreviewTree(root) {
+  root?.traverse((object) => {
+    if (object.geometry) object.geometry.dispose();
+    const list = Array.isArray(object.material) ? object.material : [object.material];
+    list.forEach((material) => material?.dispose?.());
+  });
+}
+
+async function showLiveBuildPreview(bytes) {
+  const gltf = await parseGeneratedGlb(bytes);
+  if (!gltf.scene) throw new Error('The live build preview has no visible mesh.');
+  if (!liveBuildPreviewRoot) {
+    liveBuildOriginalVisibility = modelRoot.visible;
+    modelRoot.visible = false;
+    liveBuildPreviewRoot = new THREE.Group();
+    liveBuildPreviewRoot.name = 'Live build preview';
+    scene.add(liveBuildPreviewRoot);
+    const direction = new THREE.Vector3(5.2, 3.1, 6.2).normalize();
+    controls.target.set(0, 0, 0);
+    camera.position.copy(direction).multiplyScalar(8.6);
+    controls.update();
+  }
+  for (const child of [...liveBuildPreviewRoot.children]) {
+    liveBuildPreviewRoot.remove(child);
+    disposePreviewTree(child);
+  }
+  const root = new THREE.Group();
+  root.add(gltf.scene);
+  const bounds = new THREE.Box3().setFromObject(root);
+  if (bounds.isEmpty()) throw new Error('The live build produced empty geometry.');
+  const center = bounds.getCenter(new THREE.Vector3());
+  const size = bounds.getSize(new THREE.Vector3());
+  const longest = Math.max(size.x, size.y, size.z, 0.001);
+  const scale = 3.4 / longest;
+  root.scale.setScalar(scale);
+  root.position.copy(center).multiplyScalar(-scale);
+  liveBuildPreviewRoot.add(root);
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+}
+
+function clearLiveBuildPreview(restoreModel = true) {
+  if (!liveBuildPreviewRoot) return;
+  liveBuildPreviewRoot.removeFromParent();
+  disposePreviewTree(liveBuildPreviewRoot);
+  liveBuildPreviewRoot = null;
+  if (restoreModel) modelRoot.visible = liveBuildOriginalVisibility;
+}
+
+async function createScultaAssembly(result, onProgress = null) {
+  const items = (result.components || []).slice(0, 48);
+  if (!items.length) throw new Error('Sculta needs at least one object component.');
+  if (!scultaEnginePromise) {
+    scultaEnginePromise = (async () => {
+      const response = await fetch('/node_modules/sculta-3d/wasm/sculta.wasm');
+      if (!response.ok) throw new Error('Sculta WebAssembly files could not be loaded. Run npm install and restart the app.');
+      return loadSculta(response);
+    })();
+  }
+  const engine = await scultaEnginePromise;
+  const materialColors = {
+    'painted-metal': 0x9e3f35, 'bright-metal': 0xb9c6c7, 'dark-metal': 0x242a2e,
+    rubber: 0x171a1c, glass: 0x6ebac0, plastic: 0x36474a, wood: 0x795235,
+    stone: 0x87837b, concrete: 0x777c7a, fabric: 0x4c5357, organic: 0x718466,
+    water: 0x388db5, neutral: 0x78908e,
+  };
+  const parts = items.map((item, index) => {
+    const dimensions = (item.dimensions || [0.5, 0.5, 0.5]).map((value) => scultaLiteral(Math.abs(Number(value) || 0.5), 0.5, 0.015, 1.8));
+    const position = (item.position || [0, 0, 0]).map((value) => scultaLiteral(value, 0, -1.8, 1.8));
+    const rotation = (item.rotation || [0, 0, 0]).map((value) => scultaLiteral(value, 0, -360, 360));
+    const [width, height, depth] = dimensions;
+    const [x, y, z] = position;
+    const [rotateX, rotateY, rotateZ] = rotation;
+    let shape = item.geometry === 'sphere'
+      ? 'sphere(0.5, segs=48, rings=24)'
+      : item.geometry === 'cylinder'
+        ? 'cyl(0.5, 1, segs=48)'
+        : item.geometry === 'torus'
+          ? 'torus(0.5, 0.16, segs=48, rings=24)'
+          : item.geometry === 'cone'
+            ? 'cone(0.5, 0.12, 1, segs=48)'
+            : item.geometry === 'pipe'
+              ? 'pipe(0.5, 0.32, 1, segs=48)'
+              : item.geometry === 'gear'
+                ? 'gear(24, module=0.0357, h=1, bore=0.06)'
+                : 'box(1, 1, 1) | bevel(vertical, 0.035, segs=2)';
+    const detail = item.surface_detail;
+    if (detail === 'ribbed' && ['cylinder', 'pipe'].includes(item.geometry)) {
+      const positions = [-0.34, -0.2, -0.06, 0.08, 0.22, 0.36].map((z) => `(0, 0, ${z})`).join(', ');
+      shape += ` | add(cyl(0.52, 0.035, segs=48), at=[${positions}])`;
+    } else if (detail === 'perforated' && item.geometry === 'box') {
+      const positions = [-0.28, 0, 0.28].flatMap((x) => [-0.2, 0.2].map((y) => `(${x}, ${y}, 0)`)).join(', ');
+      shape += ` | cut(cyl(0.04, 1.4, segs=16), at=[${positions}])`;
+    } else if (detail === 'slotted' && item.geometry === 'box') {
+      const positions = [-0.3, -0.15, 0, 0.15, 0.3].map((x) => `(${x}, 0, 0)`).join(', ');
+      shape += ` | cut(box(0.045, 0.42, 1.4), at=[${positions}])`;
+    } else if (detail === 'panelled' && item.geometry === 'box') {
+      shape += ' | add(box(0.62, 0.58, 0.08), at=[(0, 0, 0.49)])';
+    } else if (detail === 'spoked' && item.geometry === 'torus') {
+      shape = 'torus(0.5, 0.1, segs=48, rings=24) | add(cyl(0.018, 0.96, segs=12, axis=x) | radial(12, r=0, axis=z)) | add(cyl(0.11, 0.14, segs=32))';
+    } else if (detail === 'treaded' && item.geometry === 'torus') {
+      shape = 'torus(0.5, 0.16, segs=48, rings=24) | add(box(0.1, 0.055, 0.12) | radial(28, r=0.5, axis=z))';
+    }
+    shape += ` | scale(${width}, ${depth}, ${height})`;
+    const color = materialColors[item.material] || materialColors.neutral;
+    const red = ((color >> 16) & 255) / 255;
+    const green = ((color >> 8) & 255) / 255;
+    const blue = (color & 255) / 255;
+    const nodeName = `sculta_part_${index}`;
+    return {
+      nodeName,
+      item,
+      code: `${nodeName} = ${shape} | rot(${rotateX}, ${rotateZ}, ${(-Number(rotateY)).toFixed(4)}) | move(${x}, ${(-Number(z)).toFixed(4)}, ${y}) | mat("study_${index}", color=(${red.toFixed(4)}, ${green.toFixed(4)}, ${blue.toFixed(4)}), metallic=${item.material?.includes('metal') ? '0.78' : '0.16'}, roughness=${item.material === 'glass' ? '0.14' : '0.34'})`,
+    };
+  });
+  const session = engine.createSession();
+  try {
+    session.eval('units("m")', { strict: true });
+    let observation = null;
+    for (const [index, part] of parts.entries()) {
+      observation = session.eval(part.code, { strict: true });
+      const check = observation.parts?.[part.nodeName];
+      if (!observation.ok || !check || !check.watertight || check.non_manifold_edges !== 0 || check.boundary_edges !== 0) {
+        throw new Error(`Sculta could not validate “${part.item.name}”. ${observation.text || ''}`.trim());
+      }
+      if (onProgress) {
+        await onProgress({
+          completed: index + 1,
+          total: parts.length,
+          partName: part.item.name,
+          bytes: session.exportSceneBytes('glb'),
+        });
+      }
+    }
+    const checks = Object.entries(observation?.parts || {});
+    if (checks.length !== parts.length) throw new Error(`Sculta built ${checks.length} of ${parts.length} named parts.`);
+    return {
+      bytes: session.exportSceneBytes('glb'),
+      parts,
+      validation: {
+        engine: 'Sculta 0.4.7',
+        solids_checked: checks.length,
+        watertight_solids: checks.filter(([, check]) => check.watertight).length,
+        non_manifold_edges: checks.reduce((sum, [, check]) => sum + check.non_manifold_edges, 0),
+        boundary_edges: checks.reduce((sum, [, check]) => sum + check.boundary_edges, 0),
+      },
+    };
+  } finally {
+    session.free();
+  }
+}
+
+function parseGeneratedGlb(bytes) {
+  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  return new Promise((resolve, reject) => new GLTFLoader().parse(buffer, '', resolve, reject));
+}
+
+async function buildGeminiStudy(result, name, description, imageDataUrl = null, scultaAsset = null, referenceImageSource = null) {
+  if (!scultaAsset?.bytes) throw new Error('The 3D generator did not return a model.');
+  const gltf = await parseGeneratedGlb(scultaAsset.bytes);
+  if (!gltf.scene) throw new Error(`${scultaAsset.validation.engine || 'The 3D generator'} returned a GLB without a scene.`);
+  const scultaScene = gltf.scene;
   const title = (name.trim() || result.subject || 'New object').slice(0, 32);
   const type = detectConceptType(`${title} ${description}`);
-  const palette = [0x4ba9a1, 0x448ab2, 0xb47a4d, 0x6d8b6a, 0x9680b8, 0xb39955, 0x57939f, 0xb16865];
-  projectInfo = { name: title, notes: description, generator: 'gemini-research', category: result.category || type, soundKey: result.sound_key || inferSoundKey(title + ' ' + description), sources: result.sources || [], imageDataUrl };
-  rememberRecentStudy({ name: title, description, result });
+  const isHunyuanMesh = scultaAsset.validation.engine === 'Hunyuan3D-2 Mini';
+  projectInfo = { name: title, notes: description, generator: isHunyuanMesh ? 'hunyuan3d-shape' : 'gemini-sculta', geometryEngine: scultaAsset.validation.engine, geometryValidation: scultaAsset.validation, category: result.category || type, soundKey: result.sound_key || inferSoundKey(title + ' ' + description), sources: result.sources || [], imageDataUrl, referenceImageSource };
+  if (!isHunyuanMesh) rememberRecentStudy({ name: title, description, result });
   projectAnalysis = result;
   clearForNewGeneratedModel();
   modelRoot.name = title;
 
-  for (const [index, item] of (result.components || []).slice(0, 16).entries()) {
-    const id = `research-${index}-${item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 28)}`;
-    const position = (item.position || [0, 0, 0]).map((value) => THREE.MathUtils.clamp(Number(value) || 0, -1.8, 1.8));
-    const dimensions = (item.dimensions || [0.5, 0.5, 0.5]).map((value) => THREE.MathUtils.clamp(Math.abs(Number(value) || 0.5), 0.08, 1.8));
-    const direction = new THREE.Vector3(...position);
-    if (direction.lengthSq() < 0.06) direction.set(Math.cos(index * 2.3), Math.sin(index * 1.7), index % 2 ? 0.4 : -0.4);
-    direction.normalize().multiplyScalar(0.8);
-    const material = conceptMaterial(palette[index % palette.length], 0.24, 0.37);
-    addPart(id, item.name, direction.toArray(), (group) => {
-      let mesh;
-      if (item.geometry === 'sphere') {
-        mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 30, 20), material.clone());
-        mesh.scale.set(dimensions[0] / 2, dimensions[1] / 2, dimensions[2] / 2);
-      } else if (item.geometry === 'cylinder') {
-        mesh = addCylinder(group, 0.5, 1, [0, 0, 0], material, [0, 1, 0], 32);
-        mesh.scale.set(dimensions[0], dimensions[1], dimensions[2]);
-      } else if (item.geometry === 'torus') {
-        mesh = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.16, 14, 36), material.clone());
-        mesh.scale.set(dimensions[0], dimensions[1], dimensions[2]);
-      } else {
-        mesh = new THREE.Mesh(new THREE.BoxGeometry(...dimensions), material.clone());
+  if (scultaScene) {
+    const root = new THREE.Group();
+    root.name = isHunyuanMesh ? 'Hunyuan3D shape mesh' : 'Sculta generated assembly';
+    root.add(scultaScene);
+    const bounds = new THREE.Box3().setFromObject(root);
+    if (bounds.isEmpty()) throw new Error(`${scultaAsset.validation.engine || 'The 3D generator'} returned an empty object.`);
+    const center = bounds.getCenter(new THREE.Vector3());
+    const size = bounds.getSize(new THREE.Vector3());
+    const maximum = Math.max(size.x, size.y, size.z);
+    const normalizationScale = maximum > 0 ? 3.4 / maximum : 1;
+    root.scale.setScalar(normalizationScale);
+    root.position.copy(center).multiplyScalar(-normalizationScale);
+    modelRoot.add(root);
+    projectInfo.scultaRoot = root;
+    const normalizedCenter = new THREE.Vector3();
+    new THREE.Box3().setFromObject(root).getCenter(normalizedCenter);
+    let nodes = isHunyuanMesh ? [scultaScene] : [...scultaScene.children];
+    if (!isHunyuanMesh && nodes.length === 1 && nodes[0].children.length > 1 && !nodes[0].isMesh) nodes = [...nodes[0].children];
+    if (!nodes.length) nodes = [scultaScene];
+    nodes.forEach((node, index) => {
+      addImportedPart(node, index, root, normalizationScale, normalizedCenter);
+      const source = scultaAsset.parts.find((entry) => entry.nodeName === node.name) || scultaAsset.parts[index];
+      const part = components[components.length - 1];
+      if (!source) return;
+      const item = source?.item || {
+        name: `${title} shape mesh`,
+        description: 'One image-conditioned mesh. Separate components and internal parts are not generated.',
+        provenance: 'illustrative',
+        confidence: 0.35,
+      };
+      const group = geometryById.get(part.id);
+      part.name = item.name;
+      part.description = (item.description || 'AI researched object component.') + ` (${item.provenance || 'inferred'} · ${Math.round((item.confidence || 0) * 100)}% confidence)`;
+      part.system = item.system || 'General';
+      part.parent = item.parent || '';
+      part.evidence = item.evidence || [];
+      part.source = isHunyuanMesh ? 'Hunyuan3D-2 Mini · local image-to-3D shape' : result.sources?.length ? 'Sculta geometry · object research' : 'Sculta-generated study';
+      part.dimensions = isHunyuanMesh ? 'Inferred from one reference image' : 'Normalized concept scale';
+      part.materials = isHunyuanMesh ? 'Geometry only · no generated texture' : 'Sculta PBR study material';
+      part.accuracy = isHunyuanMesh
+        ? 'One inferred mesh · hidden surfaces, internal parts, and dimensions are not verified'
+        : 'Watertight solid · real-world dimensions unverified';
+      part.soundKey = item.sound_key || projectInfo.soundKey;
+      part.sources = result.sources || [];
+      if (group) {
+        group.name = item.name;
+        group.userData.voirManifest = { id: part.id, name: item.name, system: part.system, parent: part.parent, role: part.description, evidence: part.evidence, sound_key: part.soundKey };
       }
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      if (mesh.parent !== group) group.add(mesh);
-    }, (item.description || 'AI researched object component.') + ` (${item.provenance || 'inferred'} · ${Math.round((item.confidence || 0) * 100)}% confidence)`, position, item.sound_key);
-    const part = components[components.length - 1];
-    part.source = result.sources?.length ? 'Gemini research · Google Search' : 'Gemini-assisted object study';
-    part.dimensions = 'Normalized concept scale';
-    part.materials = 'Illustrative study material';
-    part.accuracy = 'Illustrative geometry · source links describe the object';
-    part.sources = result.sources || [];
+    });
   }
 
   if (!components.length) throw new Error('Gemini did not return any parts for this object.');
@@ -1037,16 +1749,22 @@ function buildGeminiStudy(result, name, description, imageDataUrl = null) {
   $('#emptyProject').classList.add('hidden');
   $('#sceneTitle').textContent = title.toUpperCase();
   $('#sceneTitle').dataset.imported = 'true';
-  $('#sceneType').textContent = 'AI STUDY';
-  $('#sceneSubtitle').textContent = 'Source-researched details · illustrative 3D geometry';
+  $('#sceneType').textContent = isHunyuanMesh ? 'HUNYUAN3D SHAPE' : 'APPROXIMATE PREVIEW';
+  $('#sceneSubtitle').textContent = isHunyuanMesh ? 'Single image based mesh · hidden geometry is inferred' : 'Illustrative part assembly · scale unverified';
   setModelReady(true);
   updatePartCount();
   updateSelection();
   focusModel();
   syncSoundButton();
   closeProjectDialog();
-  updateStatus('Research study ready', result.sources?.length ? `${result.sources.length} cited sources · geometry is illustrative` : 'Gemini returned no citations · geometry is illustrative');
-  showToast('Object study ready · ' + components.length + ' interactive parts');
+  if (isHunyuanMesh) {
+    updateStatus('Hunyuan3D mesh ready', 'Single image based shape · internal parts are not generated');
+    showToast('Hunyuan3D mesh ready · saved on this device');
+  } else {
+    updateStatus('Preview assembly ready', `${scultaAsset.validation.watertight_solids} solids checked · object shape and dimensions remain illustrative`);
+    showToast(`Approximate preview ready · ${components.length} editable parts · source mesh needed for realism`);
+  }
+  return !!scultaScene;
 }
 
 function showReferenceImage(source, label) {
@@ -1059,15 +1777,17 @@ function showReferenceImage(source, label) {
 }
 
 function removeReferenceImage() {
+  invalidateReviewedPlan();
   referenceFiles = [];
   generatedReferenceImage = null;
+  generatedReferenceSource = null;
   if (referencePreviewUrl) URL.revokeObjectURL(referencePreviewUrl);
   referencePreviewUrl = null;
   $('#referenceFilesInput').value = '';
   $('#objectImagePreview').removeAttribute('src');
   $('#objectImagePreview').classList.add('hidden');
   $('#removeReferenceImageButton').classList.add('hidden');
-  $('#referenceFileLabel').textContent = 'Upload one, or Gemini will make one when you create.';
+  $('#referenceFileLabel').textContent = 'Use a clear photo. If none is added, FORM looks for a free Commons photo before trying Gemini.';
 }
 
 function fileToDataUrl(file) {
@@ -1089,7 +1809,7 @@ async function generateReferenceImage() {
   }
   const button = $('#generateReferenceImageButton');
   button.disabled = true;
-  $('#generateObjectButton').disabled = true;
+  $('#imageShapeButton').disabled = true;
   button.textContent = 'Generating…';
   $('#referenceStatus').textContent = 'Sending the object name and description to Gemini Image…';
   try {
@@ -1101,17 +1821,222 @@ async function generateReferenceImage() {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.detail || 'Gemini image generation is unavailable.');
     generatedReferenceImage = `data:${data.mime_type};base64,${data.data}`;
+    generatedReferenceSource = null;
+    invalidateReviewedPlan();
     referenceFiles = [];
     $('#referenceFilesInput').value = '';
-    showReferenceImage(generatedReferenceImage, 'Gemini generated this visual reference.');
-    $('#referenceStatus').textContent = 'Reference image generated. It will be sent with the object details when you create the study.';
+    showReferenceImage(generatedReferenceImage, 'AI concept image · visual guide, not a verified source photo.');
+    $('#referenceStatus').textContent = 'AI image ready. It can guide the part plan but does not provide verified or hidden geometry.';
   } catch (error) {
     $('#referenceStatus').textContent = error.message || 'Could not generate the reference image.';
   } finally {
     button.disabled = false;
-    $('#generateObjectButton').disabled = false;
-    button.textContent = 'Generate image';
+    $('#imageShapeButton').disabled = false;
+    button.textContent = 'AI concept image';
   }
+}
+
+async function getImageForHunyuan(name, description) {
+  if (referenceFiles[0]) return referenceFiles[0];
+  if (!generatedReferenceImage) {
+    setLiveBuildProgress({
+      title: 'Finding a free reference photo',
+      detail: 'Checking Wikimedia Commons before using a paid image provider…',
+      progress: 31,
+      step: 2,
+      note: 'A public photo helps shape the outer form; it does not verify hidden engineering detail.',
+    });
+    let commonsError = '';
+    try {
+      const params = new URLSearchParams({ name, description });
+      const response = await fetch(`/api/reference-image?${params}`, { cache: 'no-store' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || 'No open reference photo was found.');
+      generatedReferenceImage = `data:${data.mime_type};base64,${data.data}`;
+      generatedReferenceSource = {
+        title: data.title || 'Wikimedia Commons reference image',
+        url: data.url || '',
+        license: data.license || '',
+        license_url: data.license_url || '',
+        artist: data.artist || '',
+      };
+      const credit = [generatedReferenceSource.license, generatedReferenceSource.artist].filter(Boolean).join(' · ');
+      showReferenceImage(generatedReferenceImage, `Wikimedia Commons · ${credit || 'license details in study manifest'} · photo is not engineering-verified`);
+      $('#referenceStatus').textContent = 'Free Commons photo found. It can guide the outer shape; it does not establish hidden parts or dimensions.';
+    } catch (error) {
+      commonsError = error.message || 'No open reference photo was found.';
+    }
+    if (!generatedReferenceImage) {
+      setLiveBuildProgress({
+        title: 'Trying the configured image provider',
+        detail: 'Commons had no suitable photo; checking Gemini image generation…',
+        progress: 34,
+        step: 2,
+        note: 'If this service is rate-limited, upload a clear reference photo and retry.',
+      });
+      const response = await fetch('/api/generate-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, description }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(`${commonsError ? `${commonsError} ` : ''}${data.detail || 'Could not create a reference image for Hunyuan3D.'}`);
+      generatedReferenceImage = `data:${data.mime_type};base64,${data.data}`;
+      generatedReferenceSource = null;
+      showReferenceImage(generatedReferenceImage, 'AI concept image · one-mesh shape generation will infer hidden geometry.');
+    }
+  }
+  const blob = await (await fetch(generatedReferenceImage)).blob();
+  const extension = blob.type === 'image/jpeg' ? 'jpg' : blob.type === 'image/webp' ? 'webp' : 'png';
+  return new File([blob], `object-reference.${extension}`, { type: blob.type || 'image/png' });
+}
+
+function makeHunyuanAsset(bytes, name, summary, soundKey) {
+  return {
+    bytes,
+    parts: [{
+      nodeName: 'hunyuan_generated_mesh',
+      item: {
+        name: `${name} shape mesh`,
+        description: `${summary || 'Image-generated 3D shape.'} This is one mesh; separate components, internals, and verified dimensions are not generated.`,
+        confidence: 0.35,
+        provenance: 'illustrative',
+        sound_key: soundKey || 'ambient',
+      },
+    }],
+    validation: { engine: 'Hunyuan3D-2 Mini', solids_checked: 0, watertight_solids: 0, non_manifold_edges: null, boundary_edges: null, mode: 'single-image shape mesh' },
+  };
+}
+
+function objectPlanSignature(name, description) {
+  const photos = referenceFiles.map((file) => `${file.name}:${file.size}:${file.lastModified}`).join('|');
+  let imageFingerprint = '';
+  if (generatedReferenceImage && !generatedReferenceSource) {
+    let hash = 2166136261;
+    for (let index = 0; index < generatedReferenceImage.length; index += 37) {
+      hash = Math.imul(hash ^ generatedReferenceImage.charCodeAt(index), 16777619);
+    }
+    imageFingerprint = String(hash >>> 0);
+  }
+  return `${name.trim()}\n${description.trim()}\n${photos}\n${imageFingerprint}`;
+}
+
+function selectedPlanComponents() {
+  const checked = [...$('#analysisResult').querySelectorAll('[data-component-index]:checked')];
+  return checked.map((input) => Number(input.dataset.componentIndex)).filter(Number.isInteger);
+}
+
+async function researchObjectPlan(name, description, signature, button) {
+  const payload = new FormData();
+  payload.append('name', name);
+  payload.append('description', description);
+  for (const file of referenceFiles) payload.append('images', file);
+  if (!referenceFiles.length && generatedReferenceImage) {
+    const blob = await (await fetch(generatedReferenceImage)).blob();
+    payload.append('images', new File([blob], 'ai-visual-reference.png', { type: blob.type || 'image/png' }));
+  }
+  const response = await fetch('/api/build', { method: 'POST', body: payload });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || 'Grounded object research failed.');
+  if (!data.components?.length) throw new Error('Gemini returned no reviewable components.');
+  const imageDataUrl = generatedReferenceImage || (referenceFiles[0] ? await fileToDataUrl(referenceFiles[0]) : null);
+  pendingBuildPlan = { signature, data, imageDataUrl };
+  renderAnalysis(data);
+  button.disabled = false;
+  button.textContent = `Build with Hunyuan3D · ${data.components.length} researched parts`;
+  $('#projectDialogIntro').textContent = 'Review the sourced part plan. Hunyuan3D makes one image-based shape; researched parts are not separate mesh pieces.';
+  $('#referenceStatus').textContent = data.sources?.length
+    ? `Research ready · ${data.sources.length} source links and ${data.components.length} proposed parts. The generated mesh remains one inferred shape.`
+    : `Research ready · ${data.components.length} proposed parts, but no citations were returned. The generated mesh remains one inferred shape.`;
+  $('#referenceStatus').className = data.sources?.length ? 'research-status is-ready' : 'research-status is-warning';
+}
+
+async function createAssemblyFromForm() {
+  const name = $('#projectNameInput').value.trim();
+  const status = $('#referenceStatus');
+  if (!name) {
+    status.textContent = 'Add an object name first.';
+    status.className = 'research-status is-error';
+    $('#projectNameInput').focus();
+    return;
+  }
+  if (assemblyBuildActive) return;
+  assemblyBuildActive = true;
+  const button = $('#generateObjectButton');
+  button.disabled = true;
+  button.textContent = 'Building…';
+  try {
+    const payload = new FormData();
+    payload.append('name', name);
+    payload.append('description', $('#projectBriefInput').value.trim());
+    for (const file of referenceFiles) payload.append('images', file);
+    beginLiveBuild(name);
+    setLiveBuildProgress({ title: 'Researching the object', detail: 'Reading public articles and measurements…', progress: 1, step: 1, note: 'Objects FORM has no layout for take about 3 to 5 minutes to plan. You can close this window; the model opens when it is ready.' });
+    const started = await fetch('/api/assembly', { method: 'POST', body: payload });
+    let job = await started.json().catch(() => ({}));
+    if (!started.ok) throw new Error(typeof job.detail === 'string' ? job.detail : 'The build could not start.');
+    assemblyJobId = job.id;
+    $('#stopBuildButton').classList.remove('hidden');
+    const titles = { 1: 'Researching and planning parts', 2: 'Building separate parts', 3: 'Saving and loading the model' };
+    let listed = 0;
+    let missed = 0;
+    while (job.state === 'queued' || job.state === 'running') {
+      setLiveBuildProgress({ title: titles[job.stage], detail: job.detail, progress: job.progress, step: job.stage });
+      for (const partName of (job.parts || []).slice(listed)) setLiveBuildProgress({ partName });
+      listed = Math.max(listed, job.parts?.length || 0);
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      try {
+        const response = await fetch(`/api/assembly/${job.id}`, { cache: 'no-store' });
+        const next = await response.json();
+        if (response.status === 404) throw Object.assign(new Error(next.detail), { final: true });
+        if (!response.ok) throw new Error(next.detail || 'The backend is not responding.');
+        job = next;
+        missed = 0;
+      } catch (error) {
+        // The build runs on the backend, so a few missed status checks do not end it.
+        missed += 1;
+        if (error.final || missed > 20) throw error;
+      }
+    }
+    if (job.state !== 'done') throw new Error(job.error || 'The build did not finish.');
+    setLiveBuildProgress({ title: titles[3], detail: 'Opening the finished model…', progress: 98, step: 3 });
+    const [glbResponse, manifestResponse] = await Promise.all([fetch(`/api/assembly/${job.id}/model.glb`), fetch(`/api/assembly/${job.id}/manifest.json`)]);
+    if (!glbResponse.ok || !manifestResponse.ok) throw new Error('The finished model could not be read.');
+    const manifest = await manifestResponse.json();
+    manifest.object.assembly.job = job.id;
+    manifest.object.assembly.step = !!job.result?.step;
+    const file = new File([await glbResponse.blob()], `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'object'}.glb`, { type: 'model/gltf-binary' });
+    clearLiveBuildPreview(false);
+    if (handTracking) stopHandTracking(false);
+    if (!await importModel(file, null, manifest)) throw new Error('The finished model could not be opened.');
+    closeProjectDialog();
+  } catch (error) {
+    const message = error.message || 'The build did not finish.';
+    clearLiveBuildPreview(true);
+    $('#projectOverlay').classList.remove('is-building');
+    $('.project-dialog').classList.remove('is-building');
+    $('#liveBuildPanel').classList.add('hidden');
+    $('#projectDialogTitle').textContent = 'Create an object';
+    $('#projectDialogIntro').textContent = 'The build stopped. Your text is still here, so you can fix the problem and try again.';
+    status.textContent = message;
+    status.className = 'research-status is-error';
+    showToast(message, true);
+  } finally {
+    assemblyBuildActive = false;
+    assemblyJobId = '';
+    $('#stopBuildButton').classList.add('hidden');
+    button.disabled = false;
+    button.textContent = 'Build separate parts';
+  }
+}
+
+async function exportStep() {
+  const job = projectInfo?.assembly?.step ? projectInfo.assembly.job : '';
+  if (!job) return showToast('STEP export is available for models made with Build separate parts.', true);
+  const response = await fetch(`/api/assembly/${encodeURIComponent(job)}/model.step`).catch(() => null);
+  if (!response?.ok) return showToast('The STEP file has expired. Build this object again to export it.', true);
+  downloadBlob(await response.blob(), exportFilename('step'));
+  showToast('STEP file saved · opens in FreeCAD and other CAD apps');
 }
 
 async function createObjectFromForm() {
@@ -1119,49 +2044,139 @@ async function createObjectFromForm() {
   const description = $('#projectBriefInput').value.trim();
   if (!name) {
     $('#referenceStatus').textContent = 'Add an object name first.';
+    $('#referenceStatus').className = 'research-status is-error';
     $('#projectNameInput').focus();
     return;
   }
-  const button = $('#generateObjectButton');
+  const button = $('#imageShapeButton');
+  const signature = objectPlanSignature(name, description);
+  if (!pendingBuildPlan || pendingBuildPlan.signature !== signature) {
+    pendingBuildPlan = null;
+    button.disabled = true;
+    button.textContent = 'Searching sources…';
+    $('#localFallbackButton').disabled = true;
+    $('#generateReferenceImageButton').disabled = true;
+    $('#referenceStatus').textContent = '01 · Researching trusted sources and preparing the component list. Geometry starts after review.';
+    $('#referenceStatus').className = 'research-status is-working';
+    $('#projectDialogIntro').textContent = 'Researching trusted sources and proposing parts for your review…';
+    try {
+      await researchObjectPlan(name, description, signature, button);
+    } catch (error) {
+      $('#referenceStatus').textContent = error.message || 'Grounded object research failed.';
+      $('#referenceStatus').className = 'research-status is-error';
+      const limited = /rate limit|quota|429/i.test(error.message || '');
+      $('#projectDialogIntro').textContent = limited
+        ? 'Gemini is currently rate limited. Research stopped before the model build stage. You can retry later or create an unsourced local preview now.'
+        : 'Research did not finish. You can retry, or create an unsourced local preview from your description.';
+      $('#localFallbackButton').classList.remove('hidden');
+      showToast(limited ? 'Gemini rate limited this request · no build started' : 'Research failed · see the message below', true);
+    } finally {
+      button.disabled = false;
+      $('#localFallbackButton').disabled = false;
+      if (!pendingBuildPlan) button.textContent = 'Try research again';
+      $('#generateReferenceImageButton').disabled = false;
+    }
+    return;
+  }
+
+  const includeIndices = new Set(selectedPlanComponents());
+  const data = { ...pendingBuildPlan.data, components: pendingBuildPlan.data.components.filter((_, index) => includeIndices.has(index)) };
+  if (!data.components.length) {
+    $('#referenceStatus').textContent = 'Select at least one researched component to build.';
+    button.disabled = true;
+    return;
+  }
+
   button.disabled = true;
   $('#generateReferenceImageButton').disabled = true;
-  button.textContent = 'Researching…';
-  $('#referenceStatus').textContent = 'Gemini is checking object details and preparing the interactive study…';
-  const payload = new FormData();
-  payload.append('name', name);
-  payload.append('description', description);
-  let usedGemini = false;
-  let imageDataUrl = generatedReferenceImage;
+  button.textContent = 'Building Hunyuan3D mesh…';
+  const planImageDataUrl = pendingBuildPlan.imageDataUrl;
+  beginLiveBuild(name);
+  let engineState = null;
   try {
-    if (referenceFiles[0]) {
-      payload.append('image', referenceFiles[0]);
-      imageDataUrl = await fileToDataUrl(referenceFiles[0]);
+    engineState = generationEngineState || await checkGenerationEngines();
+    if (!engineState?.hunyuanReady) {
+      throw new Error(`${engineState?.hunyuanMessage || 'Hunyuan3D is not configured.'} Choose “Quick local preview” or run bash tools/setup_hunyuan3d.sh.`);
     }
-    else if (generatedReferenceImage) {
-      const blob = await (await fetch(generatedReferenceImage)).blob();
-      payload.append('image', new File([blob], 'gemini-object-reference.png', { type: blob.type || 'image/png' }));
+    setLiveBuildProgress({
+      title: 'Preparing the Hunyuan3D shape',
+      detail: 'This runs locally; the first run downloads the shape weights.',
+      progress: 26,
+      step: 2,
+      note: 'Research stays attached to the study; geometry comes from one reference image.',
+    });
+    let modelAsset;
+    if (engineState?.hunyuanReady) {
+      const imageFile = await getImageForHunyuan(name, description);
+      setLiveBuildProgress({
+        title: 'Hunyuan3D is generating the mesh',
+        detail: 'Reconstructing one shape mesh from the reference image…',
+        progress: 42,
+        step: 2,
+        note: 'Hunyuan3D returns one inferred shape; researched components are not individually generated.',
+      });
+      const meshPayload = new FormData();
+      meshPayload.append('image', imageFile);
+      const progressTimer = window.setInterval(async () => {
+        try {
+          const healthResponse = await fetch('/api/health', { cache: 'no-store' });
+          const health = await healthResponse.json();
+          const engine = health.image_to_3d || {};
+          if (engine.state === 'loading') {
+            setLiveBuildProgress({ title: 'Loading Hunyuan3D weights', detail: 'The first run downloads the Mini shape model to this device.', progress: 44, step: 2, note: 'This one-time download comes from the public Hunyuan3D model repository.' });
+          } else if (engine.state === 'generating') {
+            const shapeProgress = Number(engine.progress || 0);
+            setLiveBuildProgress({ title: 'Building the 3D shape', detail: `Hunyuan3D mesh step · ${shapeProgress}%`, progress: 42 + Math.min(51, shapeProgress * 0.51), step: 2, note: 'The model is processing the reference image on this device.' });
+          }
+        } catch (error) { /* progress polling is best effort */ }
+      }, 1300);
+      let meshResponse;
+      try {
+        meshResponse = await fetch('/api/hunyuan3d/generate', { method: 'POST', body: meshPayload });
+      } finally {
+        window.clearInterval(progressTimer);
+      }
+      if (!meshResponse.ok) {
+        const meshError = await meshResponse.json().catch(() => ({}));
+        throw new Error(meshError.detail || 'Hunyuan3D could not generate a mesh.');
+      }
+      modelAsset = makeHunyuanAsset(new Uint8Array(await meshResponse.arrayBuffer()), name, data.summary, data.sound_key);
+    } else {
+      modelAsset = await createScultaAssembly(data, async ({ completed, total, partName, bytes }) => {
+        const progress = 28 + completed / total * 63;
+        setLiveBuildProgress({
+          title: 'Building the object piece by piece',
+          detail: `${completed} of ${total} parts · ${partName}`,
+          progress,
+          step: 2,
+          completed,
+          total,
+          partName,
+          note: 'Each solid is topology-checked. This assembly is source-informed but not a scan-accurate model.',
+        });
+        await showLiveBuildPreview(bytes);
+      });
     }
-    const response = await fetch('/api/build', { method: 'POST', body: payload });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.detail || 'Gemini research is unavailable.');
-    renderAnalysis(data);
-    buildGeminiStudy(data, name, description, imageDataUrl);
-    usedGemini = true;
+    setLiveBuildProgress({ title: 'Checking and loading the model', detail: 'Preparing object controls and materials…', progress: 95, step: 3 });
+    clearLiveBuildPreview(false);
+    await buildGeminiStudy(data, name, description, planImageDataUrl, modelAsset, generatedReferenceSource);
+    liveBuildPercent = 100;
+    pendingBuildPlan = null;
   } catch (error) {
-    try {
-      generateLocalObject(description || name, name);
-      if (projectInfo && imageDataUrl) projectInfo.imageDataUrl = imageDataUrl;
-      showToast('Gemini unavailable · local geometry is approximate');
-      $('#referenceStatus').textContent = error.message || 'Gemini was unavailable; a local approximation was created.';
-    } catch (localError) {
-      $('#referenceStatus').textContent = localError.message || 'Could not create a local preview.';
-      showToast('Could not create the local preview', true);
-    }
+    const message = error.message || 'Object study creation failed.';
+    clearLiveBuildPreview(true);
+    $('#projectOverlay').classList.remove('is-building');
+    $('.project-dialog').classList.remove('is-building');
+    $('#liveBuildPanel').classList.add('hidden');
+    $('#projectDialogTitle').textContent = 'Create an object';
+    $('#projectDialogIntro').textContent = `Build stopped: ${message} Your reviewed part plan is still here. Upload a clear photo or fix the reported service issue, then retry.`;
+    $('#referenceStatus').textContent = `Build failed: ${message} The previous scene was left unchanged.`;
+    $('#referenceStatus').className = 'research-status is-error';
+    showToast(`Build failed · ${message}`, true);
   } finally {
     button.disabled = false;
     $('#generateReferenceImageButton').disabled = false;
-    button.textContent = 'Create 3D study';
-    if (usedGemini) $('#referenceStatus').textContent = 'Study ready · cited links are available when you inspect a part.';
+    if (pendingBuildPlan) button.textContent = `Build with Hunyuan3D · ${selectedPlanComponents().length} parts`;
   }
 }
 
@@ -1188,9 +2203,11 @@ function renderPartsDrawer() {
     const button = document.createElement('button');
     button.type = 'button';
     button.classList.toggle('active', part.id === selectedId);
+    button.classList.toggle('is-hidden', !!part.userHidden);
     button.innerHTML = `<span>${String(index + 1).padStart(2, '0')}</span><b></b>`;
-    button.querySelector('b').textContent = part.name;
+    button.querySelector('b').textContent = part.userHidden ? `${part.name} · hidden` : part.name;
     button.addEventListener('click', () => {
+      if (part.userHidden) setPartVisible(part, true);
       openPartView(part.id);
       $('#partsDrawer').classList.add('hidden');
     });
@@ -1224,8 +2241,243 @@ function updateSelection() {
   renderPartsDrawer();
 }
 
+function pushEditUndo(undo) {
+  editUndoStack.push(undo);
+  if (editUndoStack.length > 32) editUndoStack.shift();
+}
+function updateColorPresentation() {
+  experience.classList.toggle('colored-model', !!projectInfo?.assembly || components.some((part) => !!part.customColor));
+  updateSelection();
+}
+function selectedPart() {
+  return components.find((part) => part.id === selectedId) || null;
+}
+function findPartByVoiceText(text, useSelectedFallback = true) {
+  const normalized = String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const matches = components.map((part) => {
+    const name = part.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!name) return null;
+    if (normalized.includes(name)) return { part, score: name.length + 100 };
+    const phraseWords = normalized.split(/\s+/).map((word) => word.endsWith('s') ? word.slice(0, -1) : word);
+    const words = name.split(/\s+/).filter((word) => word.length > 2);
+    const hitCount = words.filter((word) => phraseWords.includes(word) || phraseWords.includes(word + 's')).length;
+    return hitCount ? { part, score: hitCount / Math.max(1, words.length) * 20 + name.length / 100 } : null;
+  }).filter(Boolean).sort((a, b) => b.score - a.score);
+  return matches[0]?.part || (useSelectedFallback ? selectedPart() : null);
+}
+function editablePartMaterials(part) {
+  const group = geometryById.get(part?.id);
+  if (!group) return [];
+  const records = [];
+  group.traverse((object) => {
+    if (!object.isMesh || object.userData.isHologramShell || object.userData.isHologramPoint) return;
+    if (!object.userData.voiceEditableMaterial) {
+      const wasArray = Array.isArray(object.material);
+      const list = wasArray ? object.material : [object.material];
+      object.material = list.map((material) => material?.clone?.() || material);
+      if (!wasArray) object.material = object.material[0];
+      object.userData.voiceEditableMaterial = true;
+    }
+    const list = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of list) if (material?.color) records.push(material);
+  });
+  if (records.length && !editColorDefaults.has(part.id)) {
+    editColorDefaults.set(part.id, records.map((material) => ({ material, color: material.color.clone() })));
+  }
+  return records;
+}
+function setPartsColor(parts, colorName) {
+  const color = voiceColors[colorName];
+  if (color == null || !parts.length) return false;
+  const snapshots = [];
+  for (const part of parts) {
+    const oldLabel = part.materials;
+    const oldColor = part.customColor;
+    const materials = editablePartMaterials(part);
+    if (!materials.length) continue;
+    snapshots.push({ part, oldLabel, oldColor, materials: materials.map((material) => ({ material, color: material.color.clone() })) });
+    for (const material of materials) material.color.setHex(color);
+    part.customColor = colorName;
+    part.materials = `User color · ${colorName}`;
+  }
+  if (!snapshots.length) return false;
+  pushEditUndo(() => {
+    for (const snapshot of snapshots) {
+      snapshot.materials.forEach((entry) => entry.material.color.copy(entry.color));
+      snapshot.part.customColor = snapshot.oldColor;
+      snapshot.part.materials = snapshot.oldLabel;
+    }
+    updateColorPresentation();
+  });
+  updateColorPresentation();
+  return true;
+}
+function cycleSelectedPartColor(direction) {
+  const part = selectedPart();
+  if (!part) return false;
+  const previousIndex = Number.isInteger(part.voiceColorIndex) ? part.voiceColorIndex : (direction > 0 ? -1 : 0);
+  const nextIndex = (previousIndex + direction + voiceColorPalette.length) % voiceColorPalette.length;
+  part.voiceColorIndex = nextIndex;
+  const changed = setPartsColor([part], voiceColorPalette[nextIndex]);
+  if (changed) showToast(`${part.name} · ${voiceColorPalette[nextIndex]}`);
+  return changed;
+}
+function setPartVisible(part, visible, recordUndo = true) {
+  if (!part) return false;
+  const group = geometryById.get(part.id);
+  if (!group) return false;
+  if (partDetailMode) closePartView();
+  const previousVisible = group.visible;
+  const previousHidden = !!part.userHidden;
+  const previousSelected = selectedId;
+  if (previousVisible === visible && previousHidden === !visible) return false;
+  if (recordUndo) pushEditUndo(() => {
+    group.visible = previousVisible;
+    part.userHidden = previousHidden;
+    selectedId = previousSelected;
+    updateSelection();
+  });
+  group.visible = visible;
+  part.userHidden = !visible;
+  if (!visible && selectedId === part.id) selectedId = components.find((item) => item.id !== part.id && !item.userHidden)?.id || 'full-engine';
+  updateSelection();
+  return true;
+}
+function throwPartOut(part, direction) {
+  const group = geometryById.get(part?.id);
+  if (!part || !group || part.userHidden) return false;
+  if (partDetailMode) closePartView();
+  const push = direction.clone().normalize();
+  if (push.lengthSq() < 0.001) push.set(1, 0.3, 0);
+  throwAnimations.push({
+    part, group, start: group.position.clone(), end: group.position.clone().addScaledVector(push, 4.1),
+    scale: group.scale.clone(), rotation: group.rotation.clone(), startedAt: performance.now(), duration: 360,
+  });
+  showToast(`${part.name} tossed out · say “undo” or “show all” to restore it`);
+  return true;
+}
+function moveGrabbedPart(state, point, now) {
+  const group = geometryById.get(state.grabbedPartId);
+  if (!group || !state.grabStartPoint || !state.grabStartPosition) return;
+  const deltaX = point.x - state.grabStartPoint.x;
+  const deltaY = point.y - state.grabStartPoint.y;
+  const distance = Math.hypot(deltaX, deltaY);
+  state.grabMoved ||= distance > 0.035;
+  camera.updateMatrixWorld();
+  modelRoot.updateMatrixWorld();
+  const modelInverse = modelRoot.quaternion.clone().invert();
+  const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).applyQuaternion(modelInverse);
+  const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1).applyQuaternion(modelInverse);
+  const viewHeight = camera.position.distanceTo(controls.target) * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const modelScale = Math.max(0.001, modelRoot.scale.x || 1);
+  group.position.copy(state.grabStartPosition)
+    .addScaledVector(right, deltaX * viewHeight * camera.aspect / modelScale)
+    .addScaledVector(up, -deltaY * viewHeight / modelScale);
+  if (state.grabLastPoint && state.grabLastTime) {
+    const seconds = Math.max(0.016, (now - state.grabLastTime) / 1000);
+    const speed = Math.hypot(point.x - state.grabLastPoint.x, point.y - state.grabLastPoint.y) / seconds;
+    const nearEdge = point.x < 0.075 || point.x > 0.925 || point.y < 0.07 || point.y > 0.93;
+    if (nearEdge && distance > 0.22 && speed > 1.05) {
+      state.throwQualified = true;
+      state.throwDirection = new THREE.Vector3(deltaX * camera.aspect, -deltaY, 0)
+        .applyQuaternion(camera.quaternion)
+        .applyQuaternion(modelInverse);
+    }
+  }
+  state.grabLastPoint = { ...point };
+  state.grabLastTime = now;
+}
+function finishGrabbedPartGesture(state) {
+  const part = components.find((item) => item.id === state.grabbedPartId);
+  const group = geometryById.get(state.grabbedPartId);
+  if (!part || !group) return false;
+  const id = state.grabbedPartId;
+  if (state.throwQualified) {
+    group.position.copy(state.grabStartPosition || group.position);
+    throwPartOut(part, state.throwDirection || new THREE.Vector3(1, 0, 0));
+    completeGesturePractice('discard');
+  } else {
+    group.position.copy(state.grabStartPosition || group.position);
+    openPartView(id);
+  }
+  state.grabbedPartId = null;
+  state.grabStartPosition = null;
+  state.grabStartPoint = null;
+  state.grabLastPoint = null;
+  state.grabLastTime = 0;
+  state.grabMoved = false;
+  state.throwQualified = false;
+  state.throwDirection = null;
+  return true;
+}
+function updateThrownParts(now) {
+  for (let index = throwAnimations.length - 1; index >= 0; index--) {
+    const item = throwAnimations[index];
+    const progress = THREE.MathUtils.clamp((now - item.startedAt) / item.duration, 0, 1);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    item.group.position.lerpVectors(item.start, item.end, eased);
+    item.group.scale.copy(item.scale).multiplyScalar(1 - eased * 0.78);
+    item.group.rotation.x = item.rotation.x + eased * 0.7;
+    item.group.rotation.z = item.rotation.z + eased * 1.2;
+    if (progress < 1) continue;
+    item.group.scale.copy(item.scale);
+    item.group.rotation.copy(item.rotation);
+    setPartVisible(item.part, false);
+    throwAnimations.splice(index, 1);
+  }
+}
+function setAllPartsVisible(visible, recordUndo = true) {
+  if (partDetailMode) closePartView();
+  const previous = components.map((part) => ({ part, visible: geometryById.get(part.id)?.visible !== false, hidden: !!part.userHidden }));
+  const changed = previous.some((item) => item.visible !== visible || item.hidden === visible);
+  if (!changed) return false;
+  if (recordUndo) pushEditUndo(() => {
+    for (const snapshot of previous) {
+      const group = geometryById.get(snapshot.part.id);
+      if (group) group.visible = snapshot.visible;
+      snapshot.part.userHidden = snapshot.hidden;
+    }
+    updateSelection();
+  });
+  for (const part of components) {
+    const group = geometryById.get(part.id);
+    if (group) group.visible = visible;
+    part.userHidden = !visible;
+  }
+  if (visible && (!selectedPart() || selectedPart()?.userHidden)) selectedId = components[0]?.id || 'full-engine';
+  updateSelection();
+  return true;
+}
+function undoLastEdit() {
+  const undo = editUndoStack.pop();
+  if (!undo) return false;
+  undo();
+  showToast('Last part edit undone');
+  return true;
+}
+function resetPartColor(part) {
+  const defaults = editColorDefaults.get(part?.id);
+  if (!part || !defaults?.length) return false;
+  const oldColor = part.customColor;
+  const oldLabel = part.materials;
+  const current = defaults.map(({ material }) => ({ material, color: material.color.clone() }));
+  defaults.forEach(({ material, color }) => material.color.copy(color));
+  part.customColor = null;
+  part.materials = part.source?.includes('Sculta') ? 'Sculta PBR study material' : 'Imported model material';
+  pushEditUndo(() => {
+    current.forEach(({ material, color }) => material.color.copy(color));
+    part.customColor = oldColor;
+    part.materials = oldLabel;
+    updateColorPresentation();
+  });
+  updateColorPresentation();
+  return true;
+}
+
 function updatePartPanel(part) {
   $('#partTitle').textContent = part.name;
+  $('#partSystem').textContent = [part.system, part.parent ? `PART OF ${part.parent}` : ''].filter(Boolean).join(' · ');
+  $('#partSystem').classList.toggle('hidden', !part.system && !part.parent);
   $('#partDescription').textContent = part.description || 'Imported component from the selected 3D model.';
   const referenceImage = $('#partReferenceImage');
   if (projectInfo?.imageDataUrl) {
@@ -1243,11 +2495,17 @@ function updatePartPanel(part) {
   $('#partAnswer').replaceChildren();
   const sources = $('#partSources');
   sources.replaceChildren();
-  if (part.sources?.length) {
+  const quotes = projectInfo?.assembly ? (part.evidence || []) : [];
+  if (part.sources?.length || quotes.length) {
     const label = document.createElement('span');
-    label.textContent = 'OBJECT RESEARCH LINKS · NOT GEOMETRY SOURCES';
+    label.textContent = projectInfo?.assembly ? 'EVIDENCE FOR THIS PART' : 'OBJECT RESEARCH LINKS · NOT GEOMETRY SOURCES';
     sources.append(label);
-    for (const source of part.sources.slice(0, 4)) {
+    for (const quote of quotes.slice(0, 3)) {
+      const line = document.createElement('p');
+      line.textContent = quote;
+      sources.append(line);
+    }
+    for (const source of (part.sources || []).slice(0, 4)) {
       const sourceUrl = safeSourceUrl(source.url);
       if (!sourceUrl) continue;
       const link = document.createElement('a');
@@ -1302,13 +2560,15 @@ function closePartView() {
     }
   }
   detailVisibility = null;
-  selectedId = 'full-engine';
+  selectedId = components[0]?.id || 'full-engine';
   experience.classList.remove('part-detail');
   $('#partPanel').classList.add('hidden');
-  $('#sceneSubtitle').textContent = importedFile ? 'Pinch to rotate · two hands to move and scale' : 'Pinch to rotate · two hands to move and scale';
+  $('#sceneSubtitle').textContent = projectInfo?.anatomy === 'human-heart'
+    ? 'Anterior view · patient’s right is viewer-left · rotate to explore'
+    : 'Pinch to rotate · two hands to move and scale';
   updateSelection();
   focusModel();
-  updateStatus(exploded ? 'Assembly exploded' : 'Model ready', 'Full model restored');
+  updateStatus(projectInfo?.anatomy === 'human-heart' && engineMotion ? 'Blood flow in motion' : exploded ? 'Assembly exploded' : 'Model ready', projectInfo?.anatomy === 'human-heart' ? 'Blue: right heart → lungs · red: left heart → body' : 'Full model restored');
 }
 
 function selectAt(clientX, clientY, commit = true) {
@@ -1376,7 +2636,7 @@ function focusModel(fitScale = 1.5, minDistance = 8) {
   const longestSide = Math.max(size.x, size.y, size.z, 0.8);
   const distance = longestSide / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))) * fitScale;
   controls.target.copy(center);
-  const direction = new THREE.Vector3(5.2, 3.1, 6.2).normalize();
+  const direction = projectInfo?.anatomy === 'human-heart' ? new THREE.Vector3(0, 0.025, 1) : new THREE.Vector3(5.2, 3.1, 6.2).normalize();
   camera.position.copy(center).addScaledVector(direction, Math.max(minDistance, distance));
   controls.update();
 }
@@ -1401,6 +2661,17 @@ const v8GuideSteps = [
 ];
 
 function guideStepsForCurrentModel() {
+  if (projectInfo?.sample === 'standard-v8') return v8GuideSteps;
+  if (projectInfo?.anatomy === 'human-heart') return [
+    { title: 'Anterior orientation', text: 'This is a front view. Anatomical right is on your left; the right ventricle makes much of the visible front surface. Rotate to see how the left atrium sits farther back.' },
+    { title: 'Return from the body', text: 'Oxygen-poor blood arrives through the superior vena cava from above and inferior vena cava from below, entering the right atrium.' },
+    { title: 'Right atrium → right ventricle', text: 'Blood crosses the tricuspid valve into the right ventricle. The valve closes during ventricular contraction to limit backflow.' },
+    { title: 'Right ventricle → lungs', text: 'The right ventricle sends blood through the pulmonary valve and pulmonary trunk, which branches into the pulmonary arteries. Blue means oxygen-poor in this teaching diagram.' },
+    { title: 'Lungs → left atrium', text: 'After gas exchange in the lungs, oxygen-rich blood returns in four pulmonary veins and enters the left atrium.' },
+    { title: 'Left atrium → left ventricle', text: 'Blood passes through the mitral valve into the thick-walled left ventricle. The septum separates the ventricles.' },
+    { title: 'Left ventricle → body', text: 'The left ventricle pumps through the aortic valve into the aorta and its arch branches. Red marks oxygen-rich blood here; the coronary arteries supply the heart muscle.' },
+    { title: 'Limits of this model', text: 'This is an educational, front cutaway diagram with illustrative proportions. It is not a patient MRI mesh, does not show every tiny vessel, and is not for diagnosis.' },
+  ];
   if (projectAnalysis) {
     const candidates = (projectAnalysis.components || []).slice(0, 7).map((component) => ({
       title: component.name,
@@ -1435,6 +2706,10 @@ function updateGuide(index) {
   $('#howStepText').textContent = step.text;
   $('#howNote').textContent = projectAnalysis
     ? 'Gemini reference analysis · candidate functions are suggestions and need review.'
+    : projectInfo?.anatomy === 'human-heart'
+      ? 'Educational anatomy illustration · orientation and flow are labeled · not patient-specific or diagnostic.'
+    : projectInfo?.sample === 'standard-v8'
+      ? 'Standard V8 teaching sample · dimensions, firing order, and timing are not engine-specific.'
     : projectInfo?.generator === 'local-procedural'
       ? 'Free procedural preview · shapes and functions are illustrative, not verified.'
     : projectInfo?.notes
@@ -1442,7 +2717,7 @@ function updateGuide(index) {
       : importedFile
         ? 'Imported file metadata · explanations and physical behavior are not verified.'
         : 'Illustrative V8 cycle · timing and firing order are not engine-specific.';
-  $('#narrateStepButton span').textContent = window.speechSynthesis?.speaking ? 'Stop voice' : 'Listen';
+  $('#narrateStepButton span').textContent = (voiceAudio || window.speechSynthesis?.speaking) ? 'Stop voice' : 'Listen';
 }
 
 function showHowPanel(force) {
@@ -1451,29 +2726,19 @@ function showHowPanel(force) {
   $('#howPanel').classList.toggle('hidden', !open);
   guideAuto = !!open && engineMotion && !importedFile && !projectInfo?.generator;
   if (open) updateGuide(guideStep);
-  if (!open && window.speechSynthesis) window.speechSynthesis.cancel();
+  if (!open) stopVoicePlayback();
 }
 
 function speakGuideStep() {
-  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
-    showToast('Speech narration is not available in this browser.', true);
-    return;
-  }
-  if (window.speechSynthesis.speaking) {
-    window.speechSynthesis.cancel();
+  if (voiceAudio || window.speechSynthesis?.speaking) {
+    stopVoicePlayback();
     $('#narrateStepButton span').textContent = 'Listen';
     return;
   }
   const steps = guideStepsForCurrentModel();
   const step = steps[guideStep];
   if (!step) return;
-  const utterance = new SpeechSynthesisUtterance(step.title + '. ' + step.text);
-  utterance.rate = 0.95;
-  utterance.pitch = 0.92;
-  utterance.onend = () => { $('#narrateStepButton span').textContent = 'Listen'; };
-  utterance.onerror = () => { $('#narrateStepButton span').textContent = 'Listen'; };
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(utterance);
+  speakVoice(step.title + '. ' + step.text);
   $('#narrateStepButton span').textContent = 'Stop voice';
 }
 
@@ -1490,12 +2755,87 @@ function soundProfileForObject() {
   const description = [projectInfo?.name, projectInfo?.notes, projectInfo?.category, importedFile?.name, ...components.map((part) => part.name)].filter(Boolean).join(' ').toLowerCase();
   const selectedKey = components.find((part) => part.id === selectedId)?.soundKey;
   const key = selectedKey && selectedKey !== 'ambient' ? selectedKey : projectInfo?.soundKey || selectedKey || inferSoundKey(description);
-  if (key === 'heartbeat') return { label: 'heartbeat and breath', frequencies: [34, 48, 67], waveform: 'sine', filter: 180, pulse: 1.15, noise: 260 };
-  if (key === 'water') return { label: 'flowing water', frequencies: [55, 110, 165], waveform: 'sine', filter: 360, noise: 620 };
-  if (key === 'reactor') return { label: 'plant and turbine hum', frequencies: [49, 98, 196], waveform: 'triangle', filter: 420, pulse: 0.36, noise: 740 };
-  if (key === 'engine') return { label: 'motor rumble', frequencies: [46, 92, 138], waveform: 'sawtooth', filter: 240, pulse: 0.7, noise: 340 };
-  if (key === 'servo') return { label: 'servo and electronic hum', frequencies: [165, 330, 495], waveform: 'triangle', filter: 720, pulse: 0.48, noise: 980 };
-  return { label: 'soft object ambience', frequencies: [58, 116, 174], waveform: 'sine', filter: 320, pulse: 0.42, noise: 480 };
+  if (key === 'heartbeat') return { key, label: 'heartbeat and breath', frequencies: [34, 48, 67], waveform: 'sine', filter: 180, pulse: 1.15, pulseDepth: 95, noise: 260, noiseType: 'lowpass', noiseGain: 0.055 };
+  if (key === 'water') return { key, label: 'flowing water', frequencies: [55, 110, 165], waveform: 'sine', filter: 360, pulse: 0.24, pulseDepth: 55, noise: 620, noiseType: 'lowpass', noiseGain: 0.09 };
+  if (key === 'reactor') return { key, label: 'plant and turbine hum', frequencies: [49, 98, 196], waveform: 'triangle', filter: 420, pulse: 0.36, pulseDepth: 48, noise: 740, noiseType: 'bandpass', noiseGain: 0.024 };
+  if (key === 'engine') return { key, label: 'motor rumble', frequencies: [46, 92, 138], waveform: 'sawtooth', filter: 240, pulse: 0.7, pulseDepth: 68, noise: 340, noiseType: 'lowpass', noiseGain: 0.035 };
+  if (key === 'servo') return { key, label: 'servo and electronic hum', frequencies: [165, 330, 495], waveform: 'triangle', filter: 720, pulse: 0.48, pulseDepth: 80, noise: 980, noiseType: 'bandpass', noiseGain: 0.02 };
+  if (key === 'animal') return { key, label: 'animal call ambience', frequencies: [320, 480, 715], waveform: 'sine', filter: 1800, pulse: 2.3, pulseDepth: 420, noise: 1450, noiseType: 'bandpass', noiseGain: 0.014 };
+  if (key === 'wind') return { key, label: 'wind and air movement', frequencies: [34, 68, 102], waveform: 'triangle', filter: 190, pulse: 0.17, pulseDepth: 105, noise: 300, noiseType: 'lowpass', noiseGain: 0.105 };
+  if (key === 'bell') return { key, label: 'resonant chime', frequencies: [220, 440, 660], waveform: 'sine', filter: 2200, pulse: 0.31, pulseDepth: 260, noise: 0, noiseType: 'bandpass', noiseGain: 0 };
+  if (key === 'fire') return { key, label: 'fire and crackle', frequencies: [55, 110, 165], waveform: 'triangle', filter: 520, pulse: 0.82, pulseDepth: 150, noise: 1450, noiseType: 'bandpass', noiseGain: 0.032 };
+  return { key: 'ambient', label: 'soft object ambience', frequencies: [58, 116, 174], waveform: 'sine', filter: 320, pulse: 0.42, pulseDepth: 42, noise: 480, noiseType: 'bandpass', noiseGain: 0.018 };
+}
+
+async function searchOpenSounds() {
+  const query = $('#objectSoundSearchInput').value.trim();
+  const results = $('#openSoundResults');
+  if (!query) {
+    results.innerHTML = '<small>Type an object or sound to search for.</small>';
+    return;
+  }
+  results.innerHTML = '<small>Searching Freesound recordings…</small>';
+  try {
+    const searchResponse = await fetch(`/api/sounds/search?query=${encodeURIComponent(query)}&page_size=8`, { headers: { Accept: 'application/json' } });
+    const searchPayload = await searchResponse.json().catch(() => ({}));
+    if (!searchResponse.ok) throw new Error(searchPayload.detail || 'Freesound did not respond.');
+    const matches = searchPayload.results || [];
+    results.replaceChildren();
+    if (!matches.length) {
+      results.innerHTML = '<small>No recordings matched. Try a shorter query such as “heartbeat” or “engine idle”.</small>';
+      return;
+    }
+    for (const match of matches) {
+      const row = document.createElement('div');
+      row.className = 'open-sound-row';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'open-sound-result';
+      const title = document.createElement('strong');
+      title.textContent = match.title;
+      const attribution = document.createElement('small');
+      attribution.textContent = [match.license, match.artist, `${Number(match.duration || 0).toFixed(1)} s`].filter(Boolean).join(' · ');
+      button.append(title, attribution);
+      button.addEventListener('click', () => useOpenSound({
+        title: match.title,
+        url: match.preview_url,
+        sourceUrl: match.source_url,
+        artist: match.artist,
+        license: match.license,
+        licenseUrl: match.license_url,
+      }));
+      const source = document.createElement('a');
+      source.className = 'open-sound-source';
+      source.href = match.source_url;
+      source.target = '_blank';
+      source.rel = 'noopener noreferrer';
+      source.textContent = 'View sound and license';
+      row.append(button, source);
+      results.append(row);
+    }
+  } catch (error) {
+    results.innerHTML = `<small>${escapeHtml(error.message || 'Freesound search failed. The built-in synthesized sound still works offline.')}</small>`;
+  }
+}
+
+function useOpenSound(sound) {
+  if (!sound?.url) return;
+  let hostname = '';
+  try { hostname = new URL(sound.url).hostname; } catch { return; }
+  if (!['cdn.freesound.org', 'upload.wikimedia.org'].includes(hostname)) return;
+  if (objectAudio) objectAudio.pause();
+  if (objectAudioUrl) URL.revokeObjectURL(objectAudioUrl);
+  objectAudioUrl = null;
+  clearGeneratedSound();
+  objectAudio = new Audio(sound.url);
+  objectAudio.loop = false;
+  objectAudio.preload = 'auto';
+  objectAudio.volume = soundVolume;
+  soundEnabled = true;
+  openSoundAttribution = { title: sound.title, source: sound.sourceUrl, license: sound.license, license_url: sound.licenseUrl, artist: sound.artist };
+  if (projectInfo) projectInfo.openSound = openSoundAttribution;
+  syncObjectSound();
+  showToast(`Playing open recording · ${sound.license}${sound.artist ? ` · ${sound.artist}` : ''}`);
 }
 
 function createObjectSound() {
@@ -1533,10 +2873,10 @@ function createObjectSound() {
     const gain = audioContext.createGain();
     noise.buffer = buffer;
     noise.loop = true;
-    filter.type = profile.label === 'flowing water' ? 'lowpass' : 'bandpass';
+    filter.type = profile.noiseType || 'bandpass';
     filter.frequency.value = profile.noise;
     filter.Q.value = 0.58;
-    gain.gain.value = profile.label === 'flowing water' ? 0.09 : 0.024;
+    gain.gain.value = profile.noiseGain ?? 0.024;
     noise.connect(filter);
     filter.connect(gain);
     gain.connect(engineAudioGain);
@@ -1547,7 +2887,7 @@ function createObjectSound() {
   const pulseDepth = audioContext.createGain();
   pulse.type = 'sine';
   pulse.frequency.value = profile.pulse || 0.42;
-  pulseDepth.gain.value = profile.pulse ? 95 : 32;
+  pulseDepth.gain.value = profile.pulseDepth || 32;
   pulse.connect(pulseDepth);
   pulseDepth.connect(engineAudioFilter.frequency);
   pulse.start();
@@ -1568,6 +2908,7 @@ function clearObjectAudio() {
   objectAudio = null;
   if (objectAudioUrl) URL.revokeObjectURL(objectAudioUrl);
   objectAudioUrl = null;
+  openSoundAttribution = null;
   clearGeneratedSound();
   soundEnabled = false;
   syncObjectSound();
@@ -1575,17 +2916,243 @@ function clearObjectAudio() {
 
 function syncObjectSound() {
   if (objectAudio) {
+    objectAudio.volume = soundVolume;
     if (soundEnabled) objectAudio.play().catch(() => {});
     else objectAudio.pause();
   }
   if (audioContext && engineAudioGain) {
     if (audioContext.state === 'suspended' && soundEnabled) audioContext.resume().catch(() => {});
-    const target = soundEnabled ? 0.12 : 0;
+    const target = soundEnabled ? soundVolume * 0.55 : 0;
     engineAudioGain.gain.setTargetAtTime(target, audioContext.currentTime, 0.22);
     const speed = 1 + throttle * 0.78 + (engineMotion ? 0.12 : 0);
     engineOscillators.slice(0, 3).forEach((oscillator, index) => oscillator.frequency.setTargetAtTime(soundFrequencies[index] * speed, audioContext.currentTime, 0.09));
   }
   syncSoundButton();
+}
+
+function openSavedModelDatabase() {
+  if (savedModelDbPromise) return savedModelDbPromise;
+  savedModelDbPromise = new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) return reject(new Error('This browser does not support the local model library.'));
+    const request = indexedDB.open('form-object-library', 1);
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains('models')) database.createObjectStore('models', { keyPath: 'id' });
+      if (!database.objectStoreNames.contains('modelFiles')) database.createObjectStore('modelFiles', { keyPath: 'id' });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('Could not open the local model library.'));
+    request.onblocked = () => reject(new Error('Close an older FORM tab to open the local model library.'));
+  });
+  return savedModelDbPromise;
+}
+
+function idbRequest(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('The local model library request failed.'));
+  });
+}
+
+async function listSavedModels() {
+  const database = await openSavedModelDatabase();
+  const transaction = database.transaction('models', 'readonly');
+  const records = await idbRequest(transaction.objectStore('models').getAll());
+  return records.sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')));
+}
+
+async function loadSavedModelFile(id) {
+  const database = await openSavedModelDatabase();
+  const transaction = database.transaction('modelFiles', 'readonly');
+  const record = await idbRequest(transaction.objectStore('modelFiles').get(id));
+  if (!record?.blob) throw new Error('The saved 3D file is missing from this browser.');
+  return record.blob;
+}
+
+async function removeSavedModel(id) {
+  const database = await openSavedModelDatabase();
+  const transaction = database.transaction(['models', 'modelFiles'], 'readwrite');
+  transaction.objectStore('models').delete(id);
+  transaction.objectStore('modelFiles').delete(id);
+  await new Promise((resolve, reject) => {
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error('Could not remove this saved model.'));
+    transaction.onabort = () => reject(transaction.error || new Error('Could not remove this saved model.'));
+  });
+  if (activeSavedModelId === id) activeSavedModelId = null;
+  await renderSavedModelLibrary();
+}
+
+function savedModelProjectInfo() {
+  const info = projectInfo || {};
+  return {
+    name: info.name || modelRoot.name || 'FORM model',
+    notes: info.notes || '',
+    generator: info.generator || (importedFile ? 'imported-glb' : 'local-demo'),
+    geometryEngine: info.geometryEngine || '',
+    geometryValidation: info.geometryValidation || null,
+    category: info.category || 'imported',
+    soundKey: info.soundKey || inferSoundKey(info.name || modelRoot.name),
+    sources: Array.isArray(info.sources) ? info.sources : [],
+    referenceImageSource: info.referenceImageSource || null,
+    anatomy: info.anatomy || '',
+    sample: info.sample || '',
+    assetId: info.assetId || '',
+    assetCredit: info.assetCredit || '',
+    assetLicense: info.assetLicense || '',
+    assetUrl: info.assetUrl || '',
+    units: info.units || '',
+    metresPerUnit: info.metresPerUnit ?? null,
+    sourceAccuracyNote: info.sourceAccuracyNote || '',
+    assembly: info.assembly || null,
+  };
+}
+
+function restoreRealScale(exportRoot) {
+  // The viewport fits every model to one size. Files must keep the real metres of the assembly.
+  if (!projectInfo?.assembly || !projectInfo.modelScale) return;
+  exportRoot.position.set(0, 0, 0);
+  exportRoot.rotation.set(0, 0, 0);
+  exportRoot.scale.setScalar(1 / projectInfo.modelScale);
+  for (const part of components) {
+    exportRoot.traverse((object) => { if (object.isGroup && object.userData.componentId === part.id && part.home) object.position.copy(part.home); });
+  }
+}
+
+async function makeSavedModelBlob() {
+  const exportRoot = modelRoot.clone(true);
+  exportRoot.traverse((object) => {
+    if (object.userData.isHologramPoint || object.userData.isHologramShell) object.visible = false;
+    else if (object.userData.componentId) object.visible = true;
+  });
+  restoreRealScale(exportRoot);
+  exportRoot.updateMatrixWorld(true);
+  const animations = modelActions.map((action) => action.getClip()).filter(Boolean);
+  const data = await new GLTFExporter().parseAsync(exportRoot, { binary: true, onlyVisible: true, animations });
+  return new Blob([data], { type: 'model/gltf-binary' });
+}
+
+async function saveCurrentModel({ quiet = false } = {}) {
+  if (projectAwaitingModel || !components.length) return false;
+  try {
+    const database = await openSavedModelDatabase();
+    const blob = await makeSavedModelBlob();
+    if (!blob.size) throw new Error('The model exporter returned an empty file.');
+    if (blob.size > 150 * 1024 * 1024) throw new Error('This model is over FORM’s 150 MB local save limit. Export it to a file instead.');
+    const now = new Date().toISOString();
+    const id = activeSavedModelId || (crypto.randomUUID ? crypto.randomUUID() : `form-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    const info = savedModelProjectInfo();
+    const previous = savedModelsCache.find((record) => record.id === id);
+    const manifest = createObjectManifest();
+    const record = {
+      id,
+      name: info.name,
+      filename: exportFilename('glb'),
+      description: info.notes,
+      source: info.generator,
+      category: info.category,
+      partCount: components.length,
+      savedAt: now,
+      createdAt: previous?.createdAt || now,
+      projectInfo: info,
+      manifest,
+      bytes: blob.size,
+    };
+    const transaction = database.transaction(['models', 'modelFiles'], 'readwrite');
+    transaction.objectStore('models').put(record);
+    transaction.objectStore('modelFiles').put({ id, blob });
+    await new Promise((resolve, reject) => {
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error || new Error('The browser could not save this model.'));
+      transaction.onabort = () => reject(transaction.error || new Error('The browser could not save this model.'));
+    });
+    activeSavedModelId = id;
+    await renderSavedModelLibrary();
+    if (!quiet) showToast('Model saved to this device');
+    return true;
+  } catch (error) {
+    showToast(error.message || 'Could not save this model in the browser.', true);
+    return false;
+  }
+}
+
+async function renderSavedModelLibrary() {
+  const list = $('#savedModelList');
+  if (!list) return;
+  try {
+    savedModelsCache = await listSavedModels();
+    list.replaceChildren();
+    const count = savedModelsCache.length;
+    $('#savedModelCount').textContent = `${count} ${count === 1 ? 'model' : 'models'} saved here`;
+    $('#sidebarSavedModelCount').textContent = String(count);
+    $('#sidebarSavedModelCount').classList.toggle('hidden', !count);
+    if (!count) {
+      const empty = document.createElement('p');
+      empty.className = 'parts-list-empty';
+      empty.textContent = 'Models you create or import will be saved here automatically.';
+      list.append(empty);
+      return;
+    }
+    for (const record of savedModelsCache) {
+      const card = document.createElement('article');
+      card.className = 'saved-model-card';
+      const copy = document.createElement('div');
+      copy.className = 'saved-model-copy';
+      const title = document.createElement('strong');
+      title.textContent = record.name || 'Saved model';
+      const meta = document.createElement('small');
+      const date = record.savedAt ? new Date(record.savedAt).toLocaleDateString() : 'Saved on this device';
+      const source = record.source === 'hunyuan3d-shape' ? 'Hunyuan3D mesh' : record.source === 'gemini-sculta' ? 'Illustrative preview' : record.source === 'source-assembly' ? 'Source assembly' : record.source === 'imported-glb' ? 'Imported GLB' : 'FORM model';
+      meta.textContent = `${source} · ${record.partCount || 0} parts · ${date}`;
+      copy.append(title, meta);
+      const actions = document.createElement('div');
+      actions.className = 'saved-model-actions';
+      const open = document.createElement('button');
+      open.className = 'saved-model-open';
+      open.type = 'button';
+      open.textContent = 'Open';
+      open.addEventListener('click', () => openSavedModel(record));
+      const remove = document.createElement('button');
+      remove.className = 'saved-model-delete';
+      remove.type = 'button';
+      remove.textContent = '×';
+      remove.title = `Remove ${record.name || 'saved model'} from this device`;
+      remove.setAttribute('aria-label', remove.title);
+      remove.addEventListener('click', async () => {
+        remove.disabled = true;
+        try { await removeSavedModel(record.id); showToast('Saved model removed from this device'); }
+        catch (error) { showToast(error.message || 'Could not remove this model.', true); }
+      });
+      actions.append(open, remove);
+      card.append(copy, actions);
+      list.append(card);
+    }
+  } catch (error) {
+    list.replaceChildren();
+    const message = document.createElement('p');
+    message.className = 'parts-list-empty';
+    message.textContent = error.message || 'The local model library is unavailable.';
+    list.append(message);
+    $('#savedModelCount').textContent = 'Library unavailable';
+  }
+}
+
+async function openSavedModel(record) {
+  try {
+    const blob = await loadSavedModelFile(record.id);
+    const file = new File([blob], record.filename || `${record.name || 'saved-model'}.glb`, { type: 'model/gltf-binary' });
+    await importModel(file, record);
+    $('#savedModelsDrawer').classList.add('hidden');
+    showToast(`${record.name || 'Saved model'} opened from this device`);
+  } catch (error) {
+    showToast(error.message || 'Could not open this saved model.', true);
+  }
+}
+
+function openSavedModelsDrawer() {
+  $('#partsDrawer').classList.add('hidden');
+  $('#savedModelsDrawer').classList.remove('hidden');
+  renderSavedModelLibrary();
 }
 
 function setModelReady(ready) {
@@ -1594,35 +3161,57 @@ function setModelReady(ready) {
   modelRoot.visible = ready;
   controls.enabled = ready;
   $('#emptyProject').classList.toggle('hidden', ready);
-  for (const id of ['gestureButton', 'explodeButton', 'hologramButton', 'motionButton', 'xrayButton', 'soundButton', 'customSoundButton', 'moreControlsButton', 'partsButton', 'pepperGhostButton', 'qualityButton', 'exportGlbButton', 'exportManifestButton', 'exportResearchSheetButton', 'screenshotButton', 'recordClipButton']) $( '#' + id).disabled = !ready;
+  $('#sidebarPartsButton').disabled = !ready;
+  $('#sidebarGestureButton').disabled = !ready;
+  for (const id of ['gestureButton', 'explodeButton', 'hologramButton', 'motionButton', 'xrayButton', 'soundButton', 'openSoundSearchButton', 'customSoundButton', 'moreControlsButton', 'partsButton', 'pepperGhostButton', 'qualityButton', 'saveModelButton', 'exportGlbButton', 'exportStepButton', 'exportManifestButton', 'exportResearchSheetButton', 'screenshotButton', 'recordClipButton', 'explainerVideoButton']) $( '#' + id).disabled = !ready;
   $('#explodeButton').disabled = !ready || components.length < 2;
   $('#explodeButton').title = components.length < 2 ? 'Explode is unavailable because this model has one part.' : 'Separate model parts for inspection';
   if (!ready) {
     $('#partCount').textContent = 'NO MODEL';
     $('#sceneStatus').classList.add('is-imported');
     $('#statusText').textContent = 'Waiting for 3D model';
-    $('#footerStatus').textContent = 'Add a GLB to enable 3D controls';
-  } else updatePartCount();
+    $('#footerStatus').textContent = 'Describe an object to begin';
+  } else {
+    updatePartCount();
+    const save = () => saveCurrentModel({ quiet: true });
+    if ('requestIdleCallback' in window) window.requestIdleCallback(save, { timeout: 1800 });
+    else window.setTimeout(save, 100);
+  }
 }
 
 function openProjectDialog() {
   projectAnalysis = null;
+  pendingBuildPlan = null;
   referenceFiles = [];
   generatedReferenceImage = null;
+  generatedReferenceSource = null;
   if (referencePreviewUrl) URL.revokeObjectURL(referencePreviewUrl);
   referencePreviewUrl = null;
   $('#projectNameInput').value = '';
   $('#projectBriefInput').value = '';
   $('#referenceFilesInput').value = '';
-  $('#referenceFileLabel').textContent = 'Upload one, or Gemini will make one when you create.';
+  $('#referenceFileLabel').textContent = 'Use a clear photo. If none is added, FORM looks for a free Commons photo before trying Gemini.';
   $('#objectImagePreview').removeAttribute('src');
   $('#objectImagePreview').classList.add('hidden');
   $('#removeReferenceImageButton').classList.add('hidden');
   $('#referenceStatus').textContent = 'Nothing is sent until you create the object or generate an image.';
+  $('#referenceStatus').className = 'research-status';
+  $('#projectDialogTitle').textContent = 'Create an object';
+  $('#projectDialogIntro').textContent = 'FORM researches the object, then builds each part as its own solid. One click runs it to the end.';
+  $('#imageShapeButton').disabled = false;
+  $('#imageShapeButton').textContent = 'Image shape (one mesh)';
+  $('#generateObjectButton').disabled = assemblyBuildActive;
+  $('#generateObjectButton').textContent = assemblyBuildActive ? 'Build running…' : 'Build separate parts';
+  $('#localFallbackButton').disabled = false;
+  $('#localFallbackButton').textContent = 'Quick local preview';
+  $('#projectOverlay').classList.remove('is-building');
+  $('.project-dialog').classList.remove('is-building');
+  $('#liveBuildPanel').classList.add('hidden');
   $('#analysisResult').classList.add('hidden');
   $('#analysisResult').textContent = '';
   renderRecentStudies();
   $('#projectOverlay').classList.remove('hidden');
+  checkGenerationEngines();
   $('#projectNameInput').focus();
 }
 
@@ -1652,15 +3241,33 @@ function renderRecentStudies() {
     button.type = 'button';
     button.textContent = record.name;
     button.title = 'Reopen this saved research study without another Gemini request';
-    button.addEventListener('click', () => {
-      buildGeminiStudy(record.result, record.name, record.description || '', null);
-      showToast('Saved study reopened locally');
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        if (record.anatomy === 'human-heart') {
+          buildHeartAnatomyStudy(record.name, record.description || '');
+          return;
+        }
+        const scultaAsset = await createScultaAssembly(record.result);
+        const usedSculta = await buildGeminiStudy(record.result, record.name, record.description || '', null, scultaAsset);
+        showToast(usedSculta ? 'Saved study reopened · Sculta checked its solid parts' : 'Saved study reopened');
+      } catch (error) {
+        showToast(error.message || 'Could not reopen this saved study.', true);
+      } finally {
+        button.disabled = false;
+      }
     });
     list.append(button);
   }
 }
 
 function closeProjectDialog() {
+  clearLiveBuildPreview(false);
+  $('#projectOverlay').classList.remove('is-building');
+  $('.project-dialog').classList.remove('is-building');
+  $('#liveBuildPanel').classList.add('hidden');
+  $('#projectDialogTitle').textContent = 'Create an object';
+  $('#projectDialogIntro').textContent = 'FORM researches the object, then builds each part as its own solid. One click runs it to the end.';
   $('#projectOverlay').classList.add('hidden');
 }
 
@@ -1668,24 +3275,54 @@ function renderAnalysis(result) {
   const box = $('#analysisResult');
   box.replaceChildren();
   const heading = document.createElement('strong');
-  heading.textContent = result.subject + ' · ' + (result.category || 'OBJECT');
-  const summary = document.createElement('div');
+  heading.className = 'review-plan-heading';
+  heading.textContent = result.subject + ' · ' + (result.category || 'OBJECT') + ' · REVIEW BEFORE BUILD';
+  const summary = document.createElement('p');
+  summary.className = 'review-plan-summary';
   summary.textContent = result.summary;
-  box.append(heading, summary);
+  const planMeta = document.createElement('small');
+  planMeta.className = 'review-plan-meta';
+  planMeta.textContent = result.sources?.length
+    ? `Web grounded · ${result.sources.length} source links · ${result.components?.length || 0} proposed parts`
+    : `No source citations returned · ${result.components?.length || 0} proposed parts need careful review`;
+  box.append(heading, summary, planMeta);
   if (result.components?.length) {
-    const list = document.createElement('ul');
-    for (const item of result.components.slice(0, 12)) {
-      const row = document.createElement('li');
-      row.textContent = item.name + ' · ' + (item.provenance || 'inferred') + ' · ' + Math.round((item.confidence || 0) * 100) + '%';
+    const list = document.createElement('div');
+    list.className = 'review-part-list';
+    for (const [index, item] of result.components.entries()) {
+      const row = document.createElement('div');
+      row.className = 'review-part';
+      const toggle = document.createElement('input');
+      toggle.type = 'checkbox';
+      toggle.checked = true;
+      toggle.dataset.componentIndex = String(index);
+      toggle.setAttribute('aria-label', `Include ${item.name} in the 3D model`);
+      const copy = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = item.name;
+      const meta = document.createElement('small');
+      meta.textContent = [item.system || 'General', item.parent ? `under ${item.parent}` : '', item.provenance || 'inferred', `${Math.round((item.confidence || 0) * 100)}% confidence`].filter(Boolean).join(' · ');
+      const description = document.createElement('p');
+      description.textContent = item.description;
+      copy.append(title, meta, description);
+      row.append(toggle, copy);
       list.append(row);
     }
     box.append(list);
   }
+  if (result.limitations?.length) {
+    const limitations = document.createElement('p');
+    limitations.className = 'review-plan-limitations';
+    limitations.textContent = 'Limits: ' + result.limitations.join(' · ');
+    box.append(limitations);
+  }
   if (result.sources?.length) {
-    const sourceLabel = document.createElement('strong');
-    sourceLabel.textContent = 'Sources';
+    const sources = document.createElement('details');
+    sources.className = 'review-plan-sources';
+    const sourceSummary = document.createElement('summary');
+    sourceSummary.textContent = `Research sources (${result.sources.length})`;
     const sourceList = document.createElement('ul');
-    for (const source of result.sources.slice(0, 6)) {
+    for (const source of result.sources.slice(0, 12)) {
       const sourceUrl = safeSourceUrl(source.url);
       if (!sourceUrl) continue;
       const row = document.createElement('li');
@@ -1697,25 +3334,27 @@ function renderAnalysis(result) {
       row.append(link);
       sourceList.append(row);
     }
-    box.append(sourceLabel, sourceList);
+    sources.append(sourceSummary, sourceList);
+    box.append(sources);
   }
+  box.querySelectorAll('[data-component-index]').forEach((input) => {
+    input.addEventListener('change', () => {
+      const selected = box.querySelectorAll('[data-component-index]:checked').length;
+      const buildButton = $('#imageShapeButton');
+      buildButton.textContent = selected ? `Build ${selected} selected parts` : 'Select at least one part';
+      buildButton.disabled = selected === 0;
+    });
+  });
   box.classList.remove('hidden');
 }
 
-function returnToDemo() {
-  projectInfo = null;
-  projectAnalysis = null;
-  if (importedFile) {
-    $('#emptyProjectText').textContent = 'This model is ready to explore.';
-  }
-  setModelReady(true);
-  buildV8();
-  $('#sceneTitle').innerHTML = 'V8 <span>ENGINE</span>';
-  $('#sceneType').textContent = '3D MODEL';
-  $('#sceneSubtitle').textContent = 'Pinch to rotate · two hands to move and scale';
-  setMotion(false);
-  focusModel();
-  updateStatus('Model ready', 'Demo model restored');
+function invalidateReviewedPlan() {
+  if (!pendingBuildPlan) return;
+  pendingBuildPlan = null;
+  $('#analysisResult').classList.add('hidden');
+  $('#imageShapeButton').disabled = false;
+  $('#imageShapeButton').textContent = 'Image shape (one mesh)';
+  $('#referenceStatus').textContent = 'Input changed. Research the updated object before building.';
 }
 
 function updateExplosion(delta) {
@@ -1736,6 +3375,14 @@ function setExploded(next) {
     return;
   }
   exploded = next;
+  if (projectInfo?.assembly) {
+    // Frame the finished position, so parts do not travel out of view.
+    const place = (amount) => { for (const item of components) geometryById.get(item.id)?.position.copy(item.home).addScaledVector(item.explode, amount); };
+    place(exploded ? 1 : 0);
+    modelRoot.updateMatrixWorld(true);
+    focusModel(exploded ? 1.2 : 1.5);
+    place(explosionAmount);
+  }
   $('#explodeButton').classList.toggle('active', exploded);
   $('#explodeButton span').textContent = exploded ? 'Assemble' : 'Explode';
   updateStatus(exploded ? 'Assembly exploded' : 'Model ready', exploded ? 'Parts separated for inspection' : 'Ready to explore');
@@ -1806,16 +3453,16 @@ function createHologramPoints(group, component, count, seedOffset) {
     positions[offset + 1] = triangle.a.y * wa + triangle.b.y * wb + triangle.c.y * wc;
     positions[offset + 2] = triangle.a.z * wa + triangle.b.z * wb + triangle.c.z * wc;
     const glint = 0.62 + random() * 0.38;
-    colors[offset] = 0.045 * glint;
-    colors[offset + 1] = 0.34 * glint;
-    colors[offset + 2] = 0.34 * glint;
+    colors[offset] = 0.86 * glint;
+    colors[offset + 1] = 0.92 * glint;
+    colors[offset + 2] = glint;
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geometry.computeBoundingSphere();
   const material = new THREE.PointsMaterial({
-    size: 0.01, sizeAttenuation: true, vertexColors: true, transparent: true, opacity: 0,
+    size: 0.016, sizeAttenuation: true, vertexColors: true, transparent: true, opacity: 0,
     blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
   });
   const points = new THREE.Points(geometry, material);
@@ -1851,8 +3498,8 @@ function buildHologramShells() {
       float facing = max(dot(normalize(vNormalView), normalize(vViewPosition)), 0.0);
       float fresnel = pow(1.0 - facing, 2.1);
       float scan = 0.82 + 0.18 * sin(vLocalPosition.y * 86.0 - uTime * 2.8);
-      float alpha = smoothstep(0.07, 0.92, fresnel) * scan * uOpacity;
-      vec3 color = vec3(0.28, 0.94, 1.0) * (0.72 + fresnel * 0.75);
+      float alpha = smoothstep(0.015, 0.72, fresnel) * scan * uOpacity;
+      vec3 color = vec3(0.92, 0.98, 1.0) * (0.88 + fresnel * 0.62);
       gl_FragColor = vec4(color, alpha);
     }
   `;
@@ -1885,13 +3532,15 @@ function buildHologram() {
   const totalArea = distributable.reduce((sum, item) => sum + item.totalArea, 0);
   if (!distributable.length || totalArea <= 0) throw new Error('This model has no triangle surfaces to turn into a hologram.');
   const totalPoints = renderQuality === 'high' ? 300_000 : 90_000;
+  const minimumPerPart = Math.min(1400, Math.floor(totalPoints / distributable.length));
+  const areaAllocatedPoints = totalPoints - minimumPerPart * distributable.length;
   let used = 0;
   for (let index = 0; index < distributable.length; index++) {
     const item = distributable[index];
     item.component.localBounds = new THREE.Box3().setFromObject(item.group).applyMatrix4(item.group.matrixWorld.clone().invert());
     const count = index === distributable.length - 1
       ? totalPoints - used
-      : Math.floor(totalPoints * item.totalArea / totalArea);
+      : minimumPerPart + Math.floor(areaAllocatedPoints * item.totalArea / totalArea);
     used += createHologramPoints(item.group, item.component, count, index);
   }
   buildHologramShells();
@@ -1911,13 +3560,13 @@ function updateModelVisuals(delta) {
     group.traverse((object) => {
       if (object.isPoints && object.userData.isHologramPoint) {
         object.visible = hologramMix > 0.001;
-        object.material.opacity = hologramMix * (0.55 + Math.sin(engineTime * 1.3) * 0.035);
+        object.material.opacity = hologramMix * (0.9 + Math.sin(engineTime * 1.3) * 0.035);
         return;
       }
       if (object.userData.isHologramShell) {
         object.visible = hologramMix > 0.001;
         object.material.uniforms.uTime.value = engineTime;
-        object.material.uniforms.uOpacity.value = hologramMix * 0.94;
+        object.material.uniforms.uOpacity.value = hologramMix * 1.15;
         return;
       }
       if (!object.isMesh || object.userData.isHologramPoint) return;
@@ -1941,11 +3590,11 @@ function updateModelVisuals(delta) {
 }
 
 function setHologram(value) {
-  if (projectAwaitingModel) return;
+  if (projectAwaitingModel) return false;
   const next = value == null ? !hologramEnabled : value;
   if (next) {
     try { buildHologram(); }
-    catch (error) { showToast(error.message || 'Hologram generation failed.', true); return; }
+    catch (error) { showToast(error.message || 'Hologram generation failed.', true); return false; }
   }
   hologramEnabled = next;
   experience.classList.toggle('hologram-view', next);
@@ -1954,6 +3603,7 @@ function setHologram(value) {
   $('#hologramButton span').textContent = next ? 'Solid view' : 'Hologram';
   updateStatus(next ? 'Hologram view' : 'Model ready', next ? 'Black field · scanlines · fresnel edge glow' : 'Ready to explore');
   playActionCue(next ? 'power' : 'lock');
+  return true;
 }
 
 function clearHologramPoints() {
@@ -2032,6 +3682,9 @@ function setXray(value) {
 
 function animate() {
   requestAnimationFrame(animate);
+  // The local model shares this Mac's GPU. Drawing less while it plans makes builds much faster.
+  if (assemblyBuildActive && performance.now() - lastBuildFrame < 400) return;
+  lastBuildFrame = performance.now();
   const now = performance.now();
   const delta = Math.min((now - lastFrame) / 1000, 0.05);
   lastFrame = now;
@@ -2043,6 +3696,11 @@ function animate() {
       const crank = geometryById.get('crank');
       if (crank) crank.rotation.x += delta * (1.2 + throttle * 2.2);
       for (const item of pistonSliders) item.slider.position.y = item.homeY + Math.sin(engineTime + item.phase) * (0.105 + throttle * 0.035);
+    } else if (projectInfo?.anatomy === 'human-heart') {
+      for (const particle of heartFlowParticles) {
+        particle.userData.flowT = (particle.userData.flowT + delta * particle.userData.flowSpeed) % 1;
+        particle.position.copy(particle.userData.flowPath.getPointAt(particle.userData.flowT));
+      }
     } else if (projectInfo?.generator) {
       modelRoot.rotation.y += delta * (0.16 + throttle * 0.3);
     } else if (!modelActions.length) {
@@ -2065,9 +3723,11 @@ function animate() {
   halo.rotation.z += delta * 0.055;
   haloTwo.rotation.y -= delta * 0.035;
   updateExplosion(delta);
+  updateThrownParts(now);
   updateModelVisuals(delta);
   renderer.render(scene, camera);
   renderPepperGhost();
+  updateExplainerPresentation(now);
   renderClipFrame(now);
 }
 requestAnimationFrame(animate);
@@ -2092,16 +3752,69 @@ function setMotion(value) {
   }
   $('#motionButton').classList.toggle('active', value);
   $('#motionButton span').textContent = value ? 'Pause' : 'Run model';
-  const runningDetail = modelActions.length ? 'Playing animation from the GLB' : projectInfo?.generator ? 'Local preview turntable · visual motion only' : importedFile ? 'Showcase turntable · visual motion only' : 'Mechanism animation · not a physics simulation';
-  updateStatus(value ? 'Motion playing' : (exploded ? 'Assembly exploded' : 'Model ready'), value ? runningDetail : 'Ready to explore');
+  const runningDetail = projectInfo?.anatomy === 'human-heart' ? 'Animated teaching path · blue to lungs, red to body' : modelActions.length ? 'Playing animation from the GLB' : projectInfo?.generator ? 'Local preview turntable · visual motion only' : importedFile ? 'Showcase turntable · visual motion only' : 'Mechanism animation · not a physics simulation';
+  updateStatus(value ? (projectInfo?.anatomy === 'human-heart' ? 'Blood flow in motion' : 'Motion playing') : (exploded ? 'Assembly exploded' : 'Model ready'), value ? runningDetail : 'Ready to explore');
   syncObjectSound();
   if (value && !importedFile && !projectInfo?.generator && $('#howPanel').classList.contains('hidden') === false) guideAuto = true;
   else if (!value) guideAuto = false;
 }
 
+function nodeLookup(sceneRoot) {
+  const byName = new Map();
+  const byPath = new Map();
+  const pathByNode = new WeakMap();
+  const walk = (node, parentPath, siblingIndex) => {
+    const segmentName = encodeURIComponent(node.name?.trim() || 'Node');
+    const path = `${parentPath}/${segmentName}[${siblingIndex}]`;
+    byPath.set(path, node);
+    pathByNode.set(node, path);
+    // GLTFLoader rewrites names ("Base plate" becomes "Base_plate") and keeps the original in userData.
+    for (const name of new Set([node.name?.trim(), typeof node.userData?.name === 'string' ? node.userData.name.trim() : ''])) {
+      if (!name) continue;
+      const matches = byName.get(name) || [];
+      matches.push({ node, path });
+      byName.set(name, matches);
+    }
+    node.children.forEach((child, index) => walk(child, path, index));
+  };
+  walk(sceneRoot, '', 0);
+  return { byName, byPath, pathByNode };
+}
+
+function resolveManifestParts(sceneRoot, manifestParts) {
+  const lookup = nodeLookup(sceneRoot);
+  return manifestParts.map((part, index) => {
+    if (!part || typeof part !== 'object' || typeof part.mesh_name !== 'string' || !part.mesh_name.trim()) {
+      throw new Error(`Source manifest part ${index + 1} needs a mesh_name.`);
+    }
+    let match = part.node_path ? lookup.byPath.get(part.node_path) : null;
+    let resolvedPath = match ? part.node_path : '';
+    if (!match) {
+      const found = lookup.byName.get(part.mesh_name.trim()) || [];
+      // A saved part is a named group around a mesh with the same name. Use the group.
+      const matches = found.filter((entry) => !found.some((other) => other !== entry && entry.path.startsWith(`${other.path}/`)));
+      if (!matches.length) throw new Error(`Manifest part “${part.mesh_name}” does not match a named GLB node.`);
+      if (matches.length > 1) throw new Error(`GLB has more than one node named “${part.mesh_name}”. Rename them uniquely or include node_path in the manifest.`);
+      match = matches[0].node;
+      resolvedPath = matches[0].path;
+    }
+    return { node: match, sourcePath: resolvedPath, sourcePart: part };
+  });
+}
+
+function validateSourceManifest(manifest) {
+  if (!manifest || manifest.schema !== 'voir.object-manifest/v1') throw new Error('Choose a FORM object manifest using schema voir.object-manifest/v1.');
+  if (!manifest.object || typeof manifest.object !== 'object') throw new Error('The source manifest is missing its object details.');
+  if (!Array.isArray(manifest.parts) || !manifest.parts.length) throw new Error('The source manifest needs at least one named part.');
+  if (manifest.parts.length > 500) throw new Error('The source manifest has too many parts (maximum 500).');
+  return manifest;
+}
+
 function addImportedPart(node, index, root, normalizationScale, center) {
   const before = new THREE.Box3().setFromObject(node);
   if (before.isEmpty()) return;
+  const sourceSize = before.getSize(new THREE.Vector3()).divideScalar(Math.max(normalizationScale, 1e-9));
+  const sourceExtents = [sourceSize.x, sourceSize.y, sourceSize.z].map((value) => Number(value).toFixed(4)).join(' × ');
   const worldCenter = before.getCenter(new THREE.Vector3());
   const localCenter = root.worldToLocal(worldCenter.clone());
   const offset = worldCenter.sub(center);
@@ -2126,7 +3839,7 @@ function addImportedPart(node, index, root, normalizationScale, center) {
   const component = {
     id, name: raw, home: group.position.clone(), explode: offset,
     description: 'Imported from your 3D model. The source file does not provide a verified explanation for this part.',
-    source: 'Imported GLB', dimensions: 'Scale units unknown',
+    source: projectInfo?.generator === 'hunyuan3d-shape' ? 'Hunyuan3D image-to-3D shape' : 'Imported GLB', dimensions: `GLB mesh extents ${sourceExtents} · physical scale unverified`,
     materials: materialNames.size ? [...materialNames].slice(0, 3).join(', ') : 'Not named in source file',
     accuracy: 'Imported as supplied',
     soundKey: inferSoundKey(raw + ' ' + projectInfo?.name),
@@ -2135,7 +3848,7 @@ function addImportedPart(node, index, root, normalizationScale, center) {
   components.push(component);
 }
 
-async function importModel(file) {
+async function importModel(file, sourceRecord = null, externalManifest = null) {
   if (!file) return;
   if (!file.name.toLowerCase().endsWith('.glb')) return showToast('Choose a .glb model file.', true);
   if (file.size > 150 * 1024 * 1024) return showToast('Choose a GLB smaller than 150 MB.', true);
@@ -2145,12 +3858,54 @@ async function importModel(file) {
     const buffer = await file.arrayBuffer();
     const gltf = await new Promise((resolve, reject) => loader.parse(buffer, '', resolve, reject));
     if (!gltf.scene) throw new Error('No scene was found in this GLB.');
+    const sourceManifest = externalManifest || sourceRecord?.manifest || null;
+    const sourceObject = sourceManifest?.object || {};
+    const sourceParts = sourceManifest?.parts || [];
+    let preparedBindings = null;
+    if (sourceParts.length) {
+      preparedBindings = resolveManifestParts(gltf.scene, sourceParts);
+      for (let left = 0; left < preparedBindings.length; left += 1) {
+        if (new THREE.Box3().setFromObject(preparedBindings[left].node).isEmpty()) {
+          throw new Error(`Manifest node “${preparedBindings[left].node.name || left + 1}” has no visible mesh geometry.`);
+        }
+        for (let right = left + 1; right < preparedBindings.length; right += 1) {
+          const a = preparedBindings[left].node;
+          const b = preparedBindings[right].node;
+          if (a === b) throw new Error(`Manifest maps more than one part to “${a.name}”.`);
+          if (a.getObjectById(b.id) || b.getObjectById(a.id)) throw new Error(`Manifest parts “${a.name}” and “${b.name}” overlap in the GLB hierarchy. Use non-overlapping assembly nodes.`);
+        }
+      }
+    }
     clearObjectAudio();
-    projectInfo = null;
+    if (voiceModeActive) stopVoiceMode();
+    projectInfo = sourceRecord?.projectInfo || (externalManifest ? {
+      name: sourceObject.name || file.name.replace(/\.glb$/i, ''),
+      notes: sourceObject.description || '',
+      category: sourceObject.category || 'source assembly',
+      generator: 'source-assembly',
+      geometryEngine: sourceObject.geometry_engine || 'Source GLB',
+      geometryValidation: sourceObject.geometry_validation || null,
+      sources: Array.isArray(sourceObject.citations) ? sourceObject.citations : [],
+      soundKey: sourceObject.sound_key || inferSoundKey(sourceObject.name || file.name),
+      assetLicense: sourceObject.asset_license || '',
+      assetCredit: sourceObject.asset_credit || '',
+      assetId: sourceObject.asset_id || '',
+      referenceImageSource: sourceObject.reference_image || null,
+      units: sourceObject.units || '',
+      metresPerUnit: sourceObject.metres_per_unit || null,
+      sourceAccuracyNote: sourceObject.accuracy_note || '',
+      importedSourceManifest: true,
+      assembly: sourceObject.model_source === 'form-assembly' ? sourceObject.assembly || {} : null,
+    } : null);
+    activeSavedModelId = sourceRecord?.id || null;
     projectAnalysis = null;
+    $('#heartFlowLegend').classList.add('hidden');
     clearModelRoot();
     geometryById.clear();
     components.length = 0;
+    editUndoStack.length = 0;
+    editColorDefaults.clear();
+    experience.classList.remove('colored-model');
     pistonSliders.length = 0;
     partDetailMode = false;
     detailVisibility = null;
@@ -2181,11 +3936,72 @@ async function importModel(file) {
     modelRoot.add(root);
     const normalizedCenter = new THREE.Vector3();
     new THREE.Box3().setFromObject(root).getCenter(normalizedCenter);
-    let nodes = [...gltf.scene.children];
-    if (nodes.length === 1 && nodes[0].children.length > 1 && !nodes[0].isMesh) nodes = [...nodes[0].children];
-    if (!nodes.length) nodes = [gltf.scene];
-    nodes.forEach((node, index) => addImportedPart(node, index, root, normalizationScale, normalizedCenter));
+    if (projectInfo?.assembly) projectInfo.modelScale = normalizationScale;
+    let bindings = preparedBindings;
+    if (!bindings) {
+      let nodes = [...gltf.scene.children];
+      if (nodes.length === 1 && nodes[0].children.length > 1 && !nodes[0].isMesh) nodes = [...nodes[0].children];
+      if (!nodes.length) nodes = [gltf.scene];
+      bindings = nodes.map((node) => ({ node, sourcePath: '', sourcePart: null }));
+    }
+    bindings.forEach((binding, index) => {
+      const partCountBefore = components.length;
+      addImportedPart(binding.node, index, root, normalizationScale, normalizedCenter);
+      if (components.length === partCountBefore) throw new Error(`Manifest node “${binding.node.name || index + 1}” has no visible mesh geometry.`);
+      const part = components[components.length - 1];
+      const group = part && geometryById.get(part.id);
+      if (part && binding.sourcePart) {
+        const source = binding.sourcePart;
+        const spec = source.specs || {};
+        part.sourceNodePath = binding.sourcePath;
+        part.source = externalManifest ? 'Source GLB + FORM manifest' : 'Saved source assembly';
+        part.name = source.mesh_name || part.name;
+        part.system = source.system || '';
+        part.parent = source.parent || '';
+        part.description = source.summary || source.role || part.description;
+        part.evidence = Array.isArray(source.evidence) ? source.evidence : [];
+        part.dimensions = spec.dimensions || part.dimensions;
+        part.materials = spec.materials || part.materials;
+        part.accuracy = spec.accuracy || (externalManifest ? 'Manifest metadata supplied · not independently verified by FORM' : part.accuracy);
+        part.provenance = source.provenance || (externalManifest ? 'Source manifest metadata · not independently verified' : 'Saved source manifest metadata');
+        part.soundKey = source.sound_key || part.soundKey;
+        part.sources = Array.isArray(source.sources) ? source.sources : [];
+        part.userHidden = !!source.hidden;
+        if (projectInfo?.assembly && Array.isArray(source.explode_vector) && source.explode_vector.length === 3 && source.explode_vector.every(Number.isFinite)) {
+          part.explode = new THREE.Vector3(...source.explode_vector);
+          part.source = projectInfo.assembly.kind === 'reference-anatomy' ? 'BodyParts3D reference mesh' : 'Local CAD solid (build123d)';
+        }
+        if (group) {
+          group.name = part.name;
+          group.visible = !part.userHidden;
+          group.userData.voirManifest = { id: part.id, name: part.name, system: part.system, parent: part.parent, role: part.description, evidence: part.evidence, sound_key: part.soundKey };
+        }
+      }
+    });
     if (!components.length) throw new Error('No model parts could be read.');
+    const savedParts = externalManifest ? [] : (sourceRecord?.manifest?.parts || []);
+    savedParts.forEach((savedPart) => {
+      if (!savedPart) return;
+      const part = components.find((candidate) => candidate.name === savedPart.mesh_name || candidate.sourceNodePath === savedPart.node_path);
+      if (!part) return;
+      const group = geometryById.get(part.id);
+      part.name = savedPart.mesh_name || part.name;
+      part.system = savedPart.system || '';
+      part.parent = savedPart.parent || '';
+      part.description = savedPart.summary || part.description;
+      part.evidence = savedPart.evidence || [];
+      part.dimensions = savedPart.specs?.dimensions || part.dimensions;
+      part.materials = savedPart.specs?.materials || part.materials;
+      part.accuracy = savedPart.specs?.accuracy || part.accuracy;
+      part.soundKey = savedPart.sound_key || part.soundKey;
+      part.sources = savedPart.sources || [];
+      part.userHidden = !!savedPart.hidden;
+      if (group) {
+        group.name = part.name;
+        group.visible = !part.userHidden;
+        group.userData.voirManifest = { id: part.id, name: part.name, system: part.system, parent: part.parent, role: part.description, evidence: part.evidence, sound_key: part.soundKey };
+      }
+    });
     importedFile = file;
     if (gltf.animations?.length) {
       modelMixer = new THREE.AnimationMixer(gltf.scene);
@@ -2199,19 +4015,33 @@ async function importModel(file) {
     selectedId = components[0].id;
     exploded = false;
     explosionAmount = 0;
+    $('#explodeButton').classList.remove('active');
+    $('#explodeButton span').textContent = 'Explode';
+    updateStatus('Model ready', 'Ready to explore');
     setModelReady(true);
     $('#emptyProject').classList.add('hidden');
     $('#sceneTitle').textContent = (projectInfo?.name || file.name.replace(/.glb$/i, '').replace(/[_-]+/g, ' ')).toUpperCase();
     $('#sceneTitle').dataset.imported = 'true';
-    $('#sceneType').textContent = projectInfo ? 'PROJECT MODEL' : 'IMPORTED GLB';
-    $('#sceneSubtitle').textContent = projectInfo?.notes || 'Pinch to rotate · two hands to move and scale';
+    $('#sceneType').textContent = projectInfo?.generator === 'hunyuan3d-shape' ? 'HUNYUAN3D SHAPE' : sourceRecord?.id ? 'SAVED MODEL' : projectInfo?.generator === 'source-assembly' ? 'SOURCE ASSEMBLY' : projectInfo ? 'PROJECT MODEL' : 'IMPORTED GLB';
+    const evidence = projectInfo?.assembly;
+    if (evidence) $('#sceneType').textContent = evidence.kind === 'reference-anatomy' ? 'REFERENCE ANATOMY' : 'SEPARATE-PART CAD';
+    $('#sceneSubtitle').textContent = evidence
+      ? evidence.kind === 'reference-anatomy'
+        ? `${components.length} real anatomy parts · BodyParts3D, CC BY 4.0`
+        : `${components.length} parts · ${evidence.named_in_sources || 0} named in sources · ${evidence.sized_from_sources || 0} with sourced sizes · the rest estimated`
+      : projectInfo?.generator === 'source-assembly'
+      ? `Source manifest loaded · ${projectInfo.units ? `source units: ${projectInfo.units}` : 'physical units unspecified'} · source accuracy not independently verified`
+      : projectInfo?.notes || 'Pinch to rotate · two hands to move and scale';
+    experience.classList.toggle('colored-model', !!projectInfo?.assembly);
     updatePartCount();
     updateSelection();
     focusModel();
     syncSoundButton();
-    showToast(file.name + ' ready for gesture control');
+    showToast(projectInfo?.assembly ? `${projectInfo.name} ready · ${components.length} separate parts` : file.name + ' ready for gesture control');
+    return true;
   } catch (error) {
     showToast(error.message || 'This GLB could not be opened.', true);
+    return false;
   }
 }
 
@@ -2220,28 +4050,160 @@ function setGestureMode(active, message) {
   experience.classList.toggle('gesture-active', active);
   cameraBackdrop.classList.toggle('hidden', !active);
   gestureHud.classList.toggle('hidden', !active);
+  gestureBrightness.classList.toggle('hidden', !active);
   $('#gestureButton').classList.toggle('active', active);
   $('#gestureButton span:nth-child(2)').textContent = active ? 'Gesture active' : 'Gesture mode';
+  if (active) setGestureCameraLayout(gestureCameraLayout);
   if (!active) setGestureCue('', '');
   if (message) $('#gestureText').textContent = message;
   if (active) updateStatus('Waiting for hands', 'Show one or both hands');
   else if (!exploded) updateStatus('Model ready', 'Ready to explore');
 }
+function setGestureCameraLayout(layout) {
+  gestureCameraLayout = layout === 'side' ? 'side' : 'full';
+  experience.classList.toggle('gesture-camera-side', gestureCameraLayout === 'side');
+  $('#gestureCameraFull')?.classList.toggle('active', gestureCameraLayout === 'full');
+  $('#gestureCameraSide')?.classList.toggle('active', gestureCameraLayout === 'side');
+  $('#gestureCameraFull')?.setAttribute('aria-pressed', String(gestureCameraLayout === 'full'));
+  $('#gestureCameraSide')?.setAttribute('aria-pressed', String(gestureCameraLayout === 'side'));
+  try { localStorage.setItem('voir-gesture-camera-layout', gestureCameraLayout); } catch (error) { /* Storage may be disabled. */ }
+}
 function setGestureCue(action, message) {
+  if (gesturePractice) {
+    const step = gesturePractice.steps[gesturePractice.index];
+    if (step) {
+      action = step.action;
+      message = `Practice ${gesturePractice.index + 1}/${gesturePractice.steps.length} · ${step.title}`;
+    }
+  }
   if (highlightedGesture !== action) {
     document.querySelectorAll('.gesture-tile.is-active').forEach((tile) => tile.classList.remove('is-active'));
     const tile = action ? document.querySelector(`.gesture-tile[data-gesture="${action}"]`) : null;
+    const advancedGuides = tile?.closest('#advancedGestureGuides');
+    if (advancedGuides?.classList.contains('hidden')) {
+      advancedGuides.classList.remove('hidden');
+      $('#gestureMoreButton').setAttribute('aria-expanded', 'true');
+      $('#gestureMoreButton').innerHTML = 'Fewer gestures <span>−</span>';
+    }
     if (tile) tile.classList.add('is-active');
     highlightedGesture = action || '';
   }
   if (message && $('#gestureText').textContent !== message) $('#gestureText').textContent = message;
+}
+let brightnessSaveTimer = 0;
+let soundVolumeSaveTimer = 0;
+function setBrightness(value) {
+  const next = Number(value);
+  if (!Number.isFinite(next)) return;
+  sceneBrightness = THREE.MathUtils.clamp(next, 0.55, 1.65);
+  renderer.toneMappingExposure = 1.3 * sceneBrightness;
+  const amount = ((sceneBrightness - 0.55) / 1.1) * 100;
+  $('#brightnessFill').style.height = `${amount}%`;
+  $('#brightnessValue').textContent = `${Math.round(sceneBrightness * 100)}%`;
+  gestureBrightness.setAttribute('aria-valuenow', String(Math.round(sceneBrightness * 100)));
+  clearTimeout(brightnessSaveTimer);
+  brightnessSaveTimer = setTimeout(() => {
+    try { localStorage.setItem('voir-brightness', String(sceneBrightness)); } catch (error) { /* Storage may be disabled. */ }
+  }, 350);
+}
+function adjustSceneBrightness(step) {
+  setBrightness(sceneBrightness + step);
+  return true;
+}
+setBrightness(sceneBrightness);
+function setSoundVolume(value) {
+  const amount = THREE.MathUtils.clamp(Number(value) / 100, 0.15, 1);
+  soundVolume = amount;
+  $('#soundVolumeSlider').value = String(Math.round(amount * 100));
+  $('#soundVolumeValue').textContent = `${Math.round(amount * 100)}%`;
+  if (objectAudio) objectAudio.volume = amount;
+  if (audioContext && engineAudioGain && soundEnabled) engineAudioGain.gain.setTargetAtTime(amount * 0.55, audioContext.currentTime, 0.12);
+  clearTimeout(soundVolumeSaveTimer);
+  soundVolumeSaveTimer = setTimeout(() => {
+    try { localStorage.setItem('voir-sound-volume', String(Math.round(soundVolume * 100))); } catch (error) { /* Storage may be disabled. */ }
+  }, 300);
+}
+setSoundVolume(soundVolume * 100);
+function toggleGesturePractice() {
+  if (!handTracking) {
+    showToast('Start Gesture mode before practicing.', true);
+    return;
+  }
+  const button = $('#gesturePracticeButton');
+  if (gesturePractice) {
+    gesturePractice = null;
+    button.textContent = 'Practice';
+    button.classList.remove('active');
+    $('#gesturePracticeCard').classList.add('hidden');
+    setGestureCue('', 'Practice stopped · choose any gesture to explore');
+    return;
+  }
+  const steps = [
+    { action: 'rotate', icon: '🤏', title: 'Rotate the model', prompt: 'Pinch with one hand. Move your hand left, right, up or down.' },
+    { action: 'move', icon: '🤏 🤏', title: 'Move and zoom', prompt: 'Pinch with both hands. Move together to pan; spread to zoom in.' },
+    { action: 'inspect', icon: '☝️', title: 'Inspect a part', prompt: 'Point with your index fingertip and hold until the part name appears. Pinch and release to open it.' },
+    { action: 'back', icon: '🖐', title: 'Return to the full model', prompt: 'While a part is open, hold one open palm for one second. Esc also returns.' },
+    { action: 'frame', icon: '🖐 🖐', title: 'Re-frame the view', prompt: 'Hold both hands open in view for a moment.' },
+    { action: 'motion', icon: '🤏', title: 'Run or pause', prompt: 'Make a quick pinch, then release without moving.' },
+    { action: 'speed', icon: '🤏 ↕', title: 'Adjust motion speed', prompt: `Pinch and move the ${speedHandPreference.toLowerCase()} speed hand vertically.` },
+    { action: 'brightness', icon: '👍 👎', title: 'Adjust brightness', prompt: 'Show thumbs up to brighten once, or thumbs down to dim once.' },
+    { action: 'sound', icon: '👇 👇', title: 'Toggle object sound', prompt: 'Hold both thumbs down for one second to turn sound on or off.' },
+    { action: 'sound-volume', icon: '🤏 ↕', title: 'Adjust sound level', prompt: 'With sound on, pinch with the hand opposite your speed hand and move up or down.' },
+    { action: 'landmarks', icon: '👍 👍', title: 'Toggle hand markers', prompt: 'Hold both thumbs up for five seconds to show or hide the hand landmarks.' },
+    { action: 'hologram', icon: '✌️', title: 'Show the hologram', prompt: 'Hold up a peace sign to switch to hologram view.' },
+  ];
+  if (components.length > 1) steps.push({ action: 'explode', icon: '✊ ✊', title: 'Toggle explode / assemble', prompt: 'Hold two fists briefly to explode. Relax both hands, then show two fists again to reassemble.' });
+  if (components.length > 1) steps.push({ action: 'discard', icon: '🤏 ↗', title: 'Toss out an unwanted part', prompt: 'Open your hand over a part until it lights up. Pinch to grab, flick toward a screen edge, then release.' });
+  steps.push({ action: 'clutch', icon: '✊', title: 'Pause hand movement', prompt: 'Hold one fist briefly to steady the view; open it to continue.' });
+  if (components.length) steps.push({ action: 'edit', icon: '👍 👎', title: 'Edit a selected part', prompt: 'Point until a part lights up, then pinch it. Thumbs up colors it; down hides it.' });
+  gesturePractice = { steps, index: 0, brightnessStart: sceneBrightness };
+  button.textContent = 'Stop practice';
+  button.classList.add('active');
+  $('#gesturePracticeCard').classList.remove('hidden');
+  renderGesturePractice();
+  setGestureCue(steps[0].action, steps[0].prompt);
+}
+function completeGesturePractice(action) {
+  if (!gesturePractice || gesturePractice.steps[gesturePractice.index]?.action !== action) return;
+  gesturePractice.index += 1;
+  if (gesturePractice.index >= gesturePractice.steps.length) {
+    gesturePractice = null;
+    $('#gesturePracticeButton').textContent = 'Practice';
+    $('#gesturePracticeButton').classList.remove('active');
+    $('#gesturePracticeCard').classList.add('hidden');
+    setGestureCue(action, 'Practice complete · gestures are ready');
+    showToast('Gesture practice complete');
+    return;
+  }
+  renderGesturePractice();
+  const step = gesturePractice.steps[gesturePractice.index];
+  setGestureCue(step.action, step.prompt);
+}
+function renderGesturePractice() {
+  if (!gesturePractice) return;
+  const { steps, index } = gesturePractice;
+  const step = steps[index];
+  const percent = Math.round((index / steps.length) * 100);
+  $('#practiceStepCount').textContent = `STEP ${index + 1} OF ${steps.length}`;
+  $('#practiceGestureIcon').textContent = step.icon;
+  $('#practiceStepTitle').textContent = step.title;
+  $('#practiceStepPrompt').textContent = step.prompt;
+  if (step.action === 'speed' && !engineMotion) setMotion(true);
+  if (step.action === 'brightness') gesturePractice.brightnessStart = sceneBrightness;
+  $('#practiceProgress').setAttribute('aria-valuenow', String(percent));
+  $('#practiceProgressFill').style.width = `${percent}%`;
+  $('#practiceFeedback').textContent = 'The session advances when it detects the gesture.';
+}
+function skipGesturePracticeStep() {
+  if (!gesturePractice) return;
+  completeGesturePractice(gesturePractice.steps[gesturePractice.index].action);
 }
 async function startHandTracking() {
   const button = $('#gestureButton');
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access is not available in this browser.');
   button.disabled = true;
   setGestureMode(true, 'Starting hand tracking…');
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } } });
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } } });
   video.srcObject = stream;
   try {
     await video.play();
@@ -2249,7 +4211,7 @@ async function startHandTracking() {
     const fileset = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.17/wasm');
     const recognizerOptions = {
       baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task', delegate: 'GPU' },
-      runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.57, minHandPresenceConfidence: 0.54, minTrackingConfidence: 0.52,
+      runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.43, minHandPresenceConfidence: 0.42, minTrackingConfidence: 0.42,
     };
     let recognizer;
     try { recognizer = await vision.GestureRecognizer.createFromOptions(fileset, recognizerOptions); }
@@ -2260,9 +4222,13 @@ async function startHandTracking() {
     handTracking = {
       stream, recognizer, running: true, previousSpan: null, previousMidpoint: null,
       lastPinch: false, rotatePoint: null, hoveredId: null,
+      speedGestureActive: false, speedStartThrottle: 0,
       hoverCandidate: null, hoverCandidateSince: 0, filteredHands: new Map(), pinchStates: new Map(),
+      landmarksHoldSince: 0, landmarksToggleFired: false, soundHoldSince: 0, soundToggleFired: false,
+      partBackSince: 0, soundStartVolume: soundVolume, soundVolumeGestureActive: false,
       lastVideoTime: -1, lightCanvas: document.createElement('canvas'), lastLightCheck: 0, lowLight: false,
     };
+    setLandmarksVisible(gestureLandmarksEnabled);
     cameraLoading.classList.add('ready');
     button.disabled = false;
     setGestureCue('', 'Tracking ready · move your hands into view');
@@ -2297,7 +4263,10 @@ function trackHands(state) {
         } catch (error) { state.lowLight = false; }
       }
       try { processGestures(state.recognizer.recognizeForVideo(video, time), state); }
-      catch (error) { $('#gestureText').textContent = 'Tracking paused · show your hands clearly'; }
+      catch (error) {
+        processGestures({ landmarks: [] }, state);
+        $('#gestureText').textContent = 'Tracking paused · show your hands clearly';
+      }
     }
     trackHands(state);
   };
@@ -2314,50 +4283,103 @@ function drawHands(hands) {
   if (handCanvas.width !== width || handCanvas.height !== height) { handCanvas.width = width; handCanvas.height = height; }
   const ctx = handCanvas.getContext('2d');
   ctx.clearRect(0, 0, width, height);
+  if (!gestureLandmarksEnabled) return;
+  const mediaWidth = video.videoWidth || 640;
+  const mediaHeight = video.videoHeight || 480;
+  const coverScale = Math.max(width / mediaWidth, height / mediaHeight);
+  const coverWidth = mediaWidth * coverScale;
+  const coverHeight = mediaHeight * coverScale;
+  const offsetX = (width - coverWidth) / 2;
+  const offsetY = (height - coverHeight) / 2;
+  const project = (point) => ({ x: offsetX + point.x * coverWidth, y: offsetY + point.y * coverHeight });
   for (const landmarks of hands) {
     ctx.beginPath();
-    ctx.strokeStyle = 'rgba(112,255,222,.94)';
+    ctx.strokeStyle = 'rgba(255,255,255,.96)';
     ctx.lineWidth = Math.max(1.8 * ratio, Math.min(3.4 * ratio, width * 0.0022));
-    ctx.shadowColor = '#45efda';
-    ctx.shadowBlur = 8 * ratio;
+    ctx.shadowColor = '#ffffff';
+    ctx.shadowBlur = 5 * ratio;
     for (const pair of handConnections) {
-      const a = landmarks[pair[0]];
-      const b = landmarks[pair[1]];
-      ctx.moveTo(a.x * width, a.y * height);
-      ctx.lineTo(b.x * width, b.y * height);
+      const a = project(landmarks[pair[0]]);
+      const b = project(landmarks[pair[1]]);
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
     }
     ctx.stroke();
     ctx.shadowBlur = 0;
     landmarks.forEach((point, index) => {
+      const projected = project(point);
       ctx.beginPath();
-      ctx.fillStyle = [4,8,12,16,20].includes(index) ? '#f5fff5' : '#7cf5d9';
-      ctx.arc(point.x * width, point.y * height, Math.max(2 * ratio, Math.min(4.5 * ratio, width * 0.0025)), 0, Math.PI * 2);
+      ctx.fillStyle = [4,8,12,16,20].includes(index) ? '#ffffff' : '#e9f2ff';
+      ctx.arc(projected.x, projected.y, Math.max(2 * ratio, Math.min(4.2 * ratio, width * 0.0025)), 0, Math.PI * 2);
       ctx.fill();
     });
   }
 }
+function projectHandPoint(point) {
+  const bounds = experience.getBoundingClientRect();
+  const mediaWidth = video.videoWidth || 640;
+  const mediaHeight = video.videoHeight || 480;
+  const coverScale = Math.max(bounds.width / mediaWidth, bounds.height / mediaHeight);
+  const coverWidth = mediaWidth * coverScale;
+  const coverHeight = mediaHeight * coverScale;
+  const offsetX = (bounds.width - coverWidth) / 2;
+  const offsetY = (bounds.height - coverHeight) / 2;
+  // The camera view is mirrored in CSS, so mirror the hand point the same way
+  // before using it as a screen-space model target.
+  return {
+    x: THREE.MathUtils.clamp((bounds.width - offsetX - point.x * coverWidth) / Math.max(1, bounds.width), 0, 1),
+    y: THREE.MathUtils.clamp((offsetY + point.y * coverHeight) / Math.max(1, bounds.height), 0, 1),
+  };
+}
+function setLandmarksVisible(visible) {
+  gestureLandmarksEnabled = !!visible;
+  try { localStorage.setItem('voir-gesture-landmarks', gestureLandmarksEnabled ? 'on' : 'off'); } catch (error) { /* Storage may be disabled. */ }
+  $('#gestureLandmarksHint').textContent = `${gestureLandmarksEnabled ? 'On' : 'Off'} · 2 thumbs up 5s`;
+  drawHands(handTracking ? [...handTracking.filteredHands.values()] : []);
+}
 function handleDiscreteGesture(state, label, isPinching) {
   const commands = {
-    Thumb_Up: { action: 'sound', message: 'Thumbs up · object sound on', run: () => setSoundEnabled(true, 'Object sound on') },
-    Thumb_Down: { action: 'sound', message: 'Thumbs down · object sound off', run: () => setSoundEnabled(false, 'Object sound off') },
+    Thumb_Up: { action: 'brightness', message: 'Thumbs up · brighter', run: () => adjustSceneBrightness(0.12) },
+    Thumb_Down: { action: 'brightness', message: 'Thumbs down · dimmer', run: () => adjustSceneBrightness(-0.12) },
     Victory: { action: 'hologram', message: 'Peace sign · hologram view', run: () => setHologram() },
   };
+  if (partDetailMode) {
+    commands.Thumb_Up = { action: 'edit', message: 'Thumbs up · change this part’s color', run: () => cycleSelectedPartColor(1) };
+    commands.Thumb_Down = { action: 'edit', message: 'Thumbs down · hide this part', run: () => setPartVisible(selectedPart(), false) };
+    commands.Victory = {
+      action: 'edit',
+      message: 'Peace sign · add a bolt near this part',
+      run: () => addVoicePart('add a bolt').then((result) => showToast(result.message, !result.ok)),
+    };
+  }
+  const practiceAction = gesturePractice?.steps[gesturePractice.index]?.action;
+  if (practiceAction === 'hologram') {
+    commands.Victory = { action: 'hologram', message: 'Peace sign · hologram view', run: () => setHologram() };
+  }
   const command = !isPinching ? commands[label] : null;
   if (!command) {
     state.commandCandidate = null;
     state.commandFired = false;
     return false;
   }
+  handCursor.classList.remove('visible', 'pinch', 'target', 'locked');
+  $('#handCursorLabel').textContent = '';
   const now = performance.now();
   if (state.commandCandidate !== label) {
     state.commandCandidate = label;
     state.commandCandidateSince = now;
     state.commandFired = false;
   }
-  if (!state.commandFired && now - state.commandCandidateSince > 240 && now >= (state.commandCooldownUntil || 0)) {
-    command.run();
+  if (!state.commandFired && now - state.commandCandidateSince > 160 && now >= (state.commandCooldownUntil || 0)) {
+    try {
+      const result = command.run();
+      result?.catch?.((error) => showToast(error.message || 'Could not complete that gesture.', true));
+      if (result !== false) completeGesturePractice(command.action);
+    } catch (error) {
+      showToast(error.message || 'Could not complete that gesture.', true);
+    }
     state.commandFired = true;
-    state.commandCooldownUntil = now + 700;
+    state.commandCooldownUntil = now + 520;
   }
   setGestureCue(command.action, state.commandFired ? command.message : `Hold ${label === 'Victory' ? 'a peace sign' : label === 'Thumb_Up' ? 'thumbs up' : 'thumbs down'} briefly`);
   return true;
@@ -2366,6 +4388,7 @@ function handleDiscreteGesture(state, label, isPinching) {
 function processGestures(result, state) {
   const rawHands = result.landmarks || [];
   if (!rawHands.length) {
+    drawHands([]);
     state.filteredHands?.clear();
     state.pinchStates?.clear();
     state.previousSpan = null;
@@ -2376,14 +4399,37 @@ function processGestures(result, state) {
     state.hoverCandidate = null;
     state.hoverCandidateSince = 0;
     state.openPalmsSince = 0;
+    state.landmarksHoldSince = 0;
+    state.landmarksToggleFired = false;
+    state.soundHoldSince = 0;
+    state.soundToggleFired = false;
+    state.partBackSince = 0;
+    state.soundVolumeGestureActive = false;
+    state.clutchSince = 0;
+    state.clutchActive = false;
     state.frameGestureTriggered = false;
-    state.fistSpanStart = null;
+    state.fistHoldSince = 0;
+    if (state.fistToggleFired) {
+      state.fistReleaseSince ||= performance.now();
+      if (performance.now() - state.fistReleaseSince > 360) {
+        state.fistToggleFired = false;
+        state.fistReleaseSince = 0;
+      }
+    }
+    if (state.grabbedPartId) {
+      const grabbed = geometryById.get(state.grabbedPartId);
+      if (grabbed && state.grabStartPosition) grabbed.position.copy(state.grabStartPosition);
+      state.grabbedPartId = null;
+    }
     state.pinchStartTime = 0;
     state.pinchStartPoint = null;
     state.pinchMoved = false;
     state.snapDisabled = false;
+    state.speedGestureActive = false;
     throttle = 0;
     handCursor.classList.remove('visible', 'pinch');
+    handCursor.classList.remove('target', 'locked');
+    $('#handCursorLabel').textContent = '';
     state.commandCandidate = null;
     state.commandFired = false;
     state.noHandsSince ||= performance.now();
@@ -2405,7 +4451,8 @@ function processGestures(result, state) {
         const dx = point.x - prior.x;
         const dy = point.y - prior.y;
         const distance = Math.hypot(dx, dy);
-        const alpha = THREE.MathUtils.clamp(0.68 + distance * 4.0, 0.68, 0.94);
+        if (distance < 0.00015) return prior;
+        const alpha = THREE.MathUtils.clamp(0.76 + distance * 2.8, 0.76, 0.96);
         return {
           x: prior.x + dx * alpha,
           y: prior.y + dy * alpha,
@@ -2415,11 +4462,18 @@ function processGestures(result, state) {
     state.filteredHands.set(key, filtered);
     return filtered;
   });
+  const activeHandKeys = new Set(rawHands.map((_, index) => handedness(index)));
+  for (const key of state.filteredHands.keys()) {
+    if (!activeHandKeys.has(key)) {
+      state.filteredHands.delete(key);
+      state.pinchStates.delete(key);
+    }
+  }
   drawHands(hands);
   const palm = (points) => ({ x: 1 - points[9].x, y: points[9].y });
   const category = (index) => {
     const output = result.gestures?.[index]?.[0];
-    return output && output.score >= 0.56 ? output.categoryName : 'None';
+    return output && output.score >= 0.42 ? output.categoryName : 'None';
   };
   const isPinch = (points, index) => {
     const thumb = points[4];
@@ -2428,25 +4482,110 @@ function processGestures(result, state) {
     const ratio = Math.hypot(thumb.x - finger.x, thumb.y - finger.y) / palmWidth;
     const key = handedness(index);
     const wasPinched = state.pinchStates.get(key) || false;
-    const nowPinched = wasPinched ? ratio < 0.49 : ratio < 0.34;
+    const nowPinched = wasPinched ? ratio < 0.67 : ratio < 0.47;
     state.pinchStates.set(key, nowPinched);
     return nowPinched;
   };
   const pinches = hands.map((points, index) => isPinch(points, index));
   const labels = hands.map((_, index) => category(index));
+  const bothThumbsUp = hands.length === 2 && labels.slice(0, 2).every((label) => label === 'Thumb_Up') && !pinches.slice(0, 2).some(Boolean);
+  const bothThumbsDown = hands.length === 2 && labels.slice(0, 2).every((label) => label === 'Thumb_Down') && !pinches.slice(0, 2).some(Boolean);
+  const now = performance.now();
+  if (bothThumbsUp) {
+    state.landmarksHoldSince ||= now;
+    state.landmarksReleaseSince = 0;
+    state.fistHoldSince = 0;
+    handCursor.classList.remove('visible', 'pinch', 'target', 'locked');
+    $('#handCursorLabel').textContent = '';
+    const heldFor = now - state.landmarksHoldSince;
+    if (!state.landmarksToggleFired && heldFor >= 5000) {
+      setLandmarksVisible(!gestureLandmarksEnabled);
+      state.landmarksToggleFired = true;
+      completeGesturePractice('landmarks');
+    }
+    const message = state.landmarksToggleFired
+      ? `Hand markers ${gestureLandmarksEnabled ? 'on' : 'off'} · lower both hands to re-arm`
+      : `Hold both thumbs up · ${Math.max(1, Math.ceil((5000 - heldFor) / 1000))}s`;
+    setGestureCue('landmarks', message);
+    return;
+  }
+  if (state.landmarksToggleFired) {
+    state.landmarksReleaseSince ||= now;
+    if (now - state.landmarksReleaseSince > 360) {
+      state.landmarksToggleFired = false;
+      state.landmarksHoldSince = 0;
+      state.landmarksReleaseSince = 0;
+    }
+  } else state.landmarksHoldSince = 0;
+  if (bothThumbsDown) {
+    state.soundHoldSince ||= now;
+    state.soundReleaseSince = 0;
+    state.fistHoldSince = 0;
+    handCursor.classList.remove('visible', 'pinch', 'target', 'locked');
+    $('#handCursorLabel').textContent = '';
+    const heldFor = now - state.soundHoldSince;
+    if (!state.soundToggleFired && heldFor >= 850) {
+      const wasEnabled = soundEnabled;
+      const practicingVolume = gesturePractice?.steps[gesturePractice.index]?.action === 'sound-volume';
+      setSoundEnabled(!wasEnabled, wasEnabled ? 'Object sound muted' : 'Object sound on');
+      state.soundToggleFired = true;
+      completeGesturePractice('sound');
+      if (practicingVolume && !wasEnabled && soundEnabled) completeGesturePractice('sound-volume');
+    }
+    setGestureCue('sound', state.soundToggleFired
+      ? `Sound ${soundEnabled ? 'on' : 'off'} · lower both hands to re-arm`
+      : `Hold both thumbs down · ${Math.max(1, Math.ceil((850 - heldFor) / 1000))}s`);
+    return;
+  }
+  if (state.soundToggleFired) {
+    state.soundReleaseSince ||= now;
+    if (now - state.soundReleaseSince > 360) {
+      state.soundToggleFired = false;
+      state.soundHoldSince = 0;
+      state.soundReleaseSince = 0;
+    }
+  } else state.soundHoldSince = 0;
+  const bothFists = hands.length > 1 && labels.slice(0, 2).every((label) => label === 'Closed_Fist');
+  if (!bothFists && state.fistToggleFired) {
+    state.fistReleaseSince ||= performance.now();
+    if (performance.now() - state.fistReleaseSince > 360) {
+      state.fistToggleFired = false;
+      state.fistReleaseSince = 0;
+    }
+  } else if (bothFists) state.fistReleaseSince = 0;
+
+  if (partDetailMode && hands.length === 1 && labels[0] === 'Open_Palm' && !pinches[0]) {
+    state.partBackSince ||= now;
+    handCursor.classList.remove('visible', 'pinch', 'target', 'locked');
+    $('#handCursorLabel').textContent = '';
+    if (now - state.partBackSince >= 1000) {
+      closePartView();
+      state.partBackSince = 0;
+      completeGesturePractice('back');
+      setGestureCue('inspect', 'Full model restored · point at another part');
+    } else setGestureCue('inspect', `Hold open palm to return · ${Math.ceil((1000 - (now - state.partBackSince)) / 250) / 4}s`);
+    return;
+  }
+  state.partBackSince = 0;
 
   if (hands.length === 1 && handleDiscreteGesture(state, labels[0], pinches[0])) return;
   if (hands.length > 1) {
     state.commandCandidate = null;
     state.commandFired = false;
+    if (state.grabbedPartId) {
+      const grabbed = geometryById.get(state.grabbedPartId);
+      if (grabbed && state.grabStartPosition) grabbed.position.copy(state.grabStartPosition);
+      state.grabbedPartId = null;
+    }
   }
 
   if (hands.length > 1 && labels.slice(0, 2).every((label) => label === 'Open_Palm')) {
     state.fistSpanStart = null;
     if (!state.openPalmsSince) state.openPalmsSince = performance.now();
-    if (performance.now() - state.openPalmsSince > 550 && !state.frameGestureTriggered) {
+    if (performance.now() - state.openPalmsSince > 380 && !state.frameGestureTriggered) {
       recenterView();
       state.frameGestureTriggered = true;
+      completeGesturePractice('frame');
     }
     state.previousSpan = null;
     state.previousMidpoint = null;
@@ -2459,27 +4598,29 @@ function processGestures(result, state) {
   state.openPalmsSince = 0;
   state.frameGestureTriggered = false;
 
-  if (hands.length > 1 && labels.slice(0, 2).every((label) => label === 'Closed_Fist')) {
+  if (bothFists) {
     if (components.length < 2) {
       setGestureCue('explode', 'This model has one part · explode is unavailable');
       return;
     }
-    const first = palm(hands[0]);
-    const second = palm(hands[1]);
-    const span = Math.hypot(first.x - second.x, first.y - second.y);
-    if (state.fistSpanStart == null) state.fistSpanStart = span;
-    const spread = span - state.fistSpanStart;
-    if (spread > 0.15 && !exploded) setExploded(true);
-    if (spread < 0.045 && exploded) setExploded(false);
+    state.fistHoldSince ||= performance.now();
+    if (!state.fistToggleFired && performance.now() - state.fistHoldSince > 240) {
+      setExploded(!exploded);
+      state.fistToggleFired = true;
+      state.fistReleaseSince = 0;
+      completeGesturePractice('explode');
+    }
     state.previousSpan = null;
     state.previousMidpoint = null;
     state.lastPinch = false;
     state.rotatePoint = null;
     handCursor.classList.remove('visible', 'pinch');
-    setGestureCue('explode', exploded ? 'Bring both fists together to assemble' : 'Pull both fists apart to explode');
+    setGestureCue('explode', state.fistToggleFired
+      ? (exploded ? 'Exploded · relax your hands, then make two fists to rejoin' : 'Assembled · relax your hands, then make two fists to explode')
+      : 'Hold both fists briefly to toggle explode / assemble');
     return;
   }
-  state.fistSpanStart = null;
+  state.fistHoldSince = 0;
 
   if (hands.length > 1 && pinches.slice(0, 2).every(Boolean)) {
     throttle = 0;
@@ -2487,10 +4628,12 @@ function processGestures(result, state) {
     const second = palm(hands[1]);
     const span = Math.hypot(first.x - second.x, first.y - second.y);
     const midpoint = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 };
+    let moved = false;
     if (state.previousSpan != null && state.previousMidpoint) {
       const delta = span - state.previousSpan;
+      moved = Math.abs(delta) > 0.009 || Math.hypot(midpoint.x - state.previousMidpoint.x, midpoint.y - state.previousMidpoint.y) > 0.013;
       const vector = camera.position.clone().sub(controls.target);
-      vector.multiplyScalar(THREE.MathUtils.clamp(1 - delta * 2.1, 0.88, 1.12));
+      vector.multiplyScalar(THREE.MathUtils.clamp(1 - delta * 3, 0.82, 1.18));
       const worldScale = camera.position.distanceTo(controls.target) * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
       const move = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(-(midpoint.x - state.previousMidpoint.x) * worldScale * camera.aspect);
       move.add(new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).multiplyScalar((midpoint.y - state.previousMidpoint.y) * worldScale));
@@ -2504,6 +4647,7 @@ function processGestures(result, state) {
     state.rotatePoint = null;
     handCursor.classList.remove('visible', 'pinch');
     setGestureCue('move', 'Two pinches · move the model or spread to scale');
+    if (moved) completeGesturePractice('move');
     return;
   }
   state.previousSpan = null;
@@ -2516,11 +4660,12 @@ function processGestures(result, state) {
   const label = labels[primaryIndex >= 0 ? primaryIndex : 0];
   if (hands.length === 1 && label === 'Closed_Fist') {
     state.clutchSince ||= performance.now();
-    state.clutchActive = performance.now() - state.clutchSince > 280;
+    state.clutchActive = performance.now() - state.clutchSince > 200;
     state.rotatePoint = null;
     state.lastPinch = false;
     throttle = 0;
     setGestureCue('clutch', state.clutchActive ? 'Clutch held · movement paused' : 'Close your fist briefly to clutch');
+    if (state.clutchActive) completeGesturePractice('clutch');
     return;
   }
   if (state.clutchActive) {
@@ -2533,34 +4678,83 @@ function processGestures(result, state) {
   const indexTip = points[8];
   const pinch = pinches[primaryIndex >= 0 ? primaryIndex : 0];
   const openPalm = label === 'Open_Palm';
-  const point = openPalm ? palm(points) : { x: 1 - indexTip.x, y: indexTip.y };
-  const placeCursor = (isPinching) => {
+  const point = projectHandPoint(indexTip);
+  const placeCursor = (isPinching, targetName = '', locked = false) => {
     handCursor.style.left = (point.x * experience.clientWidth) + 'px';
     handCursor.style.top = (point.y * experience.clientHeight) + 'px';
     handCursor.classList.add('visible');
     handCursor.classList.toggle('pinch', isPinching);
+    handCursor.classList.toggle('target', !!targetName && !locked);
+    handCursor.classList.toggle('locked', locked);
+    $('#handCursorLabel').textContent = targetName;
   };
 
   if (pinch) {
-    if ((engineMotion || soundEnabled) && handedness(primaryIndex >= 0 ? primaryIndex : 0) === speedHandPreference) {
-      throttle = THREE.MathUtils.clamp(1 - point.y, 0, 1);
-      placeCursor(true);
-      state.snapDisabled = true;
-      state.lastPinch = true;
-      state.rotatePoint = null;
-      setGestureCue('speed', `${speedHandPreference} pinch · raise or lower to change speed`);
-      return;
-    }
-    throttle = 0;
     placeCursor(true);
     if (!state.lastPinch) {
       state.pinchStartTime = performance.now();
       state.pinchStartPoint = { ...point };
       state.pinchMoved = false;
       state.snapDisabled = false;
-    } else if (state.pinchStartPoint && Math.hypot(point.x - state.pinchStartPoint.x, point.y - state.pinchStartPoint.y) > 0.07) {
+      state.speedGestureActive = false;
+      state.soundVolumeGestureActive = false;
+      state.speedStartThrottle = throttle;
+      state.soundStartVolume = soundVolume;
+      const hoveredPartId = state.hoveredId;
+      const hoveredPartGroup = hoveredPartId ? geometryById.get(hoveredPartId) : null;
+      if (hoveredPartGroup && !partDetailMode) {
+        state.grabbedPartId = hoveredPartId;
+        state.grabStartPosition = hoveredPartGroup.position.clone();
+        state.grabStartPoint = { ...point };
+        state.grabLastPoint = { ...point };
+        state.grabLastTime = performance.now();
+        state.grabMoved = false;
+        state.throwQualified = false;
+        state.throwDirection = null;
+        selectedId = hoveredPartId;
+        updateSelection();
+        state.hoveredId = null;
+        placeCursor(true, `GRABBED · ${components.find((item) => item.id === hoveredPartId)?.name || 'part'}`, true);
+      }
+    } else if (state.pinchStartPoint && Math.hypot(point.x - state.pinchStartPoint.x, point.y - state.pinchStartPoint.y) > 0.035) {
       state.pinchMoved = true;
     }
+    const pinchHand = handedness(primaryIndex >= 0 ? primaryIndex : 0);
+    const isSpeedHand = !state.grabbedPartId && (engineMotion || soundEnabled) && pinchHand === speedHandPreference;
+    const isSoundVolumeHand = !state.grabbedPartId && soundEnabled && pinchHand !== speedHandPreference;
+    const pinchDeltaX = state.pinchStartPoint ? point.x - state.pinchStartPoint.x : 0;
+    const pinchDeltaY = state.pinchStartPoint ? point.y - state.pinchStartPoint.y : 0;
+    const verticalPinch = state.pinchMoved && Math.abs(pinchDeltaX) < 0.045 && Math.abs(pinchDeltaY) > 0.045;
+    if (isSoundVolumeHand && verticalPinch) state.soundVolumeGestureActive = true;
+    if (isSpeedHand && verticalPinch) state.speedGestureActive = true;
+    if (state.soundVolumeGestureActive) {
+      state.snapDisabled = true;
+      state.rotatePoint = null;
+      state.lastPinch = true;
+      setSoundVolume(state.soundStartVolume * 100 - pinchDeltaY * 200);
+      setGestureCue('sound', `${pinchHand.toLowerCase()} hand · sound ${Math.round(soundVolume * 100)}%`);
+      if (state.pinchMoved) completeGesturePractice('sound-volume');
+      return;
+    }
+    if (state.speedGestureActive) {
+      state.snapDisabled = true;
+      state.rotatePoint = null;
+      state.lastPinch = true;
+      throttle = THREE.MathUtils.clamp(state.speedStartThrottle - pinchDeltaY * 3.1, 0, 1);
+      setGestureCue('speed', `${speedHandPreference} hand · vertical pinch motion sets speed`);
+      if (state.pinchMoved) completeGesturePractice('speed');
+      return;
+    }
+    if (state.grabbedPartId) {
+      moveGrabbedPart(state, point, performance.now());
+      state.rotatePoint = null;
+      state.lastPinch = true;
+      setGestureCue('discard', state.throwQualified
+        ? 'Fling detected · release to toss this part out'
+        : 'Part grabbed · move toward an edge and flick to toss it');
+      return;
+    }
+    if (!engineMotion) throttle = 0;
     if (!state.lastPinch) {
       const bounds = canvas.getBoundingClientRect();
       const id = state.hoveredId || selectAt(bounds.left + point.x * bounds.width, bounds.top + point.y * bounds.height);
@@ -2568,52 +4762,74 @@ function processGestures(result, state) {
       else state.hoveredId = null;
     }
     if (state.rotatePoint) {
-      modelRoot.rotation.y += (point.x - state.rotatePoint.x) * 4.2;
-      modelRoot.rotation.x += (point.y - state.rotatePoint.y) * 2.1;
+      modelRoot.rotation.y += (point.x - state.rotatePoint.x) * 7.6;
+      modelRoot.rotation.x += (point.y - state.rotatePoint.y) * 5.0;
     }
     state.rotatePoint = point;
     state.lastPinch = true;
     setGestureCue('rotate', partDetailMode
       ? 'Pinch and move · turn ' + (components.find((item) => item.id === selectedId)?.name || 'the component')
       : 'Pinch and move · rotate the model');
+    if (state.pinchMoved) completeGesturePractice('rotate');
     return;
   }
 
   if (state.lastPinch) {
+    if (state.grabbedPartId) {
+      finishGrabbedPartGesture(state);
+      state.rotatePoint = null;
+      state.pinchStartTime = 0;
+      state.pinchStartPoint = null;
+      state.lastPinch = false;
+      state.snapDisabled = false;
+      state.pinchMoved = false;
+      return;
+    }
     state.rotatePoint = null;
     const elapsed = performance.now() - (state.pinchStartTime || 0);
     if (!state.snapDisabled && !state.pinchMoved && !state.hoveredId && !partDetailMode && elapsed <= 260 && performance.now() >= (state.motionCooldownUntil || 0)) {
       setMotion(!engineMotion);
+      completeGesturePractice('motion');
       state.motionCooldownUntil = performance.now() + 850;
       setGestureCue('motion', engineMotion ? 'Quick pinch · model running' : 'Quick pinch · model paused');
     }
     state.pinchStartTime = 0;
     state.pinchStartPoint = null;
+    state.speedGestureActive = false;
+    state.soundVolumeGestureActive = false;
   }
   state.lastPinch = false;
   state.snapDisabled = false;
   state.pinchMoved = false;
   if (!engineMotion || !pinches.some((value, index) => value && handedness(index) === speedHandPreference)) throttle = 0;
   if (label === 'Pointing_Up' || openPalm) {
-    placeCursor(false);
     const bounds = canvas.getBoundingClientRect();
     const candidate = selectAt(bounds.left + point.x * bounds.width, bounds.top + point.y * bounds.height, false);
     if (candidate && candidate === state.hoverCandidate) {
-      if (performance.now() - state.hoverCandidateSince > 140) {
+      if (performance.now() - state.hoverCandidateSince > 230) {
         state.hoveredId = candidate;
         if (selectedId !== candidate) { selectedId = candidate; updateSelection(); }
+        completeGesturePractice('inspect');
       }
     } else {
       state.hoverCandidate = candidate;
       state.hoverCandidateSince = performance.now();
       state.hoveredId = null;
     }
-    setGestureCue('inspect', state.hoveredId ? 'Part held · pinch to open details' : candidate ? 'Hold your open hand on a part' : 'Open your hand over a part, then pinch');
+    const targetPart = components.find((item) => item.id === state.hoveredId);
+    const candidatePart = components.find((item) => item.id === candidate);
+    const singleMeshNote = components.length === 1 ? ' · one mesh in this model' : '';
+    placeCursor(false, targetPart ? `PINCH · ${targetPart.name}${components.length === 1 ? ' · 1 mesh' : ''}` : '');
+    handCursor.classList.toggle('target', !!targetPart);
+    setGestureCue('inspect', targetPart
+      ? `Target locked · pinch and release to inspect ${targetPart.name}${singleMeshNote}`
+      : candidatePart ? `Hold aim on ${candidatePart.name} · target is locking` : 'Point at a part and hold until its name appears');
     return;
   }
   state.hoveredId = null;
   state.hoverCandidate = null;
-  handCursor.classList.remove('visible', 'pinch');
+  handCursor.classList.remove('visible', 'pinch', 'target', 'locked');
+  $('#handCursorLabel').textContent = '';
   if (hands.length > 1) setGestureCue('move', 'Pinch with both hands to move and zoom');
   else setGestureCue('', 'Pinch to rotate · open your hand over a part to inspect');
 }
@@ -2626,10 +4842,15 @@ function stopHandTracking(announce) {
     handTracking = null;
   }
   video.srcObject = null;
+  gesturePractice = null;
+  $('#gesturePracticeButton').textContent = 'Practice';
+  $('#gesturePracticeButton').classList.remove('active');
+  $('#gesturePracticeCard').classList.add('hidden');
   cameraBackdrop.classList.add('hidden');
   cameraLoading.classList.remove('ready');
   drawHands([]);
-  handCursor.classList.remove('visible', 'pinch');
+  handCursor.classList.remove('visible', 'pinch', 'target', 'locked');
+  $('#handCursorLabel').textContent = '';
   throttle = 0;
   if (soundEnabled) syncObjectSound();
   setGestureMode(false);
@@ -2664,9 +4885,12 @@ function recalibrateGestures() {
   state.snapDisabled = false;
   state.clutchSince = 0;
   state.clutchActive = false;
+  state.speedGestureActive = false;
+  state.speedStartThrottle = throttle;
   state.filteredHands.clear();
   state.pinchStates.clear();
-  handCursor.classList.remove('visible', 'pinch');
+  handCursor.classList.remove('visible', 'pinch', 'target', 'locked');
+  $('#handCursorLabel').textContent = '';
   setGestureCue('', 'Baseline reset · relax hands, then begin a new gesture');
   showToast('Gesture baseline reset');
 }
@@ -2740,24 +4964,49 @@ function createObjectManifest() {
       description: projectInfo?.notes || '',
       category: projectInfo?.category || 'imported',
       sound_key: projectInfo?.soundKey || inferSoundKey(projectInfo?.name || importedFile?.name || modelRoot.name),
-      model_source: importedFile ? 'imported-glb' : projectInfo?.generator || 'local-demo',
-      accuracy_note: projectInfo?.generator === 'gemini-research'
+      model_source: projectInfo?.assembly ? 'form-assembly' : projectInfo?.generator || (importedFile ? 'imported-glb' : 'local-demo'),
+      geometry_engine: projectInfo?.geometryEngine || 'Three.js',
+      geometry_validation: projectInfo?.geometryValidation || null,
+      asset_license: projectInfo?.assetLicense || '',
+      asset_credit: projectInfo?.assetCredit || '',
+      asset_id: projectInfo?.assetId || '',
+      reference_image: projectInfo?.referenceImageSource || null,
+      units: projectInfo?.units || '',
+      metres_per_unit: projectInfo?.metresPerUnit != null && Number.isFinite(Number(projectInfo.metresPerUnit)) ? Number(projectInfo.metresPerUnit) : null,
+      open_sound: openSoundAttribution,
+      accuracy_note: projectInfo?.generator === 'hunyuan3d-shape'
+        ? 'Hunyuan3D generated one shape mesh from a reference image. Textures, separate components, hidden interiors, and real-world dimensions are not verified.'
+        : projectInfo?.generator === 'gemini-sculta'
+          ? 'Sculta checked the generated solids for watertight topology. Component layout and dimensions are illustrative and are not verified engineering data.'
+          : projectInfo?.anatomy === 'human-heart'
+            ? 'Educational anterior cutaway based on standard heart anatomy references. Major chambers, valves, vessels, and circulation are shown; proportions, minor anatomy, and patient variation are illustrative. Not for diagnosis.'
+        : projectInfo?.generator === 'gemini-research'
         ? 'Research-backed labels with illustrative primitive geometry; verify each part before engineering use.'
+        : projectInfo?.generator === 'source-assembly'
+          ? `${projectInfo.sourceAccuracyNote ? `${projectInfo.sourceAccuracyNote} ` : ''}Geometry and metadata were supplied with the source files; FORM has not independently verified dimensions, attribution, or engineering accuracy.`
         : importedFile ? 'Imported geometry as supplied; source dimensions and part meanings may be unknown.' : 'Illustrative procedural geometry.',
       citations: projectInfo?.sources || [],
+      ...(projectInfo?.assembly ? { assembly: projectInfo.assembly, explode_units: 'model', accuracy_note: projectInfo.sourceAccuracyNote } : {}),
     },
     parts: components.map((part) => {
       const group = geometryById.get(part.id);
       return {
         id: part.id,
         mesh_name: part.name,
+        node_path: '',
+        system: part.system || '',
+        parent: part.parent || '',
         summary: part.description || '',
+        evidence: part.evidence || [],
         anchor_local: part.home?.toArray() || (group ? group.position.toArray() : [0, 0, 0]),
         explode_vector: part.explode?.toArray() || [0, 0, 0],
         role: part.description || 'Imported mesh; role not verified.',
         specs: { dimensions: part.dimensions || 'unknown', materials: part.materials || 'unknown', accuracy: part.accuracy || 'unknown' },
         sound_key: part.soundKey || 'ambient',
         sources: part.sources || [],
+        provenance: part.provenance || (projectInfo?.generator === 'source-assembly' ? 'source metadata supplied; not independently verified' : 'FORM study metadata'),
+        hidden: !!part.userHidden,
+        user_color: part.customColor || null,
       };
     }),
   };
@@ -2792,14 +5041,18 @@ function exportResearchSheet() {
 
 async function exportGlb() {
   const exportRoot = modelRoot.clone(true);
+  const hiddenIds = new Set(components.filter((part) => part.userHidden).map((part) => part.id));
   const hologramObjects = [];
   exportRoot.traverse((object) => {
     if (object.userData.isHologramPoint || object.userData.isHologramShell) hologramObjects.push(object);
+    else if (object.userData.componentId) object.visible = !hiddenIds.has(object.userData.componentId);
     else object.visible = true;
   });
   for (const object of hologramObjects) object.parent?.remove(object);
+  restoreRealScale(exportRoot);
   try {
-    const data = await new GLTFExporter().parseAsync(exportRoot, { binary: true, onlyVisible: true });
+    const animations = modelActions.map((action) => action.getClip()).filter(Boolean);
+    const data = await new GLTFExporter().parseAsync(exportRoot, { binary: true, onlyVisible: true, animations });
     downloadBlob(new Blob([data], { type: 'model/gltf-binary' }), exportFilename('glb'));
     showToast('GLB model exported');
   } catch (error) {
@@ -2830,7 +5083,7 @@ function drawGestureOverlay(context, width, height) {
 
 function drawViewportCanvas(context, source, width, height) {
   context.save();
-  context.filter = hologramEnabled ? 'none' : 'grayscale(1) contrast(1.08)';
+  context.filter = hologramEnabled ? 'none' : experience.classList.contains('colored-model') ? 'contrast(1.08)' : 'grayscale(1) contrast(1.08)';
   context.drawImage(source, 0, 0, width, height);
   context.restore();
 }
@@ -2851,6 +5104,176 @@ function renderClipFrame(now) {
     clipContext.fillRect(0, 0, clipCanvas.width, clipCanvas.height);
   }
   drawViewportCanvas(clipContext, source, clipCanvas.width, clipCanvas.height);
+  if (explainerVideoState?.caption) {
+    const scale = clipCanvas.width / 1200;
+    const paddingX = 22 * scale;
+    const boxHeight = 104 * scale;
+    const boxY = clipCanvas.height - boxHeight - 18 * scale;
+    clipContext.fillStyle = 'rgba(4,9,11,.82)';
+    clipContext.fillRect(18 * scale, boxY, clipCanvas.width - 36 * scale, boxHeight);
+    clipContext.strokeStyle = 'rgba(207,239,223,.55)';
+    clipContext.lineWidth = Math.max(1, scale);
+    clipContext.strokeRect(18 * scale, boxY, clipCanvas.width - 36 * scale, boxHeight);
+    clipContext.textAlign = 'left';
+    clipContext.textBaseline = 'top';
+    clipContext.fillStyle = '#a6e2c6';
+    clipContext.font = `600 ${Math.max(10, 15 * scale)}px sans-serif`;
+    clipContext.fillText(explainerVideoState.captionTitle || 'OBJECT STUDY', paddingX + 18 * scale, boxY + 14 * scale);
+    clipContext.fillStyle = '#f4f6f4';
+    clipContext.font = `${Math.max(11, 17 * scale)}px sans-serif`;
+    const maxWidth = clipCanvas.width - 2 * (paddingX + 18 * scale);
+    const words = explainerVideoState.caption.split(/\s+/);
+    let line = '';
+    let lineY = boxY + 43 * scale;
+    for (const word of words) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (clipContext.measureText(candidate).width > maxWidth && line) {
+        clipContext.fillText(line, paddingX + 18 * scale, lineY);
+        line = word;
+        lineY += 23 * scale;
+        if (lineY > boxY + boxHeight - 21 * scale) break;
+      } else line = candidate;
+    }
+    if (line && lineY <= boxY + boxHeight - 18 * scale) clipContext.fillText(line, paddingX + 18 * scale, lineY);
+  }
+}
+
+function updateExplainerPresentation(now) {
+  if (!explainerVideoState) return;
+  const elapsed = Math.max(0, now - explainerVideoState.startedAt);
+  const duration = Math.max(4000, explainerVideoState.durationMs || 30000);
+  const focus = explainerVideoState.focusParts;
+  const stepSize = duration / (focus.length + 2);
+  const step = Math.min(focus.length + 1, Math.floor(elapsed / stepSize));
+  if (step !== explainerVideoState.step) {
+    explainerVideoState.step = step;
+    if (step === focus.length + 1) {
+      setExploded(components.length > 1);
+      explainerVideoState.captionTitle = 'HOW THE PARTS FIT';
+      explainerVideoState.caption = 'Exploded view · each part has an individual name, system, function and evidence notes.';
+    } else if (step > 0) {
+      const part = focus[step - 1];
+      selectedId = part.id;
+      updateSelection();
+      explainerVideoState.captionTitle = part.system || 'COMPONENT DETAIL';
+      explainerVideoState.caption = `${part.name} · ${part.description || 'Select this part to inspect its notes.'}`.slice(0, 260);
+    } else {
+      setExploded(false);
+      explainerVideoState.captionTitle = projectInfo?.name || 'OBJECT STUDY';
+      explainerVideoState.caption = 'Overview · rotate the model to inspect its overall form.';
+    }
+  }
+}
+
+function finishExplainerVideo() {
+  if (clipNarrationSource) {
+    try { clipNarrationSource.stop(); } catch (error) { /* already ended */ }
+    clipNarrationSource.disconnect();
+    clipNarrationSource = null;
+  }
+  if (clipRecorder?.state === 'recording') clipRecorder.stop();
+  $('#explainerVideoButton').classList.remove('active');
+  $('#explainerVideoButton').querySelector('span').textContent = 'Make explainer video';
+}
+
+async function createExplainerVideo() {
+  if (clipRecorder?.state === 'recording') {
+    finishExplainerVideo();
+    return;
+  }
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+    showToast('Video recording is not available in this browser.', true);
+    return;
+  }
+  const AudioContextType = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextType) {
+    showToast('Narrated video requires browser audio support.', true);
+    return;
+  }
+  const name = projectInfo?.name || modelRoot.name || 'object';
+  const summary = projectAnalysis?.summary || projectInfo?.notes || 'This study is ready for interactive inspection.';
+  const partNames = components.slice(0, 4).map((part) => part.name).join(', ');
+  const caveat = projectInfo?.generator === 'gemini-sculta'
+    ? 'The geometry is an illustrative assembly; source evidence and inferred details are labeled separately.'
+    : projectInfo?.generator === 'hunyuan3d-shape'
+      ? 'This is one image-conditioned shape mesh; internal components and hidden geometry are not verified.'
+      : 'Review the model source and its accuracy notes before relying on measurements.';
+  const narration = `Welcome to the ${name} object study. ${summary} We will inspect ${partNames || 'the main components'} one by one, then view how the assembly fits together. ${caveat}`.replace(/\s+/g, ' ').slice(0, 510);
+  const button = $('#explainerVideoButton');
+  button.disabled = true;
+  button.querySelector('span').textContent = 'Preparing narration…';
+  try {
+    clipNarrationContext = new AudioContextType();
+    await clipNarrationContext.resume();
+    const response = await fetch('/api/speech', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: narration }),
+    });
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      throw new Error(detail.detail || 'Natural narration is not available right now.');
+    }
+    const audioData = await response.arrayBuffer();
+    const audioBuffer = await clipNarrationContext.decodeAudioData(audioData.slice(0));
+    const destination = clipNarrationContext.createMediaStreamDestination();
+    clipNarrationSource = clipNarrationContext.createBufferSource();
+    clipNarrationSource.buffer = audioBuffer;
+    clipNarrationSource.connect(destination);
+    const clipSource = pepperGhostEnabled ? pepperCanvas : canvas;
+    clipCanvas.width = clipSource.width;
+    clipCanvas.height = clipSource.height;
+    const videoStream = clipCanvas.captureStream(30);
+    const combinedStream = new MediaStream([...videoStream.getVideoTracks(), ...destination.stream.getAudioTracks()]);
+    const mimeType = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+      .find((type) => MediaRecorder.isTypeSupported(type));
+    clipChunks = [];
+    clipRecorder = new MediaRecorder(combinedStream, mimeType ? { mimeType } : undefined);
+    const oldState = { selectedId, exploded, engineMotion, rotation: modelRoot.rotation.clone() };
+    const focusParts = components.slice(0, 4);
+    explainerVideoState = {
+      startedAt: performance.now(), durationMs: audioBuffer.duration * 1000, focusParts, step: -1,
+      captionTitle: name, caption: 'Overview · rotate the model to inspect its overall form.', oldState,
+    };
+    clipRecorder.ondataavailable = (event) => { if (event.data.size) clipChunks.push(event.data); };
+    clipRecorder.onstop = () => {
+      const wasExplainer = !!explainerVideoState;
+      const prior = explainerVideoState?.oldState;
+      if (prior) {
+        setExploded(prior.exploded);
+        setMotion(prior.engineMotion);
+        modelRoot.rotation.copy(prior.rotation);
+        selectedId = prior.selectedId;
+        updateSelection();
+      }
+      explainerVideoState = null;
+      if (clipChunks.length) downloadBlob(new Blob(clipChunks, { type: 'video/webm' }), exportFilename(wasExplainer ? 'explainer.webm' : 'webm'));
+      clipChunks = [];
+      combinedStream.getTracks().forEach((track) => track.stop());
+      if (clipNarrationContext) clipNarrationContext.close().catch(() => {});
+      clipNarrationContext = null;
+      showToast(wasExplainer ? 'Narrated object explainer saved' : '3D clip saved');
+      button.disabled = !projectInfo && !importedFile;
+      button.classList.remove('active');
+      button.querySelector('span').textContent = 'Make explainer video';
+    };
+    clipNarrationSource.onended = finishExplainerVideo;
+    setMotion(true);
+    clipRecorder.start(250);
+    button.disabled = false;
+    updateExplainerPresentation(performance.now());
+    clipNarrationSource.start();
+    button.classList.add('active');
+    button.querySelector('span').textContent = 'Stop explainer video';
+    showToast('Recording narrated object walkthrough · stop when ready');
+  } catch (error) {
+    explainerVideoState = null;
+    if (clipNarrationContext) clipNarrationContext.close().catch(() => {});
+    clipNarrationContext = null;
+    button.disabled = false;
+    button.querySelector('span').textContent = 'Make explainer video';
+    showToast(error.message || 'Could not create the narrated video.', true);
+  }
 }
 
 function captureScreenshot() {
@@ -2877,7 +5300,8 @@ function captureScreenshot() {
 function toggleClipRecording() {
   const button = $('#recordClipButton');
   if (clipRecorder?.state === 'recording') {
-    clipRecorder.stop();
+    if (explainerVideoState) finishExplainerVideo();
+    else clipRecorder.stop();
     button.classList.remove('active');
     button.querySelector('span').textContent = 'Record clip';
     return;
@@ -2963,12 +5387,7 @@ function askPartByVoice() {
         link.href = sourceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = source.title;
         answer.append(link);
       }
-      if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
-        window.speechSynthesis.cancel();
-        const spoken = new SpeechSynthesisUtterance(data.answer);
-        spoken.rate = 1;
-        window.speechSynthesis.speak(spoken);
-      }
+      speakVoice(data.answer);
     } catch (error) {
       if (error.name !== 'AbortError') $('#partAnswer').textContent = error.message || 'Could not answer this question.';
     } finally {
@@ -3006,8 +5425,380 @@ function stopPartQuestion() {
   }
 }
 
+function scheduleVoiceRestart() {
+  if (!voiceModeActive || voiceSpeaking || !voiceRecognizer) return;
+  clearTimeout(voiceRestartTimer);
+  const recognizer = voiceRecognizer;
+  voiceRestartTimer = setTimeout(() => {
+    if (!voiceModeActive || voiceSpeaking || voiceRecognizer !== recognizer) return;
+    try { recognizer.start(); } catch (error) { /* The browser may still be closing the prior capture. */ }
+  }, 420);
+}
+function chooseNaturalBrowserVoice() {
+  const voices = window.speechSynthesis?.getVoices?.() || [];
+  const language = (navigator.language || 'en-US').toLowerCase();
+  const localScore = (voice) => voice.lang?.toLowerCase().startsWith(language.split('-')[0]) ? 30 : 0;
+  const qualityScore = (voice) => /natural|neural|samantha|ava|alloy|google|microsoft|aria|jenny|serena/i.test(voice.name) ? 25 : 0;
+  const onlineScore = (voice) => voice.localService === false ? 8 : 0;
+  return voices
+    .filter((voice) => voice.lang?.toLowerCase().startsWith(language.split('-')[0]))
+    .sort((a, b) => (localScore(b) + qualityScore(b) + onlineScore(b)) - (localScore(a) + qualityScore(a) + onlineScore(a)))[0]
+    || voices.find((voice) => voice.default)
+    || null;
+}
+
+function finishVoicePlayback(requestId) {
+  if (requestId !== voiceSpeechRequestId) return;
+  voiceSpeaking = false;
+  if (voiceAudio) {
+    voiceAudio.onended = null;
+    voiceAudio.onerror = null;
+    voiceAudio = null;
+  }
+  if (voiceAudioUrl) {
+    URL.revokeObjectURL(voiceAudioUrl);
+    voiceAudioUrl = null;
+  }
+  scheduleVoiceRestart();
+}
+
+function stopVoicePlayback() {
+  voiceSpeechRequestId += 1;
+  voiceSpeechController?.abort();
+  voiceSpeechController = null;
+  if (voiceAudio) {
+    voiceAudio.pause();
+    voiceAudio.removeAttribute('src');
+    voiceAudio.load();
+    voiceAudio = null;
+  }
+  if (voiceAudioUrl) URL.revokeObjectURL(voiceAudioUrl);
+  voiceAudioUrl = null;
+  window.speechSynthesis?.cancel();
+  voiceSpeaking = false;
+}
+
+function playBrowserVoice(message, requestId) {
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+    showToast(message);
+    finishVoicePlayback(requestId);
+    return;
+  }
+  const utterance = new SpeechSynthesisUtterance(message);
+  utterance.voice = chooseNaturalBrowserVoice();
+  utterance.rate = 0.96;
+  utterance.pitch = 1.02;
+  utterance.volume = 1;
+  utterance.onend = () => finishVoicePlayback(requestId);
+  utterance.onerror = () => finishVoicePlayback(requestId);
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(utterance);
+}
+
+async function speakVoice(text) {
+  const message = String(text || '').trim().slice(0, 520);
+  if (!message) return;
+  stopVoicePlayback();
+  const requestId = voiceSpeechRequestId;
+  if (voiceModeActive && voiceRecognizer) {
+    voiceSpeaking = true;
+    try { voiceRecognizer.stop(); } catch (error) { /* Already stopped between recognition turns. */ }
+  }
+  const controller = new AbortController();
+  voiceSpeechController = controller;
+  const timeout = setTimeout(() => controller.abort(), 8500);
+  try {
+    const response = await fetch('/api/speech', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: message }),
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error('Natural voice unavailable.');
+    const blob = await response.blob();
+    if (!blob.size || requestId !== voiceSpeechRequestId) throw new Error('Speech playback was cancelled.');
+    voiceAudioUrl = URL.createObjectURL(blob);
+    voiceAudio = new Audio(voiceAudioUrl);
+    voiceAudio.preload = 'auto';
+    voiceAudio.onended = () => finishVoicePlayback(requestId);
+    voiceAudio.onerror = () => {
+      if (requestId === voiceSpeechRequestId) playBrowserVoice(message, requestId);
+    };
+    await voiceAudio.play();
+  } catch (error) {
+    if (requestId === voiceSpeechRequestId) playBrowserVoice(message, requestId);
+  } finally {
+    clearTimeout(timeout);
+    if (voiceSpeechController === controller) voiceSpeechController = null;
+  }
+}
+function voiceTargetParts(text) {
+  if (/\b(all|all parts|everything|whole object|whole model|all of it)\b/.test(text)) return [...components];
+  const part = findPartByVoiceText(text);
+  return part ? [part] : [];
+}
+function voiceColorIn(text) {
+  const names = Object.keys(voiceColors).sort((a, b) => b.length - a.length);
+  for (const name of names) if (new RegExp(`\\b${name}\\b`).test(text)) return name === 'grey' ? 'gray' : name;
+  return null;
+}
+async function askVoiceQuestion(question) {
+  const part = selectedPart();
+  if (!part) {
+    speakVoice('Select a part first, then ask me about it.');
+    return;
+  }
+  try {
+    const response = await fetch('/api/ask', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        object_name: projectInfo?.name || modelRoot.name,
+        object_summary: projectAnalysis?.summary || projectInfo?.notes || '',
+        part_name: part.name,
+        part_description: part.description || '',
+        question,
+      }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || 'Voice research is unavailable.');
+    speakVoice(data.answer || 'I could not find an answer for that part.');
+  } catch (error) {
+    speakVoice(`${part.name}. ${part.description || 'Part details are unavailable.'} Voice research could not connect.`);
+  }
+}
+async function addVoicePart(transcript) {
+  const target = selectedPart();
+  if (!target) return { ok: false, message: 'Select a part first so I know where to add the detail.' };
+  if (partDetailMode) closePartView();
+  const phrase = String(transcript || '').toLowerCase()
+    .replace(/^.*?\b(?:add|attach|place|put)\b/, '')
+    .replace(/\b(?:a|an|the|to|onto|on|this|that|it|model|object|near|next|selected|part|please)\b/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+  const name = phrase && phrase !== 'something' ? phrase.slice(0, 48) : 'added detail';
+  const shapeRules = [
+    [['gear', 'cog'], 'gear'], [['ring', 'loop'], 'torus'], [['pipe', 'tube', 'cable', 'wire', 'hose'], 'pipe'],
+    [['sphere', 'ball', 'lens', 'sensor'], 'sphere'], [['cone'], 'cone'], [['cylinder', 'bolt', 'screw', 'pin', 'knob', 'button'], 'cylinder'],
+  ];
+  const geometry = shapeRules.find(([words]) => words.some((word) => name.includes(word)))?.[1] || 'box';
+  const partGroup = geometryById.get(target.id);
+  const parent = projectInfo?.scultaRoot || partGroup?.parent || modelRoot;
+  parent.updateWorldMatrix(true, false);
+  const worldScale = parent.getWorldScale(new THREE.Vector3());
+  const scale = Math.max(0.001, (Math.abs(worldScale.x) + Math.abs(worldScale.y) + Math.abs(worldScale.z)) / 3);
+  const targetLocal = partGroup?.position.clone() || new THREE.Vector3();
+  const offset = new THREE.Vector3(0.13, 0.12, 0.11);
+  const sizeByGeometry = {
+    box: [0.17, 0.09, 0.12], sphere: [0.09, 0.09, 0.09], cylinder: [0.07, 0.12, 0.07],
+    cone: [0.1, 0.14, 0.1], torus: [0.14, 0.14, 0.035], pipe: [0.045, 0.2, 0.045], gear: [0.13, 0.05, 0.13],
+  };
+  const material = /rubber|tire|tyre|grip|seal/.test(name) ? 'rubber'
+    : /glass|lens|screen/.test(name) ? 'glass'
+      : /panel|paint|cover|shell/.test(name) ? 'painted-metal' : 'bright-metal';
+  const item = {
+    name: name.replace(/^./, (character) => character.toUpperCase()),
+    description: 'Small user-added Sculta detail placed near the selected component. Its geometry is illustrative.',
+    geometry,
+    position: [0, 0, 0],
+    dimensions: sizeByGeometry[geometry].map((value) => value / scale),
+    rotation: [0, 0, 0],
+    material,
+    confidence: 0.35,
+    provenance: 'illustrative',
+    sound_key: projectInfo?.soundKey || 'ambient',
+  };
+  const asset = await createScultaAssembly({ components: [item] });
+  const gltf = await parseGeneratedGlb(asset.bytes);
+  let node = null;
+  gltf.scene.traverse((object) => { if (!node && object.name === asset.parts[0].nodeName) node = object; });
+  node ||= gltf.scene.children.find((object) => object.isMesh || object.children.length) || gltf.scene;
+  if (!node) throw new Error('Sculta could not create that added detail.');
+  node.name = item.name;
+  node.position.copy(targetLocal).add(offset);
+  parent.add(node);
+  parent.updateMatrixWorld(true);
+  const center = new THREE.Box3().setFromObject(parent).getCenter(new THREE.Vector3());
+  addImportedPart(node, components.length, parent, scale, center);
+  const added = components[components.length - 1];
+  added.name = item.name;
+  added.description = item.description;
+  added.source = 'Voice-added Sculta component';
+  added.dimensions = 'Illustrative edit scale';
+  added.materials = 'Sculta PBR study material';
+  added.accuracy = 'User-added geometry · not source-verified';
+  added.soundKey = item.sound_key;
+  added.sources = [];
+  const addedGroup = geometryById.get(added.id);
+  if (addedGroup) addedGroup.name = added.name;
+  pushEditUndo(() => {
+    addedGroup?.removeFromParent();
+    geometryById.delete(added.id);
+    const index = components.findIndex((part) => part.id === added.id);
+    if (index >= 0) components.splice(index, 1);
+    if (selectedId === added.id) selectedId = target.id;
+    updatePartCount();
+    updateSelection();
+  });
+  selectedId = added.id;
+  updatePartCount();
+  updateSelection();
+  if (voiceColorIn(transcript)) setPartsColor([added], voiceColorIn(transcript));
+  return { ok: true, message: `${added.name} added near ${target.name}.` };
+}
+async function handleVoiceCommand(transcript) {
+  const text = String(transcript || '').toLowerCase().replace(/[^a-z0-9\s-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!text) return;
+  if (/\b(stop voice|stop listening|turn voice off)\b/.test(text)) { stopVoiceMode(); return; }
+  if (/\b(undo|undo that|undo last edit)\b/.test(text)) {
+    speakVoice(undoLastEdit() ? 'Undone.' : 'There is no part edit to undo.');
+    return;
+  }
+  if (/\b(show all|restore all|show everything|bring everything back)\b/.test(text)) {
+    const changed = setAllPartsVisible(true);
+    speakVoice(changed ? 'All parts are visible again.' : 'All parts are already visible.');
+    return;
+  }
+  const colorName = voiceColorIn(text);
+  if (colorName && /\b(make|paint|set|turn|change|color|colour)\b/.test(text)) {
+    const targets = voiceTargetParts(text);
+    const changed = setPartsColor(targets, colorName);
+    speakVoice(changed ? `${targets.length > 1 ? 'Parts' : targets[0].name} changed to ${colorName}.` : 'Select a model part before changing its color.');
+    return;
+  }
+  if (/\b(reset colors|restore original colors|default colors)\b/.test(text)) {
+    const targets = /\b(all|everything|whole model|whole object)\b/.test(text) || text === 'reset colors' || text === 'default colors'
+      ? [...components]
+      : voiceTargetParts(text);
+    const changed = targets.map(resetPartColor).some(Boolean);
+    speakVoice(changed ? 'Original part colors restored.' : 'There are no changed colors to reset.');
+    return;
+  }
+  if (/\b(hide|remove|delete)\b/.test(text)) {
+    const targets = voiceTargetParts(text);
+    const changed = targets.map((part) => setPartVisible(part, false)).some(Boolean);
+    speakVoice(changed ? `${targets.length > 1 ? 'Parts' : targets[0].name} hidden. Say show all or undo to restore it.` : 'Choose a part to hide.');
+    return;
+  }
+  if (/\b(show|restore|unhide)\b/.test(text)) {
+    const targets = voiceTargetParts(text);
+    const changed = targets.map((part) => setPartVisible(part, true)).some(Boolean);
+    speakVoice(changed ? `${targets.length > 1 ? 'Parts' : targets[0].name} shown.` : 'That part is already visible.');
+    return;
+  }
+  if (/\b(add|attach|place|put)\b/.test(text)) {
+    try {
+      const result = await addVoicePart(text);
+      speakVoice(result.message);
+    } catch (error) {
+      speakVoice(error.message || 'Sculta could not add that part.');
+    }
+    return;
+  }
+  if (/\b(select|inspect|focus on|open)\b/.test(text)) {
+    const part = findPartByVoiceText(text, false);
+    if (!part) { speakVoice('I could not match that part name. Try the Parts list.'); return; }
+    if (part.userHidden) setPartVisible(part, true);
+    openPartView(part.id);
+    speakVoice(`${part.name} selected.`);
+    return;
+  }
+  if (/\b(brighter|brightness up|increase brightness|brighten)\b/.test(text)) {
+    setBrightness(sceneBrightness + 0.12);
+    speakVoice('Brightness increased.');
+    return;
+  }
+  if (/\b(dimmer|brightness down|decrease brightness|dim it)\b/.test(text)) {
+    setBrightness(sceneBrightness - 0.12);
+    speakVoice('Brightness decreased.');
+    return;
+  }
+  if (/\b(explode|separate parts)\b/.test(text)) { setExploded(true); speakVoice('Parts separated.'); return; }
+  if (/\b(assemble|put it together|close parts)\b/.test(text)) { setExploded(false); speakVoice('Assembly restored.'); return; }
+  if (/\b(recenter|center the model|reset view|frame the model)\b/.test(text)) { recenterView(); speakVoice('View recentered.'); return; }
+  if (/\b(mute|sound off|stop sound)\b/.test(text)) { setSoundEnabled(false, 'Object sound off'); speakVoice('Sound off.'); return; }
+  if (/\b(unmute|sound on|play sound)\b/.test(text)) { setSoundEnabled(true, 'Object sound on'); speakVoice('Sound on.'); return; }
+  if (/\b(pause|stop motion|pause model)\b/.test(text)) { setMotion(false); speakVoice('Model paused.'); return; }
+  if (/\b(resume|run model|play model|start motion)\b/.test(text)) { setMotion(true); speakVoice('Model running.'); return; }
+  if (/\b(hologram on|show hologram)\b/.test(text)) { setHologram(true); speakVoice('Hologram on.'); return; }
+  if (/\b(hologram off|solid view)\b/.test(text)) { setHologram(false); speakVoice('Solid view.'); return; }
+  if (/\b(x ray on|xray on)\b/.test(text)) { setXray(true); speakVoice('X ray view on.'); return; }
+  if (/\b(x ray off|xray off)\b/.test(text)) { setXray(false); speakVoice('X ray view off.'); return; }
+  if (/\b(what is|explain|tell me about|how does|how do|why does|describe)\b/.test(text)) {
+    await askVoiceQuestion(transcript);
+    return;
+  }
+  showToast('Try “make this blue”, “hide this”, “show all”, “undo”, or “brighter”.');
+}
+function stopVoiceMode() {
+  voiceModeActive = false;
+  clearTimeout(voiceRestartTimer);
+  const recognizer = voiceRecognizer;
+  voiceRecognizer = null;
+  if (recognizer) { try { recognizer.stop(); } catch (error) { /* Already stopped. */ } }
+  stopVoicePlayback();
+  const button = $('#voiceModeButton');
+  if (button) {
+    button.classList.remove('active');
+    button.setAttribute('aria-label', 'Start voice mode');
+    button.setAttribute('aria-pressed', 'false');
+    button.title = 'Start voice mode';
+    button.querySelector('span').textContent = 'Voice';
+  }
+}
+function startVoiceMode() {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition) { showToast('Voice mode needs speech recognition; use Chrome or Edge.', true); return; }
+  const recognition = new Recognition();
+  recognition.lang = navigator.language || 'en-US';
+  recognition.continuous = true;
+  recognition.interimResults = false;
+  voiceRecognizer = recognition;
+  voiceModeActive = true;
+  voiceSpeaking = false;
+  recognition.onresult = (event) => {
+    for (let index = event.resultIndex; index < event.results.length; index++) {
+      if (event.results[index].isFinal) {
+        const transcript = event.results[index][0]?.transcript || '';
+        voiceCommandQueue = voiceCommandQueue.then(() => handleVoiceCommand(transcript)).catch((error) => {
+          speakVoice(error.message || 'I could not complete that voice command.');
+        });
+      }
+    }
+  };
+  recognition.onerror = (event) => {
+    if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+      stopVoiceMode();
+      showToast('Microphone permission was denied.', true);
+    } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+      showToast('Voice recognition paused · tap Voice to retry.', true);
+      stopVoiceMode();
+    }
+  };
+  recognition.onend = scheduleVoiceRestart;
+  try {
+    recognition.start();
+    const button = $('#voiceModeButton');
+    button.classList.add('active');
+    button.setAttribute('aria-label', 'Stop voice mode');
+    button.setAttribute('aria-pressed', 'true');
+    button.title = 'Stop voice mode';
+    button.querySelector('span').textContent = 'Listening';
+    showToast('Voice on · try “make this blue”, “hide this”, or “add a bolt”');
+  } catch (error) {
+    stopVoiceMode();
+    showToast('Could not start voice recognition.', true);
+  }
+}
+
 function resetExperience() {
-  if (projectAwaitingModel) { returnToDemo(); return; }
+  if (projectAwaitingModel) {
+    controls.target.set(0, 0, 0);
+    camera.position.set(5.2, 3.1, 6.2);
+    controls.update();
+    $('#partsDrawer').classList.add('hidden');
+    setModelReady(false);
+    updateStatus('Workspace ready', 'Describe an object to begin');
+    return;
+  }
   closePartView();
   if (importedFile || projectInfo?.generator) {
     modelRoot.rotation.set(0, 0, 0);
@@ -3015,12 +5806,6 @@ function resetExperience() {
       const group = geometryById.get(item.id);
       if (group) group.position.copy(item.home);
     }
-  } else {
-    buildV8();
-    $('#sceneTitle').innerHTML = 'V8 <span>ENGINE</span>';
-    $('#sceneTitle').dataset.imported = '';
-    $('#sceneType').textContent = '3D MODEL';
-    $('#sceneSubtitle').textContent = 'Pinch to rotate · two hands to move and scale';
   }
   exploded = false;
   explosionAmount = 0;
@@ -3039,6 +5824,25 @@ function resetExperience() {
   updateStatus('Model ready', 'View reset · Space');
 }
 
+function syncFullscreenButton() {
+  const button = $('#fullScreenButton');
+  if (!button) return;
+  const active = !!document.fullscreenElement;
+  button.setAttribute('aria-pressed', String(active));
+  button.querySelector('span:nth-child(2)').textContent = active ? 'Exit full screen' : 'Enter full screen';
+}
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch (error) {
+    showToast('Full screen is not available in this browser window.', true);
+  }
+  syncFullscreenButton();
+}
+document.addEventListener('fullscreenchange', syncFullscreenButton);
+
+setGestureCameraLayout(gestureCameraLayout);
 $('#gestureButton').addEventListener('click', async () => {
   if (handTracking) { stopHandTracking(true); return; }
   try { await startHandTracking(); }
@@ -3047,18 +5851,49 @@ $('#gestureButton').addEventListener('click', async () => {
 $('#exitGestureButton').addEventListener('click', () => stopHandTracking(true));
 $('#recenterButton').addEventListener('click', recenterView);
 $('#calibrateButton').addEventListener('click', recalibrateGestures);
+$('#gesturePracticeButton').addEventListener('click', toggleGesturePractice);
+$('#gestureMoreButton').addEventListener('click', (event) => {
+  const button = event.currentTarget;
+  const guides = $('#advancedGestureGuides');
+  const expanded = button.getAttribute('aria-expanded') === 'true';
+  button.setAttribute('aria-expanded', String(!expanded));
+  guides.classList.toggle('hidden', expanded);
+  button.innerHTML = expanded ? 'More gestures <span>＋</span>' : 'Fewer gestures <span>−</span>';
+});
+$('#gestureCameraFull').addEventListener('click', () => setGestureCameraLayout('full'));
+$('#gestureCameraSide').addEventListener('click', () => setGestureCameraLayout('side'));
+$('#practiceSkipButton').addEventListener('click', skipGesturePracticeStep);
+$('#voiceModeButton').addEventListener('click', () => voiceModeActive ? stopVoiceMode() : startVoiceMode());
 $('#explodeButton').addEventListener('click', () => setExploded(!exploded));
 $('#hologramButton').addEventListener('click', () => setHologram());
 $('#motionButton').addEventListener('click', () => setMotion(!engineMotion));
 $('#xrayButton').addEventListener('click', () => setXray());
 $('#soundButton').addEventListener('click', toggleSound);
+$('#soundVolumeSlider').addEventListener('input', (event) => setSoundVolume(event.target.value));
+$('#openSoundSearchButton').addEventListener('click', () => {
+  const panel = $('#openSoundPanel');
+  const open = panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', !open);
+  if (open) {
+    const input = $('#objectSoundSearchInput');
+    if (!input.value) input.value = [projectInfo?.name, soundProfileForObject().label].filter(Boolean).join(' ');
+    searchOpenSounds();
+  }
+});
+$('#objectSoundSearchInput').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') { event.preventDefault(); searchOpenSounds(); }
+});
+$('#searchOpenSoundButton').addEventListener('click', searchOpenSounds);
 $('#customSoundButton').addEventListener('click', () => $('#soundFileInput').click());
 $('#partsButton').addEventListener('click', () => {
   const open = $('#partsDrawer').classList.contains('hidden');
+  if (open) $('#savedModelsDrawer').classList.add('hidden');
   $('#partsDrawer').classList.toggle('hidden', !open);
   if (open) { renderPartsDrawer(); $('#partSearchInput').focus(); }
 });
 $('#closePartsButton').addEventListener('click', () => $('#partsDrawer').classList.add('hidden'));
+$('#sidebarSavedModelsButton').addEventListener('click', () => openSavedModelsDrawer());
+$('#closeSavedModelsButton').addEventListener('click', () => $('#savedModelsDrawer').classList.add('hidden'));
 $('#partSearchInput').addEventListener('input', renderPartsDrawer);
 $('#handPreferenceButton').addEventListener('click', () => {
   speedHandPreference = speedHandPreference === 'Left' ? 'Right' : 'Left';
@@ -3068,18 +5903,29 @@ $('#handPreferenceButton').addEventListener('click', () => {
 });
 $('#pepperGhostButton').addEventListener('click', () => togglePepperGhost());
 $('#qualityButton').addEventListener('click', setQuality);
+$('#saveModelButton').addEventListener('click', () => saveCurrentModel());
 $('#exportGlbButton').addEventListener('click', exportGlb);
 $('#exportManifestButton').addEventListener('click', exportManifest);
 $('#screenshotButton').addEventListener('click', captureScreenshot);
 $('#recordClipButton').addEventListener('click', toggleClipRecording);
+$('#explainerVideoButton').addEventListener('click', createExplainerVideo);
 $('#exportResearchSheetButton').addEventListener('click', exportResearchSheet);
 $('#askPartButton').addEventListener('click', askPartByVoice);
+$('#sidebarCreateButton').addEventListener('click', openProjectDialog);
+$('#sidebarPartsButton').addEventListener('click', () => $('#partsButton').click());
+$('#sidebarGestureButton').addEventListener('click', () => $('#gestureButton').click());
+$('#sidebarGuideButton').addEventListener('click', () => $('#howButton').click());
+$('#sidebarImportButton').addEventListener('click', () => $('#importModelButton').click());
+$('#checkHunyuanButton').addEventListener('click', checkGenerationEngines);
+$('#sidebarSampleButton').addEventListener('click', loadV8Sample);
+$('#emptySampleButton').addEventListener('click', loadV8Sample);
+$('#fullScreenButton').addEventListener('click', toggleFullscreen);
 $('#moreControlsButton').addEventListener('click', () => {
   const open = $('#moreControls').classList.contains('hidden');
   $('#moreControls').classList.toggle('hidden', !open);
   $('#moreControlsButton').setAttribute('aria-expanded', String(open));
 });
-for (const id of ['hologramButton', 'xrayButton', 'soundButton', 'customSoundButton', 'pepperGhostButton', 'qualityButton', 'exportGlbButton', 'exportManifestButton', 'exportResearchSheetButton', 'screenshotButton', 'recordClipButton']) {
+for (const id of ['hologramButton', 'xrayButton', 'soundButton', 'customSoundButton', 'pepperGhostButton', 'qualityButton', 'saveModelButton', 'exportGlbButton', 'exportStepButton', 'exportManifestButton', 'exportResearchSheetButton', 'screenshotButton', 'recordClipButton', 'explainerVideoButton']) {
   $('#' + id).addEventListener('click', () => {
     $('#moreControls').classList.add('hidden');
     $('#moreControlsButton').setAttribute('aria-expanded', 'false');
@@ -3095,6 +5941,7 @@ $('#soundFileInput').addEventListener('change', (event) => {
   if (!file) return;
   if (objectAudio) objectAudio.pause();
   if (objectAudioUrl) URL.revokeObjectURL(objectAudioUrl);
+  openSoundAttribution = null;
   clearGeneratedSound();
   objectAudioUrl = URL.createObjectURL(file);
   objectAudio = new Audio(objectAudioUrl);
@@ -3113,39 +5960,73 @@ $('#narrateStepButton').addEventListener('click', speakGuideStep);
 $('#createObjectButton').addEventListener('click', openProjectDialog);
 $('#closeProjectButton').addEventListener('click', closeProjectDialog);
 $('#closeProjectScrim').addEventListener('click', closeProjectDialog);
+$('#refreshGeneratorStatus').addEventListener('click', checkGenerationEngines);
 $('#chooseModelButton').addEventListener('click', () => { closeProjectDialog(); $('#modelFileInput').click(); });
 $('#emptyImportButton').addEventListener('click', () => $('#modelFileInput').click());
-$('#emptyDemoButton').addEventListener('click', returnToDemo);
-$('#generateObjectButton').addEventListener('click', createObjectFromForm);
+$('#emptyCreateButton').addEventListener('click', openProjectDialog);
+$('#generateObjectButton').addEventListener('click', createAssemblyFromForm);
+$('#imageShapeButton').addEventListener('click', createObjectFromForm);
+$('#exportStepButton').addEventListener('click', exportStep);
+$('#stopBuildButton').addEventListener('click', () => {
+  if (assemblyJobId) fetch(`/api/assembly/${assemblyJobId}/cancel`, { method: 'POST' }).catch(() => showToast('The build could not be stopped. Check that FORM is running.', true));
+});
+$('#localFallbackButton').addEventListener('click', buildLocalFallbackFromForm);
 $('#generateReferenceImageButton').addEventListener('click', generateReferenceImage);
 $('#removeReferenceImageButton').addEventListener('click', removeReferenceImage);
 document.querySelectorAll('.prompt-examples [data-prompt]').forEach((button) => {
   button.addEventListener('click', () => {
     $('#projectNameInput').value = button.textContent.trim();
     $('#projectBriefInput').value = button.dataset.prompt;
+    invalidateReviewedPlan();
     $('#projectBriefInput').focus();
   });
 });
+$('#projectNameInput').addEventListener('input', invalidateReviewedPlan);
+$('#projectBriefInput').addEventListener('input', invalidateReviewedPlan);
 $('#projectBriefInput').addEventListener('keydown', (event) => {
-  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') createObjectFromForm();
+  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') createAssemblyFromForm();
 });
 $('#projectNameInput').addEventListener('keydown', (event) => {
-  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') createObjectFromForm();
+  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') createAssemblyFromForm();
 });
 $('#referenceFilesInput').addEventListener('change', (event) => {
-  const file = event.target.files && event.target.files[0];
-  referenceFiles = file ? [file] : [];
+  invalidateReviewedPlan();
+  const files = [...(event.target.files || [])];
+  referenceFiles = files.slice(0, 6);
   generatedReferenceImage = null;
-  if (file) {
-    showReferenceImage(URL.createObjectURL(file), file.name + ' · sent to Gemini when you create');
-    $('#referenceStatus').textContent = 'Image selected locally. It is sent to Gemini when you create the study.';
+  generatedReferenceSource = null;
+  if (referenceFiles.length) {
+    const first = referenceFiles[0];
+    const suffix = referenceFiles.length === 1 ? first.name : `${referenceFiles.length} photos selected · Hunyuan3D uses the first`;
+    showReferenceImage(URL.createObjectURL(first), suffix);
+    $('#referenceStatus').textContent = files.length > 6
+      ? 'Using the first 6 photos for research. Hunyuan3D builds the shape from the first image only.'
+      : 'Photos are selected locally for research. Hunyuan3D builds the shape from the first image only.';
+    if (files.length > 6) showToast('Maximum 6 reference photos · using first 6', true);
   }
 });
 $('#resetButton').addEventListener('click', resetExperience);
 $('#importModelButton').addEventListener('click', () => $('#modelFileInput').click());
 $('#modelFileInput').addEventListener('change', (event) => {
-  const file = event.target.files && event.target.files[0];
-  if (file) importModel(file);
+  const files = [...(event.target.files || [])];
+  const modelFile = files.find((file) => file.name.toLowerCase().endsWith('.glb'));
+  const manifestFiles = files.filter((file) => file.name.toLowerCase().endsWith('.json'));
+  if (manifestFiles.length > 1) showToast('Choose one GLB and one companion manifest.', true);
+  else if (!modelFile && manifestFiles.length) showToast('Select the GLB model together with its JSON manifest.', true);
+  else if (modelFile) {
+    (async () => {
+      try {
+        let manifest = null;
+        if (manifestFiles.length) {
+          if (manifestFiles[0].size > 10 * 1024 * 1024) throw new Error('Choose a JSON manifest smaller than 10 MB.');
+          manifest = validateSourceManifest(JSON.parse(await manifestFiles[0].text()));
+        }
+        await importModel(modelFile, null, manifest);
+      } catch (error) {
+        showToast(error.message || 'Could not read the source manifest.', true);
+      }
+    })();
+  } else if (files.length) showToast('Choose a GLB model, and optionally its FORM JSON manifest.', true);
   event.target.value = '';
 });
 window.addEventListener('keydown', (event) => {
@@ -3154,12 +6035,17 @@ window.addEventListener('keydown', (event) => {
     $('#moreControlsButton').setAttribute('aria-expanded', 'false');
     return;
   }
-  if (event.key === 'Escape' && !$('#projectOverlay').classList.contains('hidden')) { closeProjectDialog(); return; }
+  if (event.key === 'Escape' && !$('#projectOverlay').classList.contains('hidden')) {
+    if (!$('#projectOverlay').classList.contains('is-building')) closeProjectDialog();
+    return;
+  }
   if (event.key === 'Escape' && partDetailMode) { closePartView(); return; }
   if (event.key === 'Escape' && !$('#howPanel').classList.contains('hidden')) { showHowPanel(false); return; }
   if (!$('#projectOverlay').classList.contains('hidden')) return;
   if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLButtonElement) return;
+  if (event.key.toLowerCase() === 'f') { toggleFullscreen(); return; }
   if (event.key.toLowerCase() === 'g') $('#gestureButton').click();
+  if (event.key.toLowerCase() === 'v') voiceModeActive ? stopVoiceMode() : startVoiceMode();
   if (event.key.toLowerCase() === 'e') setExploded(!exploded);
   if (event.key.toLowerCase() === 'h') setHologram();
   if (event.key.toLowerCase() === 'm') toggleSound();
@@ -3174,12 +6060,22 @@ window.addEventListener('keydown', (event) => {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
   if (handTracking) stopHandTracking(false);
+  if (voiceModeActive) stopVoiceMode();
   if (engineMotion) setMotion(false);
   if (window.speechSynthesis) window.speechSynthesis.cancel();
 });
 
-buildV8();
+projectInfo = null;
+projectAnalysis = null;
+modelRoot.name = 'Object workspace';
+selectedId = '';
+$('#sceneTitle').innerHTML = 'OBJECT <span>STUDIO</span>';
+$('#sceneTitle').dataset.imported = '';
+$('#sceneType').textContent = 'NEW WORKSPACE';
+$('#sceneSubtitle').textContent = 'Start with something you want to understand';
+setModelReady(false);
 $('#handPreferenceButton').textContent = `Speed hand: ${speedHandPreference.toLowerCase()}`;
+setLandmarksVisible(gestureLandmarksEnabled);
 syncSoundButton();
-focusModel();
-updateStatus('Model ready', 'Ready to explore');
+updateStatus('Workspace ready', 'Describe an object to begin');
+renderSavedModelLibrary();

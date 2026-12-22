@@ -3,15 +3,38 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#05070a" />
+    <meta name="theme-color" content="#050505" />
     <meta name="description" content="Explore any imported 3D model with natural hand gestures." />
-    <title>FORM — 3D Gesture Studio</title>
-    <link rel="stylesheet" href="/src/styles.css" />
+    <title>FORM</title>
+    <link rel="stylesheet" href="/src/styles.css?v=form-mono-2" />
     <script type="importmap">
-      { "imports": { "three": "/vendor/three/three.module.js" } }
+      { "imports": {
+        "three": "/vendor/three/three.module.js",
+        "sculta-3d/edge": "/node_modules/sculta-3d/lib/edge.mjs"
+      } }
     </script>
   </head>
   <body>
+    <aside class="app-sidebar" aria-label="Studio navigation">
+      <a class="sidebar-brand" href="/" aria-label="FORM home"><span class="brand-symbol"><i></i><i></i><b></b></span><span>FORM<span class="sidebar-brand-sub">OBJECT STUDIO</span></span></a>
+      <div class="sidebar-section-label">WORKSPACE</div>
+      <nav class="sidebar-nav" aria-label="Workspace">
+        <button type="button" id="sidebarCreateButton" class="sidebar-nav-button sidebar-nav-primary"><span class="sidebar-nav-icon">＋</span><span>New object</span></button>
+        <div class="sidebar-section-label sidebar-section-spaced">EXPLORE</div>
+        <button type="button" id="sidebarPartsButton" class="sidebar-nav-button" disabled><span class="sidebar-nav-icon">▦</span><span>Parts & systems</span></button>
+        <button type="button" id="sidebarGestureButton" class="sidebar-nav-button" disabled><span class="sidebar-nav-icon">✳</span><span>Hand controls</span></button>
+        <button type="button" id="sidebarGuideButton" class="sidebar-nav-button"><span class="sidebar-nav-icon">◉</span><span>How it works</span></button>
+        <div class="sidebar-section-label sidebar-section-spaced">LIBRARY</div>
+        <button type="button" id="sidebarImportButton" class="sidebar-nav-button"><span class="sidebar-nav-icon">↥</span><span>Open 3D model</span></button>
+        <button type="button" id="sidebarSavedModelsButton" class="sidebar-nav-button"><span class="sidebar-nav-icon">▤</span><span>Saved models</span><b class="sidebar-count hidden" id="sidebarSavedModelCount">0</b></button>
+        <div class="sidebar-section-label sidebar-section-spaced">SAMPLE</div>
+        <button type="button" id="sidebarSampleButton" class="sidebar-nav-button"><span class="sidebar-nav-icon">⚙</span><span>V8 engine sample</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="sidebar-status"><i></i><span>Studio ready</span></div>
+        <button type="button" id="fullScreenButton" class="sidebar-fullscreen-button" aria-pressed="false"><span class="sidebar-nav-icon">⛶</span><span>Enter full screen</span><kbd>F</kbd></button>
+      </div>
+    </aside>
     <main class="experience" id="experience">
       <div class="camera-backdrop hidden" id="cameraBackdrop" aria-hidden="true">
         <video id="handVideo" playsinline muted></video>
@@ -44,56 +67,85 @@
         <p class="parts-drawer-note">Select a part to focus it in the scene.</p>
       </aside>
 
+      <aside class="parts-drawer saved-models-drawer hidden" id="savedModelsDrawer" aria-label="Saved models">
+        <div class="parts-drawer-head"><div><span>SAVED MODELS</span><strong id="savedModelCount">Saved on this device</strong></div><button id="closeSavedModelsButton" aria-label="Close saved models" title="Close saved models">×</button></div>
+        <div class="saved-models-section"><span>YOUR OBJECTS</span><div class="saved-model-list" id="savedModelList"><p class="parts-list-empty">Loading saved models…</p></div></div>
+        <p class="library-search-status" id="modelLibraryStatus">Models are stored in this browser on this device. Export a GLB to move one elsewhere.</p>
+      </aside>
+
       <section class="scene-heading">
-        <span class="heading-kicker" id="sceneSubtitle">Pinch to rotate · two hands to move and scale</span>
-        <h1 id="sceneTitle">V8 <span>ENGINE</span></h1>
+        <span class="heading-kicker" id="sceneSubtitle">Start with something you want to understand</span>
+        <h1 id="sceneTitle">OBJECT<br><span>STUDIO</span></h1>
       </section>
 
       <div class="scene-status" id="sceneStatus"><span class="status-ring"><i></i></span><span id="statusText">Model ready</span></div>
+      <div class="heart-flow-legend hidden" id="heartFlowLegend" aria-label="Heart view orientation and blood-flow legend"><strong>ANTERIOR CUTAWAY</strong><span><i class="flow-blue"></i>Oxygen-poor · body → right heart → lungs</span><span><i class="flow-red"></i>Oxygen-rich · lungs → left heart → body</span><small>Patient’s right appears on your left</small></div>
       <div class="focus-label hidden" id="focusLabel"><span class="focus-label-dot"></span><span id="focusName">Engine block</span></div>
-      <div class="hand-cursor" id="handCursor"></div>
+      <div class="hand-cursor" id="handCursor" aria-hidden="true"><span id="handCursorLabel"></span></div>
 
       <aside class="how-panel hidden" id="howPanel" aria-live="polite">
         <div class="how-panel-top"><span><i></i>HOW IT WORKS</span><button id="closeHowButton" aria-label="Close guide" title="Close guide"><svg viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></svg></button></div>
         <div class="how-progress"><span id="howStepIndex">01 / 04</span><div><i id="howProgressFill"></i></div></div>
         <h2 id="howStepTitle">Intake</h2>
         <p id="howStepText">Air and fuel enter the cylinders as the piston moves down.</p>
-        <p class="how-note" id="howNote">Illustrative V8 cycle · timing and firing order are not engine-specific.</p>
+        <p class="how-note" id="howNote">Object study · source evidence and inferred details are labeled separately.</p>
         <div class="how-actions"><button id="previousStepButton" aria-label="Previous step">←</button><button class="listen-button" id="narrateStepButton"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6l-5 4H4Zm12-1a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/></svg><span>Listen</span></button><button id="nextStepButton" aria-label="Next step">→</button></div>
       </aside>
 
       <section class="empty-project hidden" id="emptyProject" aria-live="polite">
         <div class="empty-project-mark"><span></span><span></span><span></span></div>
         <span class="empty-kicker">OBJECT WORKSPACE READY</span>
-        <h2 id="emptyProjectTitle">Your new object</h2>
-        <p id="emptyProjectText">Add a GLB model to explore it in 3D. Reference photos can help identify possible components, but they do not create geometry yet.</p>
-        <div class="empty-actions"><button class="empty-primary" id="emptyImportButton">Open a 3D model</button><button class="empty-secondary" id="emptyDemoButton">Return to demo</button></div>
+        <h2 id="emptyProjectTitle">What are you curious about?</h2>
+        <p id="emptyProjectText">Describe any object. FORM gathers public references and prepares a parts plan before you choose a 3D build path.</p>
+        <div class="empty-examples" aria-label="Example objects"><span>Human body</span><span>Dam</span><span>Motorcycle</span></div>
+        <div class="empty-actions"><button class="empty-primary" id="emptyCreateButton">Describe an object</button><button class="empty-secondary" id="emptyImportButton">Open a 3D model</button><button class="empty-secondary" id="emptySampleButton">Try the V8 engine sample</button></div>
       </section>
 
       <section class="gesture-hud hidden" id="gestureHud" aria-label="Gesture controls">
-        <div class="hud-topline"><span><i class="hud-live"></i>GESTURE CONTROLS</span><div class="hud-actions"><button id="recenterButton" aria-label="Recenter model" title="Recenter model"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1.6 6.2M4 4v6h6"/></svg></button><button id="calibrateButton" aria-label="Reset gesture baseline" title="Reset gesture baseline"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M6 6l12 12M18 6 6 18"/></svg></button><button id="exitGestureButton" aria-label="Exit gesture mode" title="Exit gesture mode"><svg viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></svg></button></div></div>
+        <div class="hud-topline"><span><i class="hud-live"></i>GESTURE CONTROLS</span><div class="hud-actions"><div class="gesture-camera-layout" role="group" aria-label="Camera layout"><button id="gestureCameraFull" class="active" type="button" aria-pressed="true">Full</button><button id="gestureCameraSide" type="button" aria-pressed="false">Side</button></div><button class="gesture-practice-button" id="gesturePracticeButton" type="button">Practice</button><button id="recenterButton" aria-label="Recenter model" title="Recenter model"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1.6 6.2M4 4v6h6"/></svg></button><button id="calibrateButton" aria-label="Reset gesture baseline" title="Reset gesture baseline"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M6 6l12 12M18 6 6 18"/></svg></button><button id="exitGestureButton" aria-label="Exit gesture mode" title="Exit gesture mode"><svg viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></svg></button></div></div>
         <div class="gesture-readout"><span class="readout-dot"></span><span id="gestureText">Starting hand tracking…</span></div>
         <button class="hand-preference-button" id="handPreferenceButton" type="button">Speed hand: left</button>
+        <section class="gesture-practice-card hidden" id="gesturePracticeCard" aria-live="polite" aria-label="Guided gesture practice">
+          <div class="practice-card-head"><span>GUIDED SESSION</span><strong id="practiceStepCount">STEP 1 OF 1</strong></div>
+          <div class="practice-step-row"><span id="practiceGestureIcon" aria-hidden="true">🤏</span><div><strong id="practiceStepTitle">Rotate the model</strong><small id="practiceStepPrompt">Pinch one hand and move it.</small></div></div>
+          <div class="practice-progress" id="practiceProgress" role="progressbar" aria-label="Gesture practice progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="practiceProgressFill"></i></div>
+          <div class="practice-card-foot"><small id="practiceFeedback">The session advances when it detects the gesture.</small><button id="practiceSkipButton" type="button">Skip</button></div>
+        </section>
         <div class="gesture-guides">
           <div class="gesture-tile" data-gesture="rotate"><span class="gesture-icon">🤏</span><strong>ROTATE</strong><small>Pinch + move</small></div>
           <div class="gesture-tile" data-gesture="move"><span class="gesture-icon">🤏 🤏</span><strong>MOVE · ZOOM</strong><small>Pinch both hands</small></div>
-          <div class="gesture-tile" data-gesture="inspect"><span class="gesture-icon">🖐 → 🤏</span><strong>INSPECT</strong><small>Aim, then pinch</small></div>
-          <div class="gesture-tile" data-gesture="explode"><span class="gesture-icon">✊ ↔ ✊</span><strong>EXPLODE</strong><small>Pull fists apart</small></div>
-          <div class="gesture-tile" data-gesture="frame"><span class="gesture-icon">🖐 🖐</span><strong>RE-FRAME</strong><small>Hold both palms</small></div>
+          <div class="gesture-tile" data-gesture="inspect"><span class="gesture-icon">☝️ → 🤏</span><strong>INSPECT · BACK</strong><small>Point · pinch · palm back</small></div>
+          <div class="gesture-tile" data-gesture="explode"><span class="gesture-icon">✊ ✊</span><strong>EXPLODE · JOIN</strong><small>Two fists · repeat to join</small></div>
           <div class="gesture-tile" data-gesture="motion"><span class="gesture-icon">🤏 · release</span><strong>RUN · PAUSE</strong><small>Quick pinch away</small></div>
-          <div class="gesture-tile" data-gesture="speed"><span class="gesture-icon">🤏 ↕</span><strong>SPEED</strong><small>Left pinch, raise</small></div>
-          <div class="gesture-tile" data-gesture="sound"><span class="gesture-icon">👍 · 👎</span><strong>SOUND</strong><small>On · off</small></div>
+          <div class="gesture-tile" data-gesture="brightness"><span class="gesture-icon">👍 · 👎</span><strong>BRIGHTNESS</strong><small>Up bright · down dim</small></div>
+          <div class="gesture-tile" data-gesture="sound"><span class="gesture-icon">🔊</span><strong>SOUND</strong><small>2 down · other hand ↕</small></div>
+          <div class="gesture-tile" data-gesture="landmarks"><span class="gesture-icon">👍 👍</span><strong>HAND MARKERS</strong><small id="gestureLandmarksHint">On · 2 thumbs up 5s</small></div>
+        </div>
+        <button class="gesture-more-button" id="gestureMoreButton" type="button" aria-expanded="false" aria-controls="advancedGestureGuides">More gestures <span>＋</span></button>
+        <div class="gesture-guides hidden" id="advancedGestureGuides">
+          <div class="gesture-tile" data-gesture="frame"><span class="gesture-icon">🖐 🖐</span><strong>RE-FRAME</strong><small>Hold both palms</small></div>
+          <div class="gesture-tile" data-gesture="speed"><span class="gesture-icon">🤏 ↕</span><strong>SPEED</strong><small>Speed hand · vertical pinch</small></div>
+          <div class="gesture-tile" data-gesture="discard"><span class="gesture-icon">🤏 ↗</span><strong>TOSS PART</strong><small>Grab · flick to edge</small></div>
+          <div class="gesture-tile" data-gesture="edit"><span class="gesture-icon">👍 · 👎 · ✌️</span><strong>EDIT PART</strong><small>Color · hide · add detail</small></div>
           <div class="gesture-tile" data-gesture="hologram"><span class="gesture-icon">✌</span><strong>HOLOGRAM</strong><small>Peace sign</small></div>
           <div class="gesture-tile" data-gesture="clutch"><span class="gesture-icon">✊</span><strong>CLUTCH</strong><small>Hold fist to rest</small></div>
         </div>
-        <p class="gesture-note">Keep hands in view · Space reset · E explode · H hologram · M mute · X-ray with X.</p>
+        <p class="gesture-note">Point and hold until a part name appears; pinch and release to inspect. Hold one open palm for 1 second to go back. Two thumbs down toggles sound; use your other hand’s vertical pinch for volume. Two thumbs up for 5 seconds toggles hand markers. Esc also goes back.</p>
       </section>
+
+      <div class="gesture-brightness hidden" id="gestureBrightness" role="meter" aria-label="Display brightness" aria-valuemin="55" aria-valuemax="165" aria-valuenow="100">
+        <span>BRIGHT</span>
+        <div class="brightness-track" aria-hidden="true"><i id="brightnessFill"></i></div>
+        <strong id="brightnessValue">100%</strong>
+        <small>THUMBS · UP / DOWN</small>
+      </div>
 
       <div class="scene-caption"><span class="caption-line"></span><span id="selectedName">FULL MODEL</span><span class="caption-meta">CLICK A PART TO INSPECT</span></div>
 
       <aside class="part-panel hidden" id="partPanel" aria-live="polite">
         <div class="part-panel-top"><span><i></i> COMPONENT STUDY</span><button id="closePartButton" aria-label="Back to full model" title="Back to full model"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6M9 12h11"/></svg></button></div>
         <h2 id="partTitle">Piston and rod assembly</h2>
+        <span class="part-system-label" id="partSystem"></span>
         <p id="partDescription">Eight pistons and connecting rods.</p>
         <img class="part-reference-image hidden" id="partReferenceImage" alt="Object reference image" />
         <div class="part-detail-grid">
@@ -110,6 +162,7 @@
       <footer class="control-dock">
         <div class="control-buttons">
           <button class="control-button primary" id="gestureButton"><span class="control-icon hand-icon">✳</span><span>Gesture mode</span><kbd>G</kbd></button>
+          <button class="control-button voice-button" id="voiceModeButton" type="button" aria-label="Start voice mode" aria-pressed="false" title="Start voice mode"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg><span>Voice</span></button>
           <span class="control-separator"></span>
           <button class="control-button parts-shortcut" id="partsButton" title="Browse model parts"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="10" cy="19" r="1"/></svg><span>Parts</span></button>
           <button class="control-button" id="explodeButton"><svg viewBox="0 0 24 24"><path d="M12 3v7m0 4v7M3 12h7m4 0h7M5.6 5.6l4.9 4.9m3 3 4.9 4.9m0-12.8-4.9 4.9m-3 3-4.9 4.9"/></svg><span>Explode</span></button>
@@ -117,18 +170,24 @@
           <div class="control-more">
             <button class="control-button" id="moreControlsButton" aria-expanded="false" aria-controls="moreControls"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span>More</span></button>
             <div class="more-controls hidden" id="moreControls" aria-label="More model controls">
+              <button class="control-button" id="saveModelButton" type="button" title="Save the current model to this device"><svg viewBox="0 0 24 24"><path d="M5 3h12l4 4v14H3V3h2Zm2 0v6h9V3M7 21v-7h10v7"/></svg><span>Save to library</span></button>
               <button class="control-button" id="hologramButton"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8m0-12.8L5.6 18.4"/><circle cx="12" cy="12" r="7.5"/></svg><span>Hologram</span></button>
               <button class="control-button xray-button" id="xrayButton" title="Toggle X-ray view (X)"><svg viewBox="0 0 24 24"><path d="M12 3C7 3 3 7 3 12s4 9 9 9 9-4 9-9-4-9-9-9Zm-5 9h10M12 7v10"/></svg><span>X-ray</span></button>
               <button class="control-button sound-button" id="soundButton" title="Play an illustrative sound for this object"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6l-5 4H4Zm12-1a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/></svg><span>Sound</span></button>
+              <label class="sound-volume-control" for="soundVolumeSlider"><span>SOUND LEVEL</span><input id="soundVolumeSlider" type="range" min="15" max="100" value="100" aria-label="Sound level"><b id="soundVolumeValue">100%</b></label>
+              <button class="control-button" id="openSoundSearchButton" title="Find reusable recordings on Freesound"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5M8 10h5M10.5 7.5v5"/></svg><span>Find open sound</span></button>
+              <div class="open-sound-panel hidden" id="openSoundPanel"><label><span>SEARCH FREESOUND</span><input id="objectSoundSearchInput" type="search" placeholder="e.g. heart beat" maxlength="100"></label><button class="open-sound-search-button" id="searchOpenSoundButton" type="button">Search recordings</button><div class="open-sound-results" id="openSoundResults" aria-live="polite"><small>Search Freesound for reusable recordings.</small></div></div>
               <button class="control-button" id="customSoundButton" title="Use your own sound recording"><svg viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg><span>Add sound file</span></button>
               <button class="control-button" id="pepperGhostButton" title="Toggle four-way Pepper's Ghost mirror layout"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M5 5l14 14M19 5 5 19"/></svg><span>Pepper's Ghost</span></button>
               <button class="control-button" id="qualityButton" title="Switch render quality"><svg viewBox="0 0 24 24"><path d="m12 3 2.2 5.1 5.5.5-4.2 3.6 1.3 5.3L12 14.6 7.2 17.5l1.3-5.3-4.2-3.6 5.5-.5L12 3Z"/></svg><span>Quality: high</span></button>
               <span class="more-divider"></span>
               <button class="control-button" id="exportGlbButton" title="Export the current model as GLB"><svg viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5"/></svg><span>Export GLB</span></button>
+              <button class="control-button" id="exportStepButton" title="Export real-size solids for CAD apps"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Export STEP</span></button>
               <button class="control-button" id="exportManifestButton" title="Save the companion object manifest as JSON"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg><span>Export manifest</span></button>
               <button class="control-button" id="exportResearchSheetButton" title="Save a research sheet with parts and citations"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5"/></svg><span>Export research sheet</span></button>
               <button class="control-button" id="screenshotButton" title="Save a screenshot of the 3D view"><svg viewBox="0 0 24 24"><path d="M4 7h3l1.5-2h7L17 7h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Save screenshot</span></button>
               <button class="control-button" id="recordClipButton" title="Record or stop a short 3D view clip"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><span>Record clip</span></button>
+              <button class="control-button" id="explainerVideoButton" title="Create a narrated object overview video"><svg viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/><path d="M4 4v16"/></svg><span>Make explainer video</span></button>
             </div>
           </div>
         </div>
@@ -137,34 +196,47 @@
 
       <div class="import-toast hidden" id="toast"><span class="toast-led"></span><span id="toastMessage">Model loaded</span></div>
       <canvas class="pepper-canvas hidden" id="pepperCanvas" aria-hidden="true"></canvas>
-      <input type="file" id="modelFileInput" accept=".glb,model/gltf-binary" hidden />
+      <input type="file" id="modelFileInput" accept=".glb,.json,model/gltf-binary,application/json" multiple hidden />
       <input type="file" id="soundFileInput" accept="audio/*,.mp3,.wav,.m4a,.ogg" hidden />
 
       <section class="project-overlay hidden" id="projectOverlay" role="dialog" aria-modal="true" aria-labelledby="projectDialogTitle">
         <button class="project-scrim" id="closeProjectScrim" aria-label="Close new object dialog"></button>
         <div class="project-dialog">
-          <div class="project-dialog-head"><div><span class="project-eyebrow">GEMINI RESEARCH · ONE CLICK 3D STUDY</span><h2 id="projectDialogTitle">Create an object</h2><p>Add a name, a short description, and an image if you have one.</p></div><button id="closeProjectButton" aria-label="Close dialog" title="Close dialog"><svg viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></svg></button></div>
+          <div class="project-dialog-head"><div><span class="project-eyebrow">OBJECT INPUT · RESEARCH FIRST</span><h2 id="projectDialogTitle">Create an object</h2><p id="projectDialogIntro">FORM researches the object, then builds each part as its own solid. One click runs it to the end.</p></div><button id="closeProjectButton" aria-label="Close dialog" title="Close dialog"><svg viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></svg></button></div>
           <div class="project-name-field"><label for="projectNameInput">OBJECT NAME</label><input id="projectNameInput" type="text" maxlength="90" placeholder="Human body, Hoover Dam, nuclear reactor…" /></div>
           <div class="project-name-field"><label for="projectBriefInput">DESCRIPTION</label><textarea id="projectBriefInput" rows="3" maxlength="1200" placeholder="What it looks like, what it does, and any details you want to see…"></textarea></div>
           <div class="prompt-examples" aria-label="Example prompts">
-            <button type="button" data-prompt="A red desk lamp with a round base and a wide shade">Desk lamp</button>
-            <button type="button" data-prompt="A small blue robot with a square head and two arms">Robot</button>
-            <button type="button" data-prompt="A wooden chair with four legs and a tall back">Chair</button>
-            <button type="button" data-prompt="A silver sports car with four wheels">Car</button>
+            <button type="button" data-prompt="Build a labeled study of a three-blade horizontal-axis wind turbine. Separate the blades, hub, nacelle shell, gearbox, generator, tower, base, and visible cables. Explain the energy path from wind to electricity.">Wind turbine</button>
+            <button type="button" data-prompt="Research and build a detailed educational human body study. Include epidermis, dermis, subcutaneous tissue, major skeleton and muscle groups, brain, spinal cord, peripheral nerves, heart and major vessels, lungs, digestive and urinary organs, lymphatic structures, and endocrine organs. Explain system connections and blood flow. Identify inferred and missing details; do not invent a complete microvascular or nerve network.">Human body</button>
+            <button type="button" data-prompt="Build a labeled cutaway of a concrete dam with the crest, spillway, gates, intake, outlet, powerhouse, turbines, penstocks, reservoir, and foundation. Show the water-to-electricity path.">Dam</button>
+            <button type="button" data-prompt="Research an educational pressurized-water reactor cutaway using official sources. Separate containment, reactor vessel, fuel assembly, control rods, primary and secondary coolant systems, steam generator, turbine, generator, and safety-related structures. Explain heat and electricity flow; mark schematic details and avoid operational guidance.">Nuclear reactor</button>
           </div>
           <div class="object-image-row">
-            <div class="object-image-copy"><strong>OBJECT IMAGE <span>OPTIONAL</span></strong><small id="referenceFileLabel">Upload an image or choose Generate image.</small></div>
-            <label class="image-pick-button" for="referenceFilesInput">Upload image</label>
-            <button class="image-generate-button" id="generateReferenceImageButton" type="button">Generate image</button>
+            <div class="object-image-copy"><strong>REFERENCE IMAGE <span>OPTIONAL</span></strong><small id="referenceFileLabel">Use a clear photo. If none is added, FORM looks for a free Commons photo before trying Gemini.</small></div>
+            <label class="image-pick-button" for="referenceFilesInput">Upload photos</label>
+            <button class="image-generate-button" id="generateReferenceImageButton" type="button">AI concept image</button>
             <button class="image-remove-button hidden" id="removeReferenceImageButton" type="button">Remove</button>
-            <input type="file" id="referenceFilesInput" accept="image/png,image/jpeg,image/webp" hidden />
+            <input type="file" id="referenceFilesInput" accept="image/png,image/jpeg,image/webp" multiple hidden />
           </div>
           <img class="object-image-preview hidden" id="objectImagePreview" alt="Object reference preview" />
-          <p class="local-builder-note">Gemini can return source links for object facts. Geometry is an editable approximation, not verified CAD. Search grounding and generated images may require paid API access.</p>
+          <div class="generator-status" id="generatorStatus" role="status"><span class="generator-status-dot" id="generatorStatusDot"></span><div><strong id="generatorStatusTitle">Checking local engines…</strong><small id="generatorStatusCopy">Checking the part builder and the local model.</small></div><button id="refreshGeneratorStatus" type="button" title="Check 3D engine status">Check</button></div>
+          <div class="source-model-callout"><div><strong>What is sourced and what is estimated</strong><small>Human anatomy uses real reference meshes. Other objects are built as separate CAD solids: each part shows its source quote, or says it is estimated. An image shape is one mesh with no internals.</small><a class="source-guide-link" href="/docs/asset-sourcing-and-accuracy.md" target="_blank" rel="noopener noreferrer">Open source and accuracy guide</a></div><button id="checkHunyuanButton" type="button">Check setup</button></div>
           <div class="project-analysis-row"><span id="referenceStatus" role="status">Nothing is sent until you create the object or generate an image.</span></div>
           <div class="analysis-result hidden" id="analysisResult" aria-live="polite"></div>
           <div class="recent-objects hidden" id="recentObjects"><span>RECENT STUDIES · SAVED ON THIS DEVICE</span><div id="recentObjectList"></div></div>
-          <div class="project-dialog-foot"><button class="model-link-button" id="chooseModelButton">Have a verified GLB? Open it</button><button class="create-workspace-button" id="generateObjectButton">Create 3D study</button></div>
+          <div class="project-dialog-foot"><button class="model-link-button" id="chooseModelButton">Open source GLB + manifest</button><span class="local-preview-note">Quick preview · approximate, editable parts</span><button class="local-fallback-button" id="localFallbackButton" type="button">Quick local preview</button><button class="local-fallback-button" id="imageShapeButton" type="button">Image shape (one mesh)</button><button class="create-workspace-button" id="generateObjectButton">Build separate parts</button></div>
+          <section class="live-build-panel hidden" id="liveBuildPanel" aria-label="Live model build progress" aria-live="polite">
+            <div class="live-build-current"><span class="build-orbit"></span><div><strong id="liveBuildTitle">Preparing object</strong><small id="liveBuildDetail">Starting the build pipeline…</small></div></div>
+            <div class="live-build-progress" role="progressbar" aria-label="Object build progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="liveBuildProgressFill"></i></div>
+            <div class="live-build-steps">
+              <div class="live-build-step" data-step="1"><span>01</span><div><strong>Research</strong><small>Check visible details</small></div><i></i></div>
+              <div class="live-build-step" data-step="2"><span>02</span><div><strong>Build mesh</strong><small>Form the object</small></div><i></i></div>
+              <div class="live-build-step" data-step="3"><span>03</span><div><strong>Check & load</strong><small>Prepare it to explore</small></div><i></i></div>
+            </div>
+            <div class="live-build-parts"><span>PARTS TAKING SHAPE</span><ul id="liveBuildParts"><li class="build-empty">Waiting for the object plan…</li></ul></div>
+            <p class="live-build-note" id="liveBuildNote">The viewport updates as each solid is built.</p>
+            <button class="local-fallback-button hidden" id="stopBuildButton" type="button">Stop build</button>
+          </section>
         </div>
       </section>
     </main>

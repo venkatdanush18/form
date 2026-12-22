@@ -7,5 +7,8 @@
   "scripts": {
     "dev": "node server.mjs",
     "start": "node server.mjs"
+  },
+  "dependencies": {
+    "sculta-3d": "0.4.7"
   }
 }

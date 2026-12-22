@@ -1,4 +1,5 @@
 import { createServer, request as httpRequest } from 'node:http';
+import { spawn } from 'node:child_process';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,29 +7,76 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('.', import.meta.url));
 const port = Number(process.env.PORT || 4173);
 const backendPort = Number(process.env.BACKEND_PORT || 8000);
+let backendProcess = null;
+let backendReadyPromise = null;
+
+async function backendIsReady() {
+  try {
+    const response = await fetch(`http://127.0.0.1:${backendPort}/api/health`, { signal: AbortSignal.timeout(900) });
+    return response.ok;
+  } catch (error) { return false; }
+}
+
+async function startBackendIfNeeded() {
+  if (await backendIsReady()) {
+    console.log(`FORM backend already available on port ${backendPort}`);
+    return true;
+  }
+  if (process.env.BACKEND_AUTOSTART === 'false') return false;
+  const pythonEnvironment = resolve(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
+  const pythonCommand = process.env.BACKEND_PYTHON || (existsSync(pythonEnvironment) ? pythonEnvironment : process.platform === 'win32' ? 'py' : 'python3');
+  const pythonArgs = process.platform === 'win32' && pythonCommand === 'py' ? ['-3', '-m', 'uvicorn'] : ['-m', 'uvicorn'];
+  pythonArgs.push('backend.app:app', '--host', '127.0.0.1', '--port', String(backendPort));
+  try {
+    backendProcess = spawn(pythonCommand, pythonArgs, { cwd: root, env: process.env, stdio: 'inherit' });
+  } catch (error) {
+    console.warn('Could not start the FORM backend. Install backend/requirements.txt first.');
+    return false;
+  }
+  backendProcess.on('error', () => console.warn('Python backend could not start. Install backend/requirements.txt first.'));
+  for (let attempt = 0; attempt < 40; attempt++) {
+    if (await backendIsReady()) {
+      console.log(`FORM backend started on port ${backendPort}`);
+      return true;
+    }
+    await new Promise((resolveDelay) => setTimeout(resolveDelay, 200));
+    if (backendProcess.exitCode != null) break;
+  }
+  return false;
+}
+function stopBackend() {
+  if (backendProcess && backendProcess.exitCode == null) backendProcess.kill('SIGTERM');
+}
+
 const contentTypes = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.wasm': 'application/wasm',
 };
 
-const server = createServer((incoming, response) => {
+const server = createServer(async (incoming, response) => {
   const pathname = decodeURIComponent(new URL(incoming.url || '/', `http://${incoming.headers.host || 'localhost'}`).pathname);
   if (pathname.startsWith('/api/')) {
+    if (!backendReadyPromise || !await backendReadyPromise) {
+      response.writeHead(503, { 'content-type': 'application/json; charset=utf-8' });
+      response.end(JSON.stringify({ detail: 'FORM backend is unavailable. Install backend/requirements.txt and start Ollama with the configured local model.' }));
+      return;
+    }
     if (!['GET', 'POST', 'OPTIONS'].includes(incoming.method || 'GET')) {
       response.writeHead(405, { 'content-type': 'application/json' });
       response.end(JSON.stringify({ detail: 'Method not allowed.' }));
       return;
     }
-    const proxy = httpRequest({ hostname: '127.0.0.1', port: backendPort, path: `${pathname}${new URL(incoming.url || '/', `http://${incoming.headers.host || 'localhost'}`).search}`, method: incoming.method, headers: { ...incoming.headers, host: `127.0.0.1:${backendPort}` }, timeout: 100000 }, (upstream) => {
+    const proxyTimeout = pathname === '/api/hunyuan3d/generate' ? 1860000 : pathname === '/api/build' || pathname === '/api/analyze' ? 240000 : pathname === '/api/ask' ? 150000 : 100000;
+    const proxy = httpRequest({ hostname: '127.0.0.1', port: backendPort, path: `${pathname}${new URL(incoming.url || '/', `http://${incoming.headers.host || 'localhost'}`).search}`, method: incoming.method, headers: { ...incoming.headers, host: `127.0.0.1:${backendPort}` }, timeout: proxyTimeout }, (upstream) => {
       response.writeHead(upstream.statusCode || 502, upstream.headers);
       upstream.pipe(response);
     });
-    proxy.on('timeout', () => { proxy.destroy(new Error('Gemini request timed out.')); });
+      proxy.on('timeout', () => { proxy.destroy(new Error('FORM request timed out.')); });
     proxy.on('error', () => {
       if (response.headersSent) return response.destroy();
       response.writeHead(503, { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': 'http://localhost:4173' });
-      response.end(JSON.stringify({ detail: 'Gemini backend is not running. Start it from the backend setup in README.md.' }));
+      response.end(JSON.stringify({ detail: 'FORM backend is not running. Start it from the backend setup in README.md.' }));
     });
     incoming.pipe(proxy);
     return;
@@ -47,5 +95,13 @@ const server = createServer((incoming, response) => {
 
 server.listen(port, '127.0.0.1', () => {
   console.log(`FORM Studio is running at http://127.0.0.1:${port}`);
-  console.log(`Gemini backend proxy: http://127.0.0.1:${backendPort}/api`);
+  console.log(`FORM backend proxy: http://127.0.0.1:${backendPort}/api`);
 });
+backendReadyPromise = startBackendIfNeeded();
+function shutdown() {
+  stopBackend();
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 1500).unref();
+}
+process.once('SIGINT', shutdown);
+process.once('SIGTERM', shutdown);

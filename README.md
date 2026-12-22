@@ -5,56 +5,117 @@ A dual-mode 3D object explorer with a simple create flow, searchable parts, hand
 ## Run locally
 
 ```sh
+npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:4173`. To enable Gemini research and voice questions, install the backend dependencies and add a server-side key to `.env`:
+One-time backend setup: install the Python dependencies and make sure the local Ollama service is running with the configured model:
 
 ```sh
 python3 -m pip install -r backend/requirements.txt
 cp .env.example .env
-uvicorn backend.app:app --host 127.0.0.1 --port 8000
 ```
 
-The key stays in the backend environment. Gemini calls use the key’s provider quota and billing settings; image generation, search grounding, and voice answers may use paid API features. Creating a recent study again uses its saved local result without another Gemini request.
+Then start the app with `npm run dev` and open `http://127.0.0.1:4173`. It starts the Python backend automatically. Text research and part questions use local Ollama with `llama3:latest`; reference-photo analysis uses `qwen3-vl:8b`. Object research adds public reference links from Wikimedia’s open MediaWiki search API. These paths use no cloud API credits. Generated concept images and natural speech still use Gemini when you explicitly request them. Set `OLLAMA_MODEL` or `OLLAMA_VISION_MODEL` to another installed local model if needed.
+
+Install the separate-part builder once (about 700 MB, needs Python 3.11), then restart FORM:
+
+```sh
+bash tools/setup_assembly.sh
+```
+
+## Blender, sounds, and Hunyuan3D
+
+The Blender MCP connection is optional and operates only while Blender is open. Freesound MCP is launched through `tools/freesound_mcp_launcher.mjs`; it reads `FREESOUND_API_KEY` from `.env` and places requested downloads in `public/assets/sounds/freesound`. FORM’s **Find open sound** picker also searches Freesound through the backend. Keep the key in `.env`, which is ignored by Git. Review sound licenses and attribution before using downloaded audio.
+
+### Local image-to-3D generation
+
+FORM uses Tencent’s [Hunyuan3D-2](https://github.com/Tencent-Hunyuan/Hunyuan3D-2) shape pipeline for one-image mesh generation. On Apple Silicon it selects PyTorch MPS and the 0.6B Mini Turbo shape model; shape-only generation avoids the much larger texture pipeline. Install the local code and Python dependencies with:
+
+```sh
+bash tools/setup_hunyuan3d.sh
+```
+
+Restart FORM after setup. The model weights download on the first Hunyuan3D generation, so that first build needs internet access and can take longer. Later builds use the local cache. The model runs on the device and the reference image is sent to the local FORM backend. Tencent’s Hunyuan3D license is non-commercial; read the upstream license before using it commercially or redistributing its weights.
 
 ## Create and explore
 
-Choose **New object**, enter a name and short description, and click **Create 3D study**. An image is optional. The backend asks Gemini for a source-grounded summary and component suggestions. The browser builds an editable assembly from primitive shapes. Its part labels can be researched, but the geometry is illustrative and does not inherit the sources’ accuracy. Human body, dam, and reactor studies do not claim verified anatomy, dimensions, or internal engineering layouts. Open a verified GLB when that accuracy matters.
+Enter an object name and press **Build separate parts**. One click runs research, layout, geometry, and loading in the background. **Stop build** cancels it, and a slow step no longer stops the build at a fixed time limit.
 
-Recent Gemini studies are saved in this browser. Imported GLBs stay on the device and are not uploaded. One-part files load normally; **Explode** is disabled with an explanation because a single part cannot be separated.
+1. **Research** reads the full Wikipedia articles and Wikidata measurements for the object. Pages are cached in `.cache/research` for 14 days.
+2. **Layout** chooses the parts and where they go. Desk fans, wind turbines, dams, nuclear reactors, motorcycles, bicycles, cars, cordless drills, office chairs, electric motors, and jet engines have a hand-written layout in `backend/assembly/blueprints.py`. Other objects are planned by the local `qwen3-vl:8b` model, which takes minutes and gives rougher results.
+3. **Geometry** builds each part as a separate solid at real scale with build123d. Human anatomy uses the segmented BodyParts3D meshes instead.
+4. **Loading** opens the textured parts in FORM, ready to explode, inspect, save, and export as GLB or STEP.
+
+Each part shows what is known about it:
+
+| Label | Meaning |
+| --- | --- |
+| Sourced size | A sentence or Wikidata value for that dimension was found and is shown with the part. |
+| Name found in a source | A source mentions the part. Its size is still an estimate. |
+| Estimated | No source was found. The part and its size come from general knowledge. |
+
+Most machine dimensions are estimates. The result is a study model, not manufacturing data, and it does not reproduce a specific product. For an exact product, open the maker's CAD as described under source-backed assemblies.
+
+### Image shape
+
+**Image shape (one mesh)** runs Hunyuan3D-2 on one reference image and creates one untextured outer mesh. If you do not upload a photo, FORM first looks for a clearly licensed Wikimedia Commons image, then tries Gemini if a key is configured. The image source and license are kept in the study manifest. **Quick local preview** makes editable illustrative parts with Sculta.
+
+FORM can use up to six uploaded reference photos when planning parts, but Hunyuan3D reconstructs from the first image only. Use a clear, centered image with one visible object for a stronger shape. Generated concept images are not verified source photos.
+
+Imported GLBs stay on the device and are not uploaded. One-part files load normally; **Explode** is disabled with an explanation because a single part cannot be separated.
+
+### Source-backed assemblies
+
+For separate researched components, open a `.glb` together with its `.json` FORM manifest using **Open source GLB + manifest**. Give every selectable part a unique GLB node name and use the same value in `parts[].mesh_name`. The manifest can carry each part’s system, parent, function, evidence, citations, dimensions, material notes, and sound key, plus object units and license/credit data. FORM saves these details with the model and includes them in exported manifests. It checks that manifest parts map to model nodes; it does not certify the supplied source or its accuracy. See [the asset sourcing and accuracy guide](docs/asset-sourcing-and-accuracy.md) for sources, the manifest format, and the recommended review steps.
+
+GLB mesh extents are reported in source model units when a manifest does not provide dimensions. These are not real-world measurements until the source scale and units are documented. Use cited drawings or CAD for engineering dimensions, and domain tools with actual inputs for physical flow or motion.
+
+## Saved models
+
+Created and imported models are saved automatically to **Saved models** in this browser using IndexedDB. Use **Save to library** after editing to update the saved copy. The library is local to this browser and device; use **Export GLB** to move a model elsewhere. If browser storage is full or unavailable, FORM shows a save error and the GLB export remains available.
 
 ### Gesture guide
 
-Click **Gesture mode** to show the full camera view behind the model. Hand tracking is local to the browser and capped at 30 FPS. A live cue highlights the gesture being recognized. If no hands are found, the cue suggests moving closer or improving the light. Tracking and model motion stop when the page is hidden.
+Click **Gesture mode** to start local hand tracking. Choose **Full** for the camera behind the full-screen model or **Side** for a small camera picture-in-picture while the model stays on a dark canvas. The tracker is capped at 30 FPS and requests a 640 × 480 camera stream. A live cue highlights the gesture being recognized. Tracking stops when the page is hidden.
 
 - Pinch and move one hand to rotate; point or open a hand over a part and pinch to inspect it.
 - Pinch with both hands to move and scale the view.
-- Pull two fists apart to explode parts; bring them back together to assemble.
+- Hold two fists briefly to toggle explode or assemble. Relax both hands between toggles.
 - Hold both open palms to re-frame the object.
 - A quick pinch and release away from a part runs or pauses the model.
-- While sound or motion is active, the chosen speed hand controls speed. Change **Speed hand** between left and right in the gesture guide.
-- Hold one fist briefly to clutch gesture movement. Thumbs up and down toggle sound; a peace sign toggles hologram view.
+- While sound or motion is active, pinch and move the chosen speed hand vertically to adjust speed. Pinch and move sideways to keep rotating the model. Change **Speed hand** between left and right in the gesture guide.
+- Thumbs up brightens one step; thumbs down dims one step. Release and repeat for another step. Brightness is saved on this device.
+- Hold an open hand over a component until it highlights, pinch to grab it, flick toward a screen edge, and release to remove it. Say “undo” or “show all” to restore it.
+- Select and pinch a part to open it. In that view, thumbs up cycles its color, thumbs down hides it, and a peace sign adds a bolt beside it. Practice includes brightness and part editing.
+- Hold one fist briefly to clutch gesture movement. A peace sign toggles hologram view. Voice commands or the sound button control object sound.
+- **Practice** opens a guided session with one detected gesture at a time, skip, and progress. It covers rotate, move and zoom, inspect, re-frame, run or pause, speed, brightness, toss part, hologram, clutch, part editing, and explode / assemble.
 
-Mouse drag, scroll, and touch work in the viewport. Keyboard controls: **Space** reset, **R** re-center, **E** explode, **H** hologram, **M** mute, **X** X-ray, **G** gesture mode, and **Enter** run or pause.
+Click **Voice** or press **V** to start the microphone. Try “make this blue,” “hide this,” “show all,” “undo,” “add a bolt,” “add something to it,” “brighter,” or “explain this part.” Voice-added shapes use Sculta and are illustrative. Speech recognition needs browser microphone permission; research questions use the local Ollama model.
+
+Mouse drag, scroll, and touch work in the viewport. Keyboard controls: **Space** reset, **R** re-center, **E** explode, **H** hologram, **M** mute, **X** X-ray, **G** gesture mode, **V** voice mode, and **Enter** run or pause.
 
 ### Display and sound
 
-Normal view uses a monochrome studio look. Hologram view switches to a black field, scanlines, a radial HUD, an additive Fresnel rim, and a particle shell without reloading the model. **Pepper’s Ghost** arranges four mirrored copies for a physical four-way reflection pyramid; a screen alone does not create a floating image.
+Normal view uses a monochrome studio look. Hologram view switches to a black field with white scanlines, a radial HUD, an additive Fresnel rim, and a particle shell without reloading the model. Hand landmarks and the gesture cursor use a white glow. **Pepper’s Ghost** arranges four mirrored copies for a physical four-way reflection pyramid; a screen alone does not create a floating image.
 
-Sound is synthesized locally for the current object or selected part, with cues such as motor rumble, water flow, heartbeat and breath, turbine hum, or servo tones. These are illustrative sounds, not authentic recordings. **Add sound file** plays a recording you provide. Hologram, explode, part selection, and reset have short action cues while object sound is on.
+Sound is synthesized locally for the current object or selected part, with category-matched profiles. These are soundscapes, not authentic recordings. **Sound level** raises or lowers playback. **Find open sound** searches Wikimedia Commons for reusable recordings and shows the file license/artist; choosing one plays the recording. Internet access is required for that search, and the built-in sound remains available offline. **Add sound file** plays a recording you provide.
+
+Human anatomy comes from BodyParts3D reference meshes, so its organs, bones, and vessels are separate real shapes. FORM does not simulate blood flow, nerve signals, or other physiology.
 
 ## Parts, Q&A, and exports
 
-Use **Parts** to search the model inventory and focus a component. X-ray and explode views help inspect the assembly. In a part card, **Ask about this part** listens for a spoken question, sends its text and current study notes to the Gemini backend, shows source links, and reads the answer aloud where browser speech support is available.
+Use **Parts** to search the model inventory and focus a component. X-ray and explode views help inspect the assembly. In a part card, **Ask about this part** listens for a spoken question, sends its text and current study notes to the local Ollama model, shows source links, and reads the answer aloud with Gemini natural speech. If that service is unavailable, the app uses the best matching voice installed in the browser.
 
 Open **More** for:
 
 - **Export GLB** — save the current assembly with hologram effects removed.
-- **Export manifest** — save part names, local anchors, explode vectors, descriptions, material notes, sound keys, and research citations as JSON.
+- **Export STEP** — save the real-size CAD solids for FreeCAD, Fusion, or another CAD app. Anatomy has no STEP file because it is mesh data.
+- **Export manifest** — save part names, local anchors, explode vectors, descriptions, material notes, sound keys, research citations, and the selected open sound’s license/artist/source as JSON.
 - **Export research sheet** — save a printable HTML summary; use the browser’s print dialog to save it as PDF.
 - **Save screenshot** — capture the model view and, in gesture mode, the camera and hand overlay.
 - **Record clip** — record the 3D view as WebM.
+- **Make explainer video** — record a narrated object walkthrough with captions and individual part highlights. Natural voice needs the Gemini speech endpoint.
 - **Quality** — switch between high and fast rendering presets.
 
 Validate an exported GLB and its companion manifest with:
@@ -65,4 +126,22 @@ python3 tools/validate_asset_contract.py object.glb object.manifest.json
 
 ## Generation limits
 
-This repository does not currently include Blender or a text/image-to-3D service. The one-click create flow makes a research-backed illustrative primitive assembly; it does not create a production CAD asset. The validator checks GLB structure and named-node/manifest links, not the engineering accuracy of geometry. The viewer can also import a verified GLB directly for detailed exploration.
+- Machine parts are simplified solids. A gear or housing has the right kind of shape and position, not the exact profile of a real product.
+- FORM marks a dimension as sourced only when it matches a figure in a source it read. A matching sentence is evidence, not certification.
+- Hunyuan3D-2 Mini infers one outer shape from an image. It adds no internals, dimensions, or texture.
+
+### Open-source components for separate parts
+
+| Component | Use | License |
+| --- | --- | --- |
+| [build123d](https://github.com/gumyr/build123d) | CAD solids, STEP and GLB | Apache-2.0 |
+| [BodyParts3D 4.0](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html) through [human-atlas](https://github.com/ashemag/human-atlas) | Segmented human anatomy | Data CC BY 4.0, code MIT |
+| [ambientCG](https://ambientcg.com/license) | Surface textures | CC0 1.0 |
+
+Keep the BodyParts3D credit when you share an anatomy model. FORM writes it into the manifest.
+
+Sculta can build editable, named primitive assemblies for quick previews. It topology-checks those solids, but their shape and dimensions remain illustrative. For anatomically or mechanically exact models, use a source GLB or measured data whose accuracy and provenance you can review, then open it in FORM with a companion manifest. FORM preserves that source record; it does not certify it.
+
+The app’s pipeline check evaluated boxes, spheres, cylinders, cones, pipes, gears, toruses, and the ribbed, perforated, slotted, panelled, spoked, and treaded Sculta details. These all produced watertight solids in the local engine. That confirms the Sculta WASM path runs; its visible limitation is the recipe’s primitive geometry, not the mesh exporter.
+
+Sculta is pinned to [`sculta-3d` 0.4.7](https://github.com/wrong-nebula/sculta) and is licensed [GPL-3.0-or-later](https://github.com/wrong-nebula/sculta/blob/main/LICENSE). Review that license before distributing the app or bundling the Sculta runtime.

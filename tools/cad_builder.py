@@ -1,0 +1,376 @@
+#!/usr/bin/env python3
+"""Build a laid-out FORM assembly as separate CAD solids (build123d / OpenCascade).
+
+Input: a JSON recipe made by backend/assembly. It holds only names, numbers and known shape
+words; no model-written code is executed. Output: model.glb (metres, named, textured parts),
+model.step (millimetres, named solids) and report.json (measured sizes and checks).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+import trimesh
+from build123d import (
+    Align, Axis, Box, BuildLine, BuildPart, BuildSketch, Circle, Color, Compound, Cone, Cylinder, Helix, Location, Locations, Plane, PolarLocations, Polygon,
+    Pos, Rectangle, RegularPolygon, Rot, Solid, Sphere, Spline, Torus, chamfer, export_step, extrude, fillet, loft, scale, sweep,
+)
+from PIL import Image
+from trimesh.visual.material import PBRMaterial
+
+FALLBACK = {  # base colour, metallic, roughness, texture tile in metres
+    "steel": ((190, 196, 200), 1.0, 0.35, 0.25), "dark-metal": ((62, 66, 70), 0.9, 0.5, 0.25), "aluminium": ((214, 217, 220), 1.0, 0.3, 0.25),
+    "copper": ((196, 112, 66), 1.0, 0.32, 0.25), "brass": ((206, 168, 82), 1.0, 0.3, 0.25), "painted-metal": ((168, 48, 40), 0.1, 0.38, 0.5),
+    "plastic": ((62, 72, 80), 0.0, 0.5, 0.15), "rubber": ((26, 27, 29), 0.0, 0.85, 0.15), "glass": ((170, 210, 220), 0.0, 0.08, 1.0),
+    "wood": ((150, 104, 66), 0.0, 0.65, 0.6), "concrete": ((150, 150, 146), 0.0, 0.9, 1.5), "stone": ((130, 124, 116), 0.0, 0.9, 1.5),
+    "fabric": ((92, 100, 112), 0.0, 0.95, 0.2), "leather": ((104, 68, 46), 0.0, 0.7, 0.3), "ceramic": ((236, 236, 230), 0.0, 0.2, 0.4),
+    "water": ((54, 128, 176), 0.0, 0.08, 1.0), "organic": ((112, 140, 92), 0.0, 0.8, 0.3),
+}
+TEXTURE_ALIAS = {"copper": "steel", "brass": "steel"}
+
+
+def unit_shape(part: dict):
+    """Make a part centred on the origin with its axis along Z. Sizes are radial u, radial v, axial l."""
+    shape, detail = part["shape"], int(part.get("detail") or 0)
+    width, height, depth = part["size"]
+    u, v, l = {"x": (depth, height, width), "y": (width, depth, height), "z": (width, height, depth)}[part["axis"]]
+    r, small = min(u, v) / 2, min(u, v, l)
+    hollow = bool(part.get("hollow"))
+    if shape in {"sphere", "dome", "torus", "gear", "blades", "cage", "coil", "windings", "wheel", "tire", "bolt", "cone", "tube", "cylinder", "shaft", "finned"}:
+        u = v = 2 * r
+
+    if shape == "sphere":
+        return Sphere(r)
+    if shape == "dome":
+        solid = Sphere(r) & Pos(0, 0, r / 2) * Box(3 * r, 3 * r, r)
+        return Pos(0, 0, -r / 2) * solid
+    if shape == "torus":
+        minor = min(l / 2, r * 0.45)
+        return Torus(r - minor, minor)
+    if shape == "tube":
+        return Cylinder(r, l) - Cylinder(r * 0.8, l * 1.1)
+    if shape == "cone":
+        return Cone(r, r * 0.55, l)
+    if shape == "tire":
+        minor = min(l * 0.62, r * 0.3)
+        body = Torus(r - minor, minor) & Cylinder(r, l) if minor * 2 > l else Torus(r - minor, minor)
+        teeth = max(18, min(detail or 30, 40))
+        groove = Box(minor * 0.5, r * 0.05, l * 1.2)
+        return body - [Rot(0, 0, 360 / teeth * index) * Pos(r, 0, 0) * groove for index in range(teeth)]
+    if shape == "wheel":
+        rim = Cylinder(r, l) - Cylinder(r * 0.88, l * 1.1)
+        hub = Cylinder(r * 0.16, l)
+        spokes = max(5, min(detail or 12, 36))
+        rod = Pos(r * 0.52, 0, 0) * Box(r * 0.78, max(r * 0.025, 0.05 * l), max(l * 0.18, r * 0.02))
+        return rim + hub + [Rot(0, 0, 360 / spokes * index) * rod for index in range(spokes)]
+    if shape == "gear":
+        teeth = max(8, min(detail or 24, 60))
+        root = r * (1 - 2.25 * 2 / (teeth + 2))
+        pitch = math.pi * r / teeth
+        tooth = extrude(Polygon((root * 0.97, -pitch * 0.62), (r, -pitch * 0.3), (r, pitch * 0.3), (root * 0.97, pitch * 0.62), align=None), l / 2, both=True)
+        return Cylinder(root, l) + [Rot(0, 0, 360 / teeth * index) * tooth for index in range(teeth)] - Cylinder(r * 0.16, l * 1.2)
+    if shape == "blades":
+        count = max(2, min(detail or 3, 24))
+        slender = r > 12 * l or r > 5000
+        hub_r = r * (0.045 if slender else 0.2)
+        hub = Cylinder(hub_r, l)
+        root_c, tip_c = (r * 0.075, r * 0.018) if slender else (min(hub_r * 1.25, 2.4 * r / count), min(r * 0.62, 4.2 * r / count))
+        stations = []
+        for fraction, chord in ((0.0, root_c), (0.45, (root_c + tip_c) * (0.58 if slender else 0.56)), (1.0, tip_c)):
+            distance = hub_r * 0.55 + (r * 0.985 - hub_r * 0.55) * fraction
+            twist = math.radians(38 - 22 * fraction)
+            # Keep the pitched blade inside the rotor's stated depth.
+            chord = min(chord, l * 0.86 / math.sin(twist))
+            plane = Plane(origin=(distance, 0, 0), x_dir=(0, math.cos(twist), math.sin(twist)), z_dir=(1, 0, 0))
+            stations.append(plane * Rectangle(chord, max(chord * 0.07, r * 0.004)))
+        blade = loft(stations) & Cylinder(r, l * 1.2)
+        return hub + [Rot(0, 0, 360 / count * index) * blade for index in range(count)]
+    if shape == "cage":
+        wire = max(r * 0.011, 0.4)
+        wires = max(16, min(detail or 28, 40))
+        rings = [Pos(0, 0, -l / 2 + wire) * Torus(r - wire, wire)]
+        for fraction in (0.72, 0.46, 0.22):
+            z = -l / 2 + wire + (l - 2 * wire) * math.sqrt(max(0.0, 1 - fraction**2.4))
+            rings.append(Pos(0, 0, z) * Torus(r * fraction, wire * 0.8))
+        with BuildPart() as spoke:
+            with BuildLine():
+                points = [((r - wire) * f, 0, -l / 2 + wire + (l - 2 * wire) * math.sqrt(max(0.0, 1 - f**2.4))) for f in (1.0, 0.92, 0.72, 0.46, 0.22, 0.08)]
+                path = Spline(*points)
+            with BuildSketch(Plane(origin=path @ 0, z_dir=path % 0)):
+                Circle(wire * 0.7)
+            sweep()
+        cap = Pos(0, 0, l / 2 - wire) * Cylinder(r * 0.12, wire * 2)
+        # Crossing wires stay as a compound: fusing hundreds of thin tubes is slow and adds nothing.
+        return Compound(children=[*rings, cap, *[Rot(0, 0, 360 / wires * index) * spoke.part for index in range(wires)]])
+    if shape == "coil":
+        turns = max(3, min(detail or 8, 16))
+        wire = min(r * 0.22, l / (turns * 2.4))
+        path = Helix(pitch=(l - 2 * wire) / turns, height=l - 2 * wire, radius=r - wire)
+        section = Plane(origin=path @ 0, z_dir=path % 0) * Circle(wire)
+        return Pos(0, 0, -(l - 2 * wire) / 2) * sweep(section, path=path)
+    if shape == "windings":
+        slots = max(6, min(detail or 12, 24))
+        core = Cylinder(r, l * 0.72) - Cylinder(r * 0.52, l)
+        pack = Pos(r * 0.76, 0, 0) * fillet(Box(r * 0.34, min(r * 0.3, 3.6 * r / slots), l).edges().filter_by(Axis.X), min(r * 0.05, l * 0.1))
+        return core + [Rot(0, 0, 360 / slots * index) * pack for index in range(slots)]
+    if shape == "bolt":
+        head = min(l * 0.3, r * 1.3)
+        top = Pos(0, 0, l / 2 - head) * extrude(RegularPolygon(r, 6), head)
+        return top + Pos(0, 0, -head / 2) * Cylinder(r * 0.55, l - head)
+    if shape == "shaft":
+        body = Cylinder(r * 0.8, l) + Cylinder(r, l * 0.45)
+        return chamfer(body.edges().group_by(Axis.Z)[0] + body.edges().group_by(Axis.Z)[-1], min(r * 0.12, l * 0.04))
+    if shape == "finned":
+        fins = max(4, min(detail or 9, 20))
+        gap = l / fins
+        return Cylinder(r * 0.78, l) + [Pos(0, 0, -l / 2 + gap * (index + 0.5)) * Cylinder(r, gap * 0.45) for index in range(fins)]
+    if shape == "cylinder":
+        solid = Cylinder(r, l)
+        solid = fillet(solid.edges(), min(r, l) * 0.09)
+        return solid - Cylinder(r - part["wall"], l - 2 * part["wall"]) if hollow else solid
+    if shape == "frame":
+        bar = min(u, v) * 0.12
+        return Box(u, v, l) - Box(u - 2 * bar, v - 2 * bar, l * 1.1)
+    if shape == "beam":
+        flange, web = v * 0.14, u * 0.14
+        return Box(web, v, l) + Pos(0, (v - flange) / 2, 0) * Box(u, flange, l) + Pos(0, -(v - flange) / 2, 0) * Box(u, flange, l)
+    if shape == "cable":
+        # A sagging lead that fills the stated size along its longest direction.
+        length, sag = max(u, v, l), sorted((u, v, l))[1]
+        wire = max(small / 2, length * 0.006)
+        with BuildPart() as lead:
+            with BuildLine():
+                rise = max(0.0, sag - 2 * wire)
+                path = Spline((-length / 2, rise / 2, 0), (-length / 6, -rise / 2, 0), (length / 6, rise / 2, 0), (length / 2, -rise / 2, 0))
+            with BuildSketch(Plane(origin=path @ 0, z_dir=path % 0)):
+                Circle(wire)
+            sweep()
+        order = sorted(range(3), key=lambda index: -(u, v, l)[index])
+        return {0: Rot(0, 0, 0), 1: Rot(0, 0, 90), 2: Rot(0, 90, 0)}[order[0]] * lead.part
+    # Block family.
+    if shape == "panel":
+        return fillet(Box(u, v, l).edges().filter_by(Axis.Z), min(u, v) * 0.06) if small > 0 else Box(u, v, l)
+    solid = Box(u, v, l)
+    solid = fillet(solid.edges(), small * (0.05 if part["material"] in {"concrete", "stone", "wood"} else 0.12))
+    return solid - Box(u - 2 * part["wall"], v - 2 * part["wall"], l - 2 * part["wall"]) if hollow else solid
+
+
+def world_shape(part: dict):
+    """Shapes whose design depends on which way is up are drawn directly in world axes."""
+    width, height, depth = part["size"]
+    if part["shape"] == "wedge":  # gravity-dam section: vertical upstream face, battered downstream face
+        crest = max(depth * 0.12, min(depth, height * 0.04))
+        section = Polygon((-depth / 2, -height / 2), (depth / 2, -height / 2), (-depth / 2 + crest, height / 2 - height * 0.12), (-depth / 2 + crest, height / 2), (-depth / 2, height / 2), align=None)
+        return _extrude_section(section, width)
+    if part["shape"] == "bikeframe":  # front is +z; tubes meet at the head, seat and pedal axle
+        tube = max(width * 0.42, height * 0.03) if width < height * 0.2 else width * 0.13
+        at = lambda y, z, x=0.0: (x, (y - 0.5) * (height - tube), (z - 0.5) * (depth - tube))
+        side = (width - tube) / 2
+        head_top, head_low, seat_top, pedal = at(1.0, 0.86), at(0.72, 0.93), at(0.97, 0.3), at(0.0, 0.42)
+        rods = [(head_top, head_low, 0.62), (head_top, seat_top, 0.5), (head_low, pedal, 0.55), (seat_top, pedal, 0.5)]
+        for sign in (-1, 1):
+            axle = at(0.08, 0.0, sign * side)
+            rods += [(pedal, axle, 0.34), (at(0.88, 0.31), axle, 0.3)]
+        joints = [Pos(*point) * Sphere(tube * 0.55) for point in (head_top, head_low, seat_top, pedal)]
+        return Compound(children=[*[_rod(a, b, tube * thickness) for a, b, thickness in rods], *joints])
+    if part["shape"] == "fork":
+        leg = min(width * 0.16, depth * 0.45)
+        solids = [Pos(0, height * 0.12, 0) * Box(width, height * 0.05, depth * 0.8), Pos(0, height * 0.31, 0) * Rot(-90, 0, 0) * Cylinder(leg * 0.7, height * 0.38)]
+        return Compound(children=solids + [Pos(sign * (width - leg) / 2, -height * 0.2, 0) * Rot(-90, 0, 0) * Cylinder(leg / 2, height * 0.6) for sign in (-1, 1)])
+    if part["shape"] == "handlebar":
+        wire = min(height, depth) * 0.13
+        with BuildPart() as bar:
+            with BuildLine():
+                reach = lambda x, y, z: (x * (width / 2), y * (height / 2 - wire), z * (depth / 2 - wire))
+                path = Spline(reach(-1, 0.5, -1), reach(-0.55, 0.9, -0.5), reach(-0.18, -0.9, 0.9), reach(0.18, -0.9, 0.9), reach(0.55, 0.9, -0.5), reach(1, 0.5, -1))
+            with BuildSketch(Plane(origin=path @ 0, z_dir=path % 0)):
+                Circle(wire)
+            sweep()
+        return bar.part
+    if part["shape"] == "carbody":
+        profile = [(-0.5, -0.5), (0.5, -0.5), (0.5, -0.08), (0.44, 0.02), (0.2, 0.08), (0.04, 0.5), (-0.26, 0.5), (-0.42, 0.1), (-0.5, 0.06)]
+        outline = lambda inset: Polygon(*[(-z * (depth - inset), y * (height - inset)) for z, y in profile], align=None)
+        skin = min(width, height) * 0.035
+        shell = _extrude_section(outline(0), width) - Pos(0, -skin, 0) * _extrude_section(outline(2 * skin), width - 2 * skin)
+        window = Polygon(*[(-z * depth, y * height) for z, y in ((0.15, 0.12), (0.025, 0.43), (-0.1, 0.43), (-0.1, 0.12))], align=None)
+        rear = Polygon(*[(-z * depth, y * height) for z, y in ((-0.13, 0.12), (-0.13, 0.43), (-0.245, 0.43), (-0.36, 0.12))], align=None)
+        shell = shell - _extrude_section(window, width * 1.2) - _extrude_section(rear, width * 1.2)
+        for z in (0.302, -0.302):
+            shell -= Pos(0, -height * 0.5, z * depth) * Rot(0, 90, 0) * Cylinder(height * 0.33, width * 1.2)
+        # Windscreen openings follow the sloped front and rear glass.
+        for z in (0.12, -0.34):
+            shell -= Pos(0, height * 0.28, z * depth) * Box(width * 0.8, height * 0.26, depth * 0.13)
+        return shell
+    if part["shape"] == "lattice":
+        leg = max(min(width, depth) * 0.045, 0.5)
+        solids, levels = [], max(3, min(int(height / max(width, 1)) + 2, 9))
+        half = lambda y: (0.5 - 0.3 * (y / height + 0.5))
+        corners = lambda y: [(sx * (width - leg) * half(y), y, sz * (depth - leg) * half(y)) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        stations = [corners(-height / 2 + leg / 2 + (height - leg) * index / levels) for index in range(levels + 1)]
+        for low, high in zip(stations, stations[1:]):
+            for index in range(4):
+                following = (index + 1) % 4
+                solids += [_rod(low[index], high[index], leg / 2), _rod(low[index], high[following], leg / 3.4), _rod(low[following], high[index], leg / 3.4), _rod(high[index], high[following], leg / 3)]
+        return Compound(children=solids)
+    if part["shape"] == "circuit":
+        axis = part["size"].index(min(part["size"]))
+        u, v = [part["size"][index] for index in range(3) if index != axis]
+        thick = part["size"][axis]
+        board = Pos(0, 0, -thick * 0.35) * Box(u, v, thick * 0.3)
+        for index in range(9):
+            row, column = divmod(index, 3)
+            tall = thick * (0.7 if index % 4 == 0 else 0.35)
+            board += Pos(u * (column - 1) * 0.29, v * (row - 1) * 0.29, -thick * 0.2 + tall / 2) * Box(u * (0.2 - 0.04 * (index % 3)), v * (0.18 - 0.03 * (index % 2)), tall)
+        return {0: Rot(0, 90, 0) * Rot(0, 0, 90), 1: Rot(-90, 0, 0), 2: Rot(0, 0, 0)}[axis] * board
+    return {"x": Rot(0, 90, 0), "y": Rot(-90, 0, 0), "z": Rot(0, 0, 0)}[part["axis"]] * unit_shape(part)
+
+
+def _extrude_section(section, width: float):
+    # The sketch holds (z, y). Rotating +90 degrees about Y maps its x to -z and its normal to +x.
+    return Rot(0, 90, 0) * extrude(section, width / 2, both=True)
+
+
+def _rod(start, end, radius: float):
+    direction = np.subtract(end, start)
+    length = float(np.linalg.norm(direction))
+    return Plane(origin=tuple(start), z_dir=tuple(direction / length)) * Cylinder(radius, length, align=(Align.CENTER, Align.CENTER, Align.MIN))
+
+
+def fit_to_size(shape, size):
+    """Make the solid's real bounding box equal the planned size, whatever the shape code did."""
+    if isinstance(shape, (list, tuple)):
+        shape = Compound(children=list(shape))
+    box = shape.bounding_box()
+    centre = box.center()
+    shape = Pos(-centre.X, -centre.Y, -centre.Z) * shape
+    factors = [target / max(actual, 1e-9) for target, actual in zip(size, (box.size.X, box.size.Y, box.size.Z))]
+    if max(abs(factor - 1) for factor in factors) < 1e-4:
+        return shape
+    return scale(shape, by=tuple(factors))
+
+
+def cutter(cut: dict):
+    axis, size = cut["axis"], cut["size"]
+    along = size["xyz".index(axis)] * 1.02
+    radial = [size[index] for index in range(3) if index != "xyz".index(axis)]
+    turn = {"x": Rot(0, 90, 0), "y": Rot(-90, 0, 0), "z": Rot(0, 0, 0)}[axis]
+    solid = turn * Cylinder(max(radial) / 2, along) if cut["round"] else Box(*[value * (1.02 if index == "xyz".index(axis) else 1) for index, value in enumerate(size)])
+    return Pos(*cut["center"]) * solid
+
+
+def build_part(part: dict):
+    notes = []
+    try:
+        shape = fit_to_size(world_shape(part), part["size"])
+        if not shape.volume or shape.volume <= 0:
+            raise ValueError("empty solid")
+    except Exception as error:
+        notes.append(f"Detailed {part['shape']} failed ({type(error).__name__}); a plain block of the same size is used.")
+        shape = Box(*part["size"])
+    for cut in part.get("cuts", []):
+        try:
+            result = shape - cutter(cut)
+            if result.volume > shape.volume * 0.02:
+                shape = result
+            else:
+                notes.append("An opening was skipped because it would remove the whole part.")
+        except Exception:
+            notes.append("An opening for a neighbouring part could not be cut.")
+    copies = [Pos(*position) * shape for position in part["positions"]]
+    return (copies[0] if len(copies) == 1 else Compound(children=copies)), notes
+
+
+# Some scans are near black, which hides detail on FORM's dark stage.
+BRIGHTNESS = {"plastic": 168, "aluminium": 176, "leather": 84, "wood": 112, "stone": 118}
+
+
+def brighten(image: Image.Image, target: float) -> Image.Image:
+    """Lift a texture to a target average brightness while keeping its pattern."""
+    mean = float(np.asarray(image.convert("L")).mean())
+    if not target or mean >= target:
+        return image
+    pixels = np.asarray(image).astype(float)
+    return Image.fromarray(np.clip((pixels - mean) * min(1.6, target / max(mean, 1)) * (0.25 if mean < 20 else 1) + target, 0, 255).astype(np.uint8))
+
+
+def material_for(name: str, textures: Path, cache: dict) -> tuple[PBRMaterial, float, str]:
+    if name in cache:
+        return cache[name]
+    colour, metallic, roughness, tile = FALLBACK.get(name, FALLBACK["steel"])
+    folder = textures / TEXTURE_ALIAS.get(name, name)
+    source, options = "", {}
+    if (folder / "color.jpg").is_file():
+        load = lambda file: Image.open(folder / file).convert("RGB")
+        options["baseColorTexture"] = brighten(load("color.jpg"), BRIGHTNESS.get(name, 0))
+        if (folder / "normal.jpg").is_file():
+            options["normalTexture"] = load("normal.jpg")
+        if (folder / "orm.jpg").is_file():
+            options["metallicRoughnessTexture"] = load("orm.jpg")
+            metallic = roughness = 1.0
+        if name in TEXTURE_ALIAS:
+            options["baseColorFactor"] = [*colour, 255]
+        source = json.loads((folder / "material.json").read_text()).get("url", "")
+    else:
+        options["baseColorFactor"] = [*colour, 110 if name in {"glass", "water"} else 255]
+        if name in {"glass", "water"}:
+            options["alphaMode"] = "BLEND"
+    cache[name] = (PBRMaterial(name=name, metallicFactor=metallic, roughnessFactor=roughness, doubleSided=True, **options), tile, source)
+    return cache[name]
+
+
+def textured_mesh(shape, part: dict, textures: Path, cache: dict):
+    size = max(part["size"])
+    thin = part["shape"] in {"cage", "lattice", "coil", "cable", "torus", "bikeframe", "handlebar"}
+    vertices, faces = shape.tessellate(max(size * (0.006 if thin else 0.0015), 0.01), 0.7 if thin else 0.22)
+    points = np.array([[p.X, p.Y, p.Z] for p in vertices])
+    # Faces are meshed one by one, so weld their shared edges before checking the surface.
+    _, first, inverse = np.unique(np.round(points / (size * 2e-6)), axis=0, return_index=True, return_inverse=True)
+    faces = inverse.reshape(-1)[np.array(faces)]
+    faces = faces[(faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 0] != faces[:, 2])]
+    watertight = trimesh.Trimesh(points[first] / 1000.0, faces, process=False)
+    mesh = trimesh.graph.smooth_shade(watertight, angle=math.radians(32))
+    material, tile, source = material_for(part["material"], textures, cache)
+    # Box projection in real metres, so every part shows the texture at one consistent scale.
+    tile = max(tile, size / 1000 / 6)
+    dominant = np.abs(mesh.vertex_normals).argmax(axis=1)
+    pairs = np.array([[2, 1], [0, 2], [0, 1]])[dominant]
+    uv = np.take_along_axis(mesh.vertices, pairs, axis=1) / tile
+    mesh.visual = trimesh.visual.TextureVisuals(uv=uv, material=material)
+    return mesh, bool(watertight.is_watertight), source
+
+
+def main() -> int:
+    recipe_path, output, textures = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+    recipe = json.loads(recipe_path.read_text(encoding="utf-8"))
+    scene, solids, report, cache = trimesh.Scene(), [], [], {}
+    total = len(recipe["parts"])
+    for index, part in enumerate(recipe["parts"], start=1):
+        shape, notes = build_part(part)
+        mesh, watertight, texture = textured_mesh(shape, part, textures, cache)
+        node = part["name"]
+        scene.add_geometry(mesh, node_name=node, geom_name=node)
+        shape.label = node
+        shape.color = Color(*[value / 255 for value in FALLBACK.get(part["material"], FALLBACK["steel"])[0]])
+        solids.append(shape)
+        # Measure the mesh itself: OpenCascade pads the box of curved, scaled solids.
+        low, high = mesh.bounds * 1000
+        report.append({
+            "name": node, "measured_mm": (high - low).tolist(), "center_mm": ((high + low) / 2).tolist(),
+            "volume_mm3": shape.volume, "watertight": watertight, "triangles": len(mesh.faces), "texture": texture, "notes": notes,
+        })
+        print(json.dumps({"part": node, "done": index, "total": total}), flush=True)
+    (output / "model.glb").write_bytes(scene.export(file_type="glb"))
+    try:
+        export_step(Compound(label=recipe["name"], children=solids), str(output / "model.step"))
+    except Exception as error:
+        print(json.dumps({"warning": f"STEP export failed: {type(error).__name__}"}), flush=True)
+    (output / "report.json").write_text(json.dumps({"parts": report}), encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
