@@ -70,6 +70,9 @@ export function soundFor(name, partNames = []) {
   return { key: 'unknown', label: '', recipe: null };
 }
 
+/** For a machine nobody recorded: said to be a stand-in, never passed off as its own sound. */
+export const ANY_MACHINE = { key: 'machine', label: 'an ordinary electric motor, because FORM has no recording of this machine', recipe: motor(98, 0.04, 0.015) };
+
 export class ObjectSound {
   constructor(context, recipe, output = context.destination) {
     this.context = context;

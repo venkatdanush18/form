@@ -15,7 +15,7 @@ const FLOW = [
   [/\b(fans?|blades?|wheels?|tires?|chuck|bit|burr|brush roll|propeller|generator|impeller|pedals?|lens)\b/i, 'The object does its job'],
   [/\b(housing|frame|body|casing|case|base|chassis|stand|cover|guard|grille|bearings?|fins|radiator|springs?|shock\w*)\b/i, 'The rest holds, guides and cools it'],
 ];
-const MOVES = { spin: 'It turns in this model.', slide: 'It slides back and forth in this model.', glow: 'It lights up in this model to show energy.', beat: 'It squeezes and relaxes in this model.', breathe: 'It fills and empties in this model.' };
+const MOVES = { spin: 'It turns in this model.', slide: 'It slides back and forth in this model.', glow: 'It lights up in this model to show energy.', beat: 'It squeezes and relaxes in this model.', breathe: 'It fills and empties in this model.', artist: 'It moves in this model.' };
 
 const sentence = (text) => { const value = String(text || '').trim(); return !value ? '' : /[.!?]$/.test(value) ? value : `${value}.`; };
 const list = (names) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;

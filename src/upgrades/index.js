@@ -37,7 +37,8 @@ export function install(app) {
     const moving = !!mechanism.rigs;
     const resume = teacher.pause();
     mechanism.rest();
-    return () => { if (moving) mechanism.start(); resume(); };
+    const carryOn = app.restArtistClips?.();
+    return () => { carryOn?.(); if (moving) mechanism.start(); resume(); };
   }
 
   // ---- "How it works"
@@ -47,7 +48,10 @@ export function install(app) {
     if (written) return written;
     if (story) return story;
     if (isSpecial() || !app.components.length || (!app.info()?.assembly && app.info()?.generator !== 'source-assembly')) return story = [];
-    return story = buildStory(app.info().name, app.components, mechanism.plan(), app.info().assembly?.kind === 'reference-anatomy');
+    story = buildStory(app.info().name, app.components, mechanism.plan(), app.info().assembly?.kind === 'reference-anatomy');
+    // Too few certain part names to explain it from the model, so the local teacher writes about the real object instead.
+    if (!story.length && app.info().assembly) story = [{ title: `The ${app.info().name.toLowerCase()}`, text: 'FORM is not sure what enough of these parts are called, so it is writing a lesson about the real object from public articles. This takes a minute or two on this computer.', parts: [] }];
+    return story;
   }
   const playButton = make('<button type="button" class="listen-button play-story-button"><span>Play all</span></button>');
   document.querySelector('#howPanel .how-actions').after(playButton);
@@ -144,7 +148,7 @@ export function install(app) {
     const mine = learning.start(parts.length < 3 ? [] : [['Learn the parts', () => startLesson(parts)], ['Find the parts', () => startQuiz(parts)]]);
     if (mine) { show(mine); $('lessonTitle').focus({ preventScroll: true }); return; }
     const best = bestScore();
-    if (parts.length < 3) { show({ kicker: 'LESSON', title: 'Not enough parts for a lesson', text: 'A lesson needs at least three separate parts whose names are certain, so FORM does not teach you a guess.', actions: [['Close', closeLesson, true]] }); return; }
+    if (parts.length < 3) { show({ kicker: 'LESSON', title: `Learn the ${app.info()?.name?.toLowerCase() || 'model'}`, text: 'FORM is not sure what most of these parts are called, so it does not test you on them. It can still explain how the real object works.', actions: [['How it works', () => { closeLesson(); if (document.querySelector('#howPanel').classList.contains('hidden')) document.querySelector('#howButton').click(); }, true], ['Close', closeLesson]] }); return; }
     show({ kicker: 'LESSON', title: `Learn the ${app.info()?.name?.toLowerCase() || 'model'}`, text: `Go through ${parts.length} parts one at a time, then point at the right ones in a quiz.${best ? ` Your best quiz score is ${best}%.` : ''}`, actions: [['Start lesson', () => startLesson(parts), true], ['Skip to quiz', () => startQuiz(parts)]] });
     $('lessonTitle').focus({ preventScroll: true });
   }

@@ -14,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import anatomy, blueprints, checker, layout, planner, realmodels
+from . import anatomy, blueprints, checker, kinds, layout, planner, realmodels
 from .research import collect, format_length, stem, terms
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,7 +28,7 @@ SURFACE = re.compile(r"plastic|metal|steel|chrome|iron|rubber|glass|wood|leather
 SPINS = re.compile(r"\bwind ?(?:turbine|mill|generator)|\bfan\b", re.I)
 BLADES = re.compile(r"blade|rotor|propell|impeller", re.I)
 NAMING_SECONDS = 75  # part names are helpful, but never worth a stalled build
-REVISION = "assembly-v23"
+REVISION = "assembly-v24"
 EARLIER_REVISIONS = ("assembly-v11", "assembly-v10")  # their plans are still good, and only the solids are drawn again
 KEEP = 40
 FILES = {"model.glb": "model/gltf-binary", "model.step": "application/step", "manifest.json": "application/json"}
@@ -45,8 +45,10 @@ class BuildStopped(RuntimeError):
 
 
 class Job:
-    def __init__(self, job_id: str, name: str, description: str, images: list[str], model: str, style: str = "schematic", choice: int = 0):
-        self.style, self.choice = style, choice
+    def __init__(self, job_id: str, name: str, description: str, images: list[str], model: str, style: str = "schematic", choice: int = 0, pick: str = ""):
+        self.style, self.choice, self.pick = style, choice, pick
+        self.near: list[dict] = []
+        self.place = False
         self.also_called: list[str] = []
         self.id, self.name, self.description, self.images, self.model = job_id, name, description, images, model
         self.state, self.stage, self.progress, self.detail = "queued", 1, 0, "Waiting for the previous build to finish"
@@ -72,16 +74,16 @@ def ready() -> tuple[bool, str]:
     return True, f"Builds separate CAD parts, or real anatomy meshes for the human body, on this computer.{note}"
 
 
-def start(name: str, description: str, images: list[bytes], model: str, style: str = "schematic", choice: int = 0) -> Job:
+def start(name: str, description: str, images: list[bytes], model: str, style: str = "schematic", choice: int = 0, pick: str = "") -> Job:
     """`style` is "real" for an artist-made model, or "schematic" for CAD parts with internals."""
     request = [name.strip().casefold(), description.strip(), [hashlib.sha256(item).hexdigest() for item in images]]
     label = lambda *start: hashlib.sha256(json.dumps([*start, *request]).encode()).hexdigest()[:20]
-    digest = label(REVISION + anatomy.revision(name), model, style, choice)
+    digest = label(REVISION + anatomy.revision(name), model, style, choice, *([pick] if pick else []))
     with _JOBS_LOCK:
         job = JOBS.get(digest)
         if job and job.state in {"queued", "running", "done"} and not job.cancelled.is_set() and (job.state != "done" or (job.folder / "manifest.json").is_file()):
             return job
-        job = Job(digest, name.strip(), description.strip(), [base64.b64encode(item).decode() for item in images], model, style, choice)
+        job = Job(digest, name.strip(), description.strip(), [base64.b64encode(item).decode() for item in images], model, style, choice, pick)
         JOBS[digest] = job
         try:
             manifest = json.loads((job.folder / "manifest.json").read_text(encoding="utf-8"))
@@ -118,6 +120,12 @@ def run(job: Job) -> None:
         job.report(1, 2, "Looking for a matching open model or article")
         shutil.rmtree(work, ignore_errors=True)
         work.mkdir(parents=True)
+        if job.style == "find":
+            job.result = _offer(job, work)
+            shutil.rmtree(work, ignore_errors=True)
+            if not job.cancelled.is_set():
+                job.progress, job.detail, job.state = 100, "Ready to choose", "done"
+            return
         chosen = anatomy.select(job.name)
         if chosen and chosen.get("missing"):
             raise BuildStopped("The open anatomy library is not installed. Run npm run setup.")
@@ -213,27 +221,112 @@ def _unique_names(labels: list[str]) -> list[str]:
 
 def _find(job: Job, work: Path, title: str, about: str) -> tuple[list[dict], str]:
     """Realistic matches for the name, and the other name they were found under when the library lacks the exact one."""
-    tried = [realmodels.spelling(job.name)]
+    exact = realmodels.spelling(job.name)
+    tried: list[tuple[str, bool]] = [(exact, True)]
+
+    def add(names: list[tuple[str, bool]]) -> None:
+        known = {" ".join(realmodels.words(text)) for text, _ in tried}
+        for text, same in names:
+            key = " ".join(realmodels.words(text))
+            if key and key not in known:
+                known.add(key)
+                tried.append((text, same))
+
+    add([(realmodels.spelling(text), same) for text, same in realmodels.shorter(exact)])
     stated = realmodels.stated_kinds(job.name, title, about)
-    tried += [text for text in stated if text.casefold() != tried[0].casefold()]
+    add([(text, index == 0 and text == title) for index, text in enumerate(stated)])
+    photo = ""
+    try:  # Wikipedia forgives spelling, and its lead photo shows what the real thing looks like
+        page, corrected = kinds.find_article(job.name)
+        if page and (corrected or realmodels.names_the_same(job.name, page["title"])):
+            photo = realmodels.photo(page, work)
+            job.place = bool(page.get("coordinates"))
+            if corrected:
+                add([(re.sub(r"\s*\(.*?\)", "", page["title"]), True)])
+    except Exception:  # without it the choice rests on the titles and pictures alone
+        pass
     asked = False
-    for position in range(10):
+    for position in range(12):
         # The article answers at once. The local model is asked only when that is not enough.
         if position == len(tried) and not asked:
             asked = True
             job.report(1, 20, "No exact match, so looking for other names")
             with _PLAN_LOCK:
-                tried += [text for text in realmodels.other_names(job.model, job.name, about, job.cancelled.is_set) if text.casefold() not in {old.casefold() for old in tried}]
+                add([(text, False) for text in realmodels.other_names(job.model, job.name, about, job.cancelled.is_set)])
         if position >= len(tried) or job.cancelled.is_set():
             break
-        found = realmodels.candidates(tried[position])
+        text, same = tried[position]
+        found = realmodels.candidates(text)
         if found:
             job.report(1, 24, f"Checking {len(found)} realistic matches")
-            found = _pick(tried[position], realmodels.previews(found, work), work)
+            found = _pick(text, realmodels.previews(found, work), work, [] if same else [exact], photo)
+        if found and not same:
+            job.near += [item for item in found if not realmodels.resembles(item, job.place)][:4]
+            found = [item for item in found if realmodels.resembles(item, job.place)]
         if found:
-            return found, "" if position == 0 else tried[position]
-    job.also_called = tried
+            return found, "" if same else text
+    job.also_called = [text for text, _ in tried]
     return [], ""
+
+
+_STAND_INS: dict[tuple[str, str], str] = {}  # models offered as only similar, and what they really are
+CHOICES = ROOT / ".cache" / "choices.json"
+_CHOICES_LOCK = threading.Lock()
+
+
+def remembered(name: str) -> dict:
+    """What the person said before about models for this name: the one they picked, and the ones that were wrong."""
+    try:
+        return json.loads(CHOICES.read_text(encoding="utf-8")).get(name.strip().casefold(), {})
+    except (OSError, ValueError):
+        return {}
+
+
+def remember(name: str, picked: str = "", wrong: str = "") -> dict:
+    with _CHOICES_LOCK:
+        try:
+            everything = json.loads(CHOICES.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            everything = {}
+        mine = everything.setdefault(name.strip().casefold(), {})
+        bad = [uid for uid in mine.get("wrong", []) if uid != picked]
+        if wrong and wrong not in bad:
+            bad.append(wrong)
+        mine.update(wrong=bad[-40:], picked=picked or ("" if mine.get("picked") == wrong else mine.get("picked", "")))
+        CHOICES.parent.mkdir(parents=True, exist_ok=True)
+        CHOICES.write_text(json.dumps(everything), encoding="utf-8")
+        return mine
+
+
+def _offer(job: Job, work: Path) -> dict:
+    """The best matches with their pictures, for the person to tap the right one."""
+    if anatomy.select(job.name) or not realmodels.ready():
+        return {"skip": True, "options": []}
+    job.report(1, 4, "Searching 723,000 open 3D models")
+    research = collect(job.name, job.description)
+    found, closest = _find(job, work, *next(((document.title, document.text) for document in research.documents if document.url), ("", "")))
+    memory = remembered(job.name)
+    found = _with_memory(found, memory)
+    likeness = lambda item: -((item.get("looks") or {}).get("alike") or (item.get("looks") or {}).get("typed") or 0)
+    shown = found[:6] or sorted({item["uid"]: item for item in job.near}.values(), key=likeness)[:4]
+    if not found or closest:
+        _STAND_INS.update({(job.name.casefold(), item["uid"]): closest or item["name"] for item in shown})
+
+    def picture(item: dict) -> str:
+        path = Path(item["preview"]) if item.get("preview") else None
+        return "data:image/jpeg;base64," + base64.b64encode(path.read_bytes()).decode() if path and path.is_file() else ""
+
+    return {
+        "skip": False, "closest": closest, "place": job.place, "similar_only": not found or bool(closest), "none": not found, "own_layout": blueprints.find_blueprint(job.name) is not None,
+        "sure": bool(found) and not closest and (found[0]["uid"] == memory.get("picked") or realmodels.certain(found[0])),
+        "options": [{"uid": item["uid"], "name": item["name"][:80], "author": item["author"], "picture": picture(item), "wrong": item["uid"] in memory.get("wrong", [])} for item in shown],
+    }
+
+
+def _with_memory(found: list[dict], memory: dict) -> list[dict]:
+    """The person's own choice first, and what they called wrong last."""
+    wrong = memory.get("wrong", [])
+    return sorted(found, key=lambda item: 0 if item["uid"] == memory.get("picked") else 2 if item["uid"] in wrong else 1)
 
 
 def _likeness(job: Job, work: Path) -> bool | None:
@@ -248,12 +341,12 @@ def _likeness(job: Job, work: Path) -> bool | None:
         return None
 
 
-def _pick(name: str, found: list[dict], work: Path) -> list[dict]:
+def _pick(name: str, found: list[dict], work: Path, typed: list[str] = (), photo: str = "") -> list[dict]:
     """Order the matches by how real their preview pictures look."""
     shown = [item["preview"] for item in found if item["preview"]]
     if not shown or not (CLIP / "tokenizer.json").is_file():
         return found
-    (work / "pictures.json").write_text(json.dumps({"name": name, "images": shown}), encoding="utf-8")
+    (work / "pictures.json").write_text(json.dumps({"name": name, "typed": list(typed), "photo": photo, "images": shown}), encoding="utf-8")
     try:
         result = subprocess.run([str(CAD_PYTHON), str(ROOT / "tools" / "model_picker.py"), str(work / "pictures.json"), str(CLIP)], capture_output=True, text=True, timeout=60, check=True)
         return realmodels.rank(found, json.loads(result.stdout))
@@ -290,17 +383,26 @@ def build_real(job: Job, work: Path) -> dict | None:
     job.report(1, 4, "Searching 723,000 open 3D models")
     research = collect(job.name, job.description)
     try:
-        found, closest = _find(job, work, *next(((document.title, document.text) for document in research.documents if document.url), ("", "")))
+        if job.pick:
+            item = realmodels.by_uid(job.pick)
+            if not item:
+                raise BuildStopped("That model is no longer available. Choose another one.")
+            found, closest = [item], _STAND_INS.get((job.name.casefold(), job.pick), "")
+        else:
+            found, closest = _find(job, work, *next(((document.title, document.text) for document in research.documents if document.url), ("", "")))
+            found = _with_memory(found, remembered(job.name))
     except OSError:
         return None
     if job.cancelled.is_set():
         raise BuildStopped("The build was cancelled.")
     if not found:
+        if job.place and blueprints.find_blueprint(job.name) is None:  # a made-up building would teach a wrong shape
+            raise BuildStopped(f"FORM found no free 3D model of {job.name}, so it did not build a wrong one.")
         return None
     guess = 0.0
     job.report(1, 34, "Choosing the most realistic match")
     known, typical = _hints(job)
-    own_layout = blueprints.find_blueprint(job.name) is not None
+    own_layout = blueprints.find_blueprint(job.name) is not None and not job.pick
     turning = own_layout and bool(SPINS.search(job.name))
     chosen = spare = None
     for step in range(len(found)):
@@ -311,7 +413,7 @@ def build_real(job: Job, work: Path) -> dict | None:
             path, found_parts = _inspect(job, item, work)
         except (OSError, ValueError):  # one damaged file should not end the build
             continue
-        if job.choice or fits(found_parts, turning):  # someone who asks for another version gets the next one, whatever it is
+        if job.choice or job.pick or fits(found_parts, turning):  # someone who asks for another version gets the next one, whatever it is
             chosen = step
             break
         spare = step if spare is None else spare
@@ -400,9 +502,9 @@ def build_real(job: Job, work: Path) -> dict | None:
     evidence = {
         "kind": "artist-model", "total": len(names), "named_by_creator": origin.count("creator") + origin.count("material"), "named_by_model": origin.count("vision"), "named_in_sources": sum(bool(part["evidence"]) for part in records),
         "sized_from_sources": len(names) if certainty == "sourced" else 0, "estimated": 0 if certainty == "sourced" else len(names), "overall": basis, "warnings": research.warnings,
-        "closest": closest, "interior": realmodels.has_interior(item), "title": item["name"], "author": item["author"], "license": license_name, "url": item["url"], "choice": (job.choice + step) % len(found), "choices": len(found), "split_by_body": found_parts["split_by_body"],
+        "closest": closest, "uid": item["uid"], "chosen_by_person": bool(job.pick), "interior": realmodels.has_interior(item), "title": item["name"], "author": item["author"], "license": license_name, "url": item["url"], "choice": (job.choice + step) % len(found), "choices": len(found), "split_by_body": found_parts["split_by_body"],
     }
-    note = (f"FORM found no model called {job.name}, so this is the closest it has: a {closest}. " if closest else "") + "A detailed model made by an artist, not by the manufacturer. Shapes can differ from the real object, inner parts exist only where the artist modelled them, and " + ("the overall size comes from a source." if certainty == "sourced" else "sizes are estimates.") + " Not for manufacture, repair or safety decisions."
+    note = (f"FORM found no model called {job.name}, so this is only a similar one: {closest}. " if closest else "") + "A detailed model made by an artist, not by the manufacturer. Shapes can differ from the real object, inner parts exist only where the artist modelled them, and " + ("the overall size comes from a source." if certainty == "sourced" else "sizes are estimates.") + " Not for manufacture, repair or safety decisions."
     documents = [{"title": document.title, "url": document.url} for document in research.documents if document.url]
     manifest = _manifest(job.name, f"Realistic model: {item['name']} by {item['author']}.", "realistic model", "Objaverse 1.0 artist model", note, [source, {"title": f"Licence: {license_name}", "url": license_url}, *documents],
                          evidence, records, sound_key="", asset_license=license_name, asset_credit=realmodels.credit(item), asset_id=item["uid"])

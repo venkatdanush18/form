@@ -2,7 +2,7 @@
 import { grouped, plain } from './names.js';
 
 export const list = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
-const DOES = { spin: 'turn', slide: 'go back and forth', swing: 'swing', glow: 'light up', beat: 'squeeze and relax', breathe: 'fill and empty' };
+const DOES = { spin: 'turn', slide: 'go back and forth', swing: 'swing', glow: 'light up', beat: 'squeeze and relax', breathe: 'fill and empty', artist: 'move' };
 
 export class Subject {
   constructor(app) { this.app = app; this.data = null; this.story = true; this.asked = 0; }

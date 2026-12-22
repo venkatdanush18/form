@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from dotenv import load_dotenv
 
 from backend.assembly import jobs as assembly_jobs
-from backend.assembly import kinds, places, step_import, teacher
+from backend.assembly import kinds, places, sounds, step_import, teacher
 
 load_dotenv()
 
@@ -965,8 +965,9 @@ async def start_assembly(
     name: str = Form(..., min_length=1, max_length=90),
     description: str = Form(default="", max_length=1200),
     images: list[UploadFile] = File(default=[]),
-    style: str = Form(default="real", pattern="^(real|schematic)$"),
+    style: str = Form(default="real", pattern="^(real|schematic|find)$"),
     choice: int = Form(default=0, ge=0, le=50),
+    pick: str = Form(default="", pattern="^[0-9a-f]{0,40}$"),
 ) -> dict[str, object]:
     """Start a separate-part build. The work continues in the background; poll its status."""
     if not name.strip():
@@ -984,7 +985,34 @@ async def start_assembly(
         photos.append(content)
     if sum(map(len, photos)) > MAX_TOTAL_BYTES:
         raise HTTPException(status_code=413, detail="Reference photos must total no more than 18 MB.")
-    return assembly_jobs.start(name, description, photos, PLANNER_MODEL, style, choice).view()
+    return assembly_jobs.start(name, description, photos, PLANNER_MODEL, style, choice, pick).view()
+
+
+class ModelChoice(BaseModel):
+    name: str = Field(min_length=1, max_length=90)
+    picked: str = Field(default="", pattern="^[0-9a-f]{0,40}$")
+    wrong: str = Field(default="", pattern="^[0-9a-f]{0,40}$")
+
+
+@app.post("/api/model-choice")
+async def remember_model_choice(request: ModelChoice) -> dict[str, object]:
+    """Remember on this computer which model is right, or wrong, for a name."""
+    return assembly_jobs.remember(request.name, request.picked, request.wrong)
+
+
+@app.get("/api/recording")
+async def find_recording(name: str = Query(min_length=1, max_length=90)) -> dict[str, object]:
+    """A free recording of this object from Wikimedia, with its credit. No key is needed."""
+    try:
+        return {"recording": await asyncio.to_thread(sounds.recording, name)}
+    except (OSError, ValueError):
+        raise HTTPException(status_code=503, detail="Wikimedia is busy or cannot be reached, so FORM could not look for a recording. Try again in a minute.") from None
+
+
+@app.get("/api/suggest")
+async def suggest_names(q: str = Query(min_length=1, max_length=90)) -> list[dict[str, object]]:
+    """Names from the library on this computer that go with what is being typed."""
+    return await asyncio.to_thread(assembly_jobs.realmodels.suggest, q)
 
 
 def _assembly_job(job_id: str) -> assembly_jobs.Job:
@@ -1124,7 +1152,7 @@ class LessonPart(BaseModel):
 
 class LessonRequest(BaseModel):
     name: str = Field(min_length=1, max_length=90)
-    parts: list[LessonPart] = Field(min_length=3, max_length=60)
+    parts: list[LessonPart] = Field(default_factory=list, max_length=60)
 
 
 class SubjectRequest(BaseModel):

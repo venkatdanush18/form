@@ -5,6 +5,7 @@ import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 import { GLTFExporter } from '../vendor/three/addons/exporters/GLTFExporter.js';
 import { createRealisticView } from './realistic-view.js';
 import { install as installUpgrades } from './upgrades/index.js';
+import { installChooser } from './choose/index.js';
 
 const $ = (selector) => document.querySelector(selector);
 const experience = $('#experience');
@@ -1954,7 +1955,7 @@ async function researchObjectPlan(name, description, signature, button) {
   $('#referenceStatus').className = data.sources?.length ? 'research-status is-ready' : 'research-status is-warning';
 }
 
-async function createAssemblyFromForm(style = 'real', choice = 0) {
+async function createAssemblyFromForm(style = 'real', choice = 0, pick = '', ask = true) {
   const name = $('#projectNameInput').value.trim();
   const status = $('#referenceStatus');
   if (!name) {
@@ -1976,6 +1977,16 @@ async function createAssemblyFromForm(style = 'real', choice = 0) {
     payload.append('choice', String(choice));
     for (const file of referenceFiles) payload.append('images', file);
     beginLiveBuild(name);
+    if (style === 'real' && !choice && !pick && ask) {
+      const answer = await modelChooser.choose(name, $('#projectBriefInput').value.trim(), {
+        progress: (job) => setLiveBuildProgress({ title: 'Finding a realistic model', detail: job.detail || 'Reading public articles…', progress: job.progress, step: 1 }),
+        started: (id) => { assemblyJobId = id; $('#stopBuildButton').classList.remove('hidden'); },
+      });
+      if (answer.cancelled) throw new Error(answer.message || 'Nothing was built.');
+      assemblyBuildActive = false;
+      return await createAssemblyFromForm(answer.style || 'real', 0, answer.pick || '', false);
+    }
+    if (pick) payload.append('pick', pick);
     setLiveBuildProgress({ title: style === 'real' ? 'Finding a realistic model' : 'Researching the object', detail: 'Reading public articles and measurements…', progress: 1, step: 1, note: 'This usually takes 1 to 3 minutes the first time. You can close this window; the model opens when it is ready.' });
     const started = await fetch('/api/assembly', { method: 'POST', body: payload });
     let job = await started.json().catch(() => ({}));
@@ -2036,8 +2047,21 @@ async function createAssemblyFromForm(style = 'real', choice = 0) {
   }
 }
 
+/** Mark the open model as wrong for this name, remember that, and show the other matches. */
+async function wrongObject() {
+  const info = projectInfo;
+  if (!info?.assembly || info.assembly.kind === 'reference-anatomy') return showToast('This works for models that FORM found or built from a name.', true);
+  const name = lastAssemblyRequest?.name || info.name;
+  if (info.assembly.uid) await modelChooser.remember(name, '', info.assembly.uid);
+  $('#createObjectButton').click();
+  $('#projectNameInput').value = name;
+  $('#projectBriefInput').value = lastAssemblyRequest?.description || '';
+  createAssemblyFromForm();
+}
+
 function tryAnotherModel() {
   const current = projectInfo?.assembly;
+  if (current?.chosen_by_person || current?.uid) return wrongObject();
   if (current?.kind !== 'artist-model' || !(current.choices > 1)) return showToast('Another version is available only for realistic models with more than one match.', true);
   $('#createObjectButton').click();
   $('#projectNameInput').value = lastAssemblyRequest?.name || projectInfo.name;
@@ -2849,6 +2873,25 @@ function useOpenSound(sound) {
   showToast(`Playing open recording · ${sound.license}${sound.artist ? ` · ${sound.artist}` : ''}`);
 }
 
+let soundSearch = 0;
+/** Look for a free recording of the real object, and say so when there is none. */
+async function findRealSound() {
+  const mine = soundSearch += 1, info = projectInfo, name = info?.name || '';
+  if (!name) return;
+  showToast(`Looking for a free recording of a ${name.toLowerCase()}…`);
+  let found = null, busy = '';
+  try {
+    const response = await fetch(`/api/recording?name=${encodeURIComponent(name.slice(0, 90))}`), data = await response.json();
+    if (response.ok) found = data.recording; else busy = data.detail;
+  } catch { busy = 'FORM could not look for a recording. Check the internet connection.'; }
+  if (mine !== soundSearch || info !== projectInfo) return;
+  if (found) return useOpenSound({ title: found.title, url: found.url, sourceUrl: found.source, artist: found.artist, license: found.licence, licenseUrl: found.licence_url });
+  if (upgrades.teacher.subject.data?.kind === 'machine' && upgrades.teacher.useAnyMachine()) {
+    if (setSoundEnabled(true)) return;
+  }
+  showToast(busy || `FORM found no recording of ${name.toLowerCase()}, so it stays quiet. Use More to add your own.`);
+}
+
 function createObjectSound() {
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (audioContext || !AudioContextClass) return !!audioContext;
@@ -2975,6 +3018,25 @@ function restoreRealScale(exportRoot) {
   for (const part of components) {
     exportRoot.traverse((object) => { if (object.isGroup && object.userData.componentId === part.id && part.home) object.position.copy(part.home); });
   }
+}
+
+/** The parts that the file's own animation moves. */
+function artistMoves() {
+  const moved = new Set();
+  for (const action of modelActions) for (const track of action.getClip().tracks) {
+    const node = THREE.PropertyBinding.findNode(modelRoot, THREE.PropertyBinding.parseTrackName(track.name).nodeName);
+    for (let holder = node; holder; holder = holder.parent) if (holder.isGroup && geometryById.get(holder.userData.componentId) === holder) { moved.add(holder.userData.componentId); break; }
+    // A clip can also move something that holds several parts.
+    node?.traverse((child) => { if (child.isMesh && child.userData.componentId) moved.add(child.userData.componentId); });
+  }
+  return [...moved];
+}
+
+/** Puts the parts back where the file has them, for saving and exporting. */
+function restArtistClips() {
+  const times = modelActions.map((action) => action.time);
+  for (const action of modelActions) action.stop();
+  return () => modelActions.forEach((action, index) => { action.play(); action.paused = !engineMotion; action.time = times[index]; });
 }
 
 async function makeSavedModelBlob() {
@@ -3668,7 +3730,7 @@ function animate() {
     } else if (upgrades?.moves() || upgrades?.teaching()) {
       // The parts themselves move, so the whole model stays still.
     } else if (projectInfo?.generator) {
-      modelRoot.rotation.y += delta * (0.16 + throttle * 0.3);
+      if (!modelActions.length) modelRoot.rotation.y += delta * (0.16 + throttle * 0.3);
     } else if (!modelActions.length) {
       modelRoot.rotation.y += delta * (0.22 + throttle * 0.48);
     }
@@ -3724,8 +3786,9 @@ function setMotion(value) {
   }
   $('#motionButton').classList.toggle('active', value);
   $('#motionButton span').textContent = value ? 'Pause' : 'Run model';
-  const runningDetail = projectInfo?.anatomy === 'human-heart' ? 'Animated teaching path · blue to lungs, red to body' : modelActions.length ? 'Playing animation from the GLB' : upgrades?.moves() ? 'Teaching animation · not a physics simulation' : projectInfo?.assembly ? 'Turning round so you can see every side' : projectInfo?.generator ? 'Local preview turntable · visual motion only' : importedFile ? 'Showcase turntable · visual motion only' : 'Mechanism animation · not a physics simulation';
-  updateStatus(value ? (projectInfo?.anatomy === 'human-heart' ? 'Blood flow in motion' : 'Motion playing') : (exploded ? 'Assembly exploded' : 'Model ready'), value ? runningDetail : 'Ready to explore');
+  const still = !!projectInfo?.assembly && !modelActions.length && !upgrades?.canMove();
+  const runningDetail = projectInfo?.anatomy === 'human-heart' ? 'Animated teaching path · blue to lungs, red to body' : modelActions.length ? 'The movement the artist made for this model' : upgrades?.moves() ? 'Teaching animation · not a physics simulation' : projectInfo?.assembly ? 'Turning the whole model · its parts stay still' : projectInfo?.generator ? 'Local preview turntable · visual motion only' : importedFile ? 'Showcase turntable · visual motion only' : 'Mechanism animation · not a physics simulation';
+  updateStatus(value ? (projectInfo?.anatomy === 'human-heart' ? 'Blood flow in motion' : still ? 'No moving parts known' : 'Motion playing') : (exploded ? 'Assembly exploded' : 'Model ready'), value ? runningDetail : 'Ready to explore');
   syncObjectSound();
   if (value && !importedFile && !projectInfo?.generator && $('#howPanel').classList.contains('hidden') === false) guideAuto = true;
   else if (!value) guideAuto = false;
@@ -3782,7 +3845,7 @@ function validateSourceManifest(manifest) {
   return manifest;
 }
 
-function addImportedPart(node, index, root, normalizationScale, center) {
+function addImportedPart(node, index, root, normalizationScale, center, animated = false) {
   const before = new THREE.Box3().setFromObject(node);
   if (before.isEmpty()) return;
   const sourceSize = before.getSize(new THREE.Vector3()).divideScalar(Math.max(normalizationScale, 1e-9));
@@ -3799,7 +3862,15 @@ function addImportedPart(node, index, root, normalizationScale, center) {
   group.userData.componentId = id;
   group.position.copy(localCenter);
   root.add(group);
-  group.attach(node);
+  if (animated && node.parent) {
+    // A clip sets a node's own position and turn, so those must stay as the file has them.
+    const holder = new THREE.Group();
+    group.updateWorldMatrix(true, false);
+    node.parent.updateWorldMatrix(true, false);
+    holder.applyMatrix4(group.matrixWorld.clone().invert().multiply(node.parent.matrixWorld));
+    group.add(holder);
+    holder.add(node);
+  } else group.attach(node);
   const materialNames = new Set();
   group.traverse((object) => { if (object.isMesh) { object.userData.componentId = id; object.castShadow = true; object.receiveShadow = true; } });
   group.traverse((object) => {
@@ -3918,7 +3989,7 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
     }
     bindings.forEach((binding, index) => {
       const partCountBefore = components.length;
-      addImportedPart(binding.node, index, root, normalizationScale, normalizedCenter);
+      addImportedPart(binding.node, index, root, normalizationScale, normalizedCenter, !!gltf.animations?.length);
       if (components.length === partCountBefore) throw new Error(`Manifest node “${binding.node.name || index + 1}” has no visible mesh geometry.`);
       const part = components[components.length - 1];
       const group = part && geometryById.get(part.id);
@@ -3976,7 +4047,7 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
     });
     importedFile = file;
     if (gltf.animations?.length) {
-      modelMixer = new THREE.AnimationMixer(gltf.scene);
+      modelMixer = new THREE.AnimationMixer(root); // the parts have moved out of the file's own scene
       modelActions = gltf.animations.map((clip) => {
         const action = modelMixer.clipAction(clip);
         action.setLoop(THREE.LoopRepeat, Infinity);
@@ -4881,6 +4952,7 @@ function recalibrateGestures() {
 function setSoundEnabled(value, feedback = '') {
   if (value && !objectAudio) {
     const { key, recipe } = soundProfileForObject();
+    if (key === 'unknown') { findRealSound(); return false; }
     if (!recipe) {
       const name = (projectInfo?.name || 'this object').toLowerCase();
       showToast(key === 'silent' ? `A real ${name} makes no sound by itself.` : `FORM has no matching sound for ${name}. Use More to find or add a recording.`);
@@ -5963,6 +6035,7 @@ $('#generateObjectButton').addEventListener('click', () => createAssemblyFromFor
 $('#imageShapeButton').addEventListener('click', createObjectFromForm);
 $('#exportStepButton').addEventListener('click', exportStep);
 $('#anotherModelButton').addEventListener('click', tryAnotherModel);
+const modelChooser = installChooser({ input: $('#projectNameInput'), panel: $('#liveBuildPanel'), submit: () => createAssemblyFromForm() });
 $('#schematicButton').addEventListener('click', () => createAssemblyFromForm('schematic'));
 $('#stopBuildButton').addEventListener('click', () => {
   if (assemblyJobId) fetch(`/api/assembly/${assemblyJobId}/cancel`, { method: 'POST' }).catch(() => showToast('The build could not be stopped. Check that FORM is running.', true));
@@ -6082,7 +6155,7 @@ upgrades = installUpgrades({
     return true;
   },
   setVoicePace(value) { voicePace = value; if (voiceAudio) voiceAudio.playbackRate = value; },
-  components, geometryById, info: () => projectInfo, selected: () => selectedId, xray: () => xrayEnabled,
+  components, geometryById, artistMoves, restArtistClips, info: () => projectInfo, selected: () => selectedId, xray: () => xrayEnabled,
   moving: () => engineMotion, setMotion, explode: setExploded, closePart: closePartView, closeGuide: () => showHowPanel(false),
   guideSteps: guideStepsForCurrentModel, guideIndex: () => guideStep, showStep: updateGuide,
   speak: speakVoice, stopSpeaking: stopVoicePlayback, toast: showToast, status: updateStatus,

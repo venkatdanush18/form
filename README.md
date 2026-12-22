@@ -73,7 +73,7 @@ What happens when the library lacks the name:
 | Nothing suitable exists | FORM researches the object and builds a parts diagram instead. It then draws the result and uses CLIP to check that the shape looks like the object. If it does not, the title area says "Parts diagram only". |
 | The name is a human organ or the human body | FORM uses the BodyParts3D anatomy meshes. |
 
-**More > Try another version** builds the next best match. Every model shows its creator and licence. Keep that credit when you share it.
+FORM shows pictures of the matching models, so you can tap the right one. **More > Wrong object?** marks the open model as wrong, remembers that, and shows the others. Every model shows its creator and licence. Keep that credit when you share it.
 
 **Parts diagram with internals** researches the object and builds simplified CAD parts, including inside parts that artists often leave out. It reads Wikipedia and Wikidata, chooses a layout, and builds each part as a solid at real scale with build123d. Common machines have a hand-written layout in `backend/assembly/blueprints.py`. Other objects are planned by the local model, which takes minutes and gives rougher results. Pages are cached in `.cache/research` for 14 days. A checker then looks for parts that overlap, stick out, or float, and repairs them. What it corrected is listed in the model's evidence.
 

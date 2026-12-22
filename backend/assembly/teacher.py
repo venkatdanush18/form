@@ -18,7 +18,7 @@ from . import kinds, research
 
 ROOT = Path(__file__).resolve().parents[2]
 STORE = ROOT / ".cache" / "lessons"
-REVISION = "lesson-v2"
+REVISION = "lesson-v3"
 MAX_PARTS = 18
 LEVELS = ("simple", "school", "expert")
 SYSTEM = (
@@ -31,11 +31,16 @@ _lock = threading.Lock()
 _one_at_a_time = threading.Lock()  # one local model run at a time keeps the computer usable
 
 
+ENOUGH = 4  # certain part names a lesson can be built on
+
+
 def _schema(names: list[str]) -> dict:
     text = {"type": "string"}
-    part_list = {"type": "array", "items": {"type": "string", "enum": names}, "minItems": 1, "maxItems": 3}
+    # With few certain names the lesson is about the real object's parts, and the app points only at the ones it is sure of.
+    one = {"type": "string", "enum": names} if len(names) >= ENOUGH else {"type": "string", "maxLength": 40}
+    part_list = {"type": "array", "items": one, "minItems": 1, "maxItems": 3}
     step = {"type": "object", "properties": {"title": text, "parts": part_list, "simple": text, "school": text, "expert": text}, "required": ["title", "parts", "simple", "school", "expert"]}
-    fault = {"type": "object", "properties": {"name": text, "part": {"type": "string", "enum": names}, "what_happens": text, "signs": text}, "required": ["name", "part", "what_happens", "signs"]}
+    fault = {"type": "object", "properties": {"name": text, "part": one, "what_happens": text, "signs": text}, "required": ["name", "part", "what_happens", "signs"]}
     return {"type": "object", "properties": {
         "steps": {"type": "array", "items": step, "minItems": 4, "maxItems": 7},
         "faults": {"type": "array", "items": fault, "minItems": 1, "maxItems": 2},
@@ -51,8 +56,12 @@ AIMS = {
 
 def build_prompt(name: str, parts: list[dict], context: str, aim: str = "works") -> str:
     listing = "\n".join(f"- {part['name']}" + (f": {part['role'][:110]}" if part.get("role") else "") for part in parts)
+    if len(parts) >= ENOUGH:
+        listed = f"Parts of the 3D model (use these exact names):\n{listing}\n\n"
+    else:
+        listed = f"Use the usual names of the main parts of a real {name}, one to three words each." + (f" Use these exact names where they fit:\n{listing}" if listing else "") + "\n\n"
     return (
-        f"Explain {AIMS[aim][0].format(name=name)}.\n\nParts of the 3D model (use these exact names):\n{listing}\n\n"
+        f"Explain {AIMS[aim][0].format(name=name)}.\n\n{listed}"
         f"Notes from public articles:\n{context or '(none found)'}\n\n"
         f"Write 5 or 6 steps {AIMS[aim][1]}. "
         "Write every step three times:\n"
@@ -97,19 +106,22 @@ def support(text: str, sentences: list[tuple[str, object]], name: str) -> dict |
 
 def check(raw: dict, names: list[str], sentences: list[tuple[str, object]], name: str) -> dict:
     """Drop anything about parts that do not exist, repeats and empty text. Attach sources."""
-    known, steps, seen = {item.casefold(): item for item in names}, [], set()
+    known, steps, seen, free = {item.casefold(): item for item in names}, [], set(), len(names) < ENOUGH
     for step in raw.get("steps") or []:
-        parts = [known[item.casefold()] for item in step.get("parts") or [] if str(item).casefold() in known]
+        said = [_clean(item, 40) for item in step.get("parts") or []]
+        parts = [known[item.casefold()] for item in said if item.casefold() in known]
+        missing = [item for item in said if item and item.casefold() not in known] if free else []
         texts = {level: _clean(step.get(level)) for level in LEVELS}
         title = re.sub(r"^step\s*\d+\s*[:.\-]\s*", "", _clean(step.get("title"), 60), flags=re.I).rstrip(".")
-        if not parts or not title or not texts["school"] or texts["school"].casefold() in seen:
+        if not (parts or missing) or not title or not texts["school"] or texts["school"].casefold() in seen:
             continue
         seen.add(texts["school"].casefold())
         texts["simple"], texts["expert"] = texts["simple"] or texts["school"], texts["expert"] or texts["school"]
-        steps.append({"title": title, "parts": list(dict.fromkeys(parts)), **texts, "source": support(f"{texts['school']} {texts['expert']}", sentences, name)})
+        steps.append({"title": title, "parts": list(dict.fromkeys(parts)), "missing": list(dict.fromkeys(missing)), **texts, "source": support(f"{texts['school']} {texts['expert']}", sentences, name)})
     faults = []
     for fault in raw.get("faults") or []:
-        part, text = known.get(str(fault.get("part", "")).casefold()), _clean(fault.get("what_happens"))
+        said = _clean(fault.get("part"), 40)
+        part, text = known.get(said.casefold()) or (said if free else ""), _clean(fault.get("what_happens"))
         if part and text:
             faults.append({"name": _clean(fault.get("name"), 60).rstrip("."), "part": part, "text": text, "signs": _clean(fault.get("signs"), 260), "source": support(text, sentences, name)})
     return {"steps": steps, "faults": faults[:2]}

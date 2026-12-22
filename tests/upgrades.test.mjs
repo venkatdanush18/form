@@ -71,7 +71,7 @@ test('things that do not run by themselves keep still, and FORM says what it doe
   assert.deepEqual(planMotions([part('Blades', [1, 0.1, 0.2]), part('Pivot', [0.1, 0.1, 0.1])], false, 'Scissors'), []);
   assert.deepEqual(planMotions([part('Casters', [1, 0.1, 1]), part('Piston rod', [0.1, 0.4, 0.1])], false, 'Office chair'), []);
   assert.match(motionNote('Office chair', []), /no parts that run by themselves/);
-  assert.match(motionNote('Flux gadget', []), /does not know/);
+  assert.match(motionNote('Flux gadget', []), /cannot tell/);
   assert.match(motionNote('Flux gadget', [{ kind: 'spin' }]), /does not know the real speed/);
   assert.match(motionNote('Desk fan', [{ kind: 'spin' }]), /1,250 turns a minute/);
   assert.equal(machineFor('Wind turbine').slower, 1);
@@ -161,4 +161,12 @@ test('loose blades turn around their hub, two rotors apart, and an unknown hub i
   assert.ok(Math.hypot(...pair[0].pivot) < 0.02, 'two opposite blades');
   const round = []; for (let k = 0; k < 90; k += 1) round.push([0, Math.cos(k / 14.3) , Math.sin(k / 14.3)]);
   assert.deepEqual(hangOnHubs([{ axis: 0, ...stretch(round) }]), [null], 'a whole rotor turns around its own middle');
+});
+
+test('a pet called "Golden House" does not make a dog silent', async () => {
+  const { soundFor } = await import('../src/teacher/sound.js');
+  const { machineFor } = await import('../src/upgrades/machines.js');
+  assert.equal(soundFor('dog').key, 'unknown');
+  assert.equal(machineFor('Ella of Golden House').known, false);
+  assert.equal(soundFor('Motorcycle model').key, 'motorcycle');
 });
