@@ -569,12 +569,18 @@ function addPart(id, name, explode, build, description, origin = [0, 0, 0], soun
   components.push(component);
   return group;
 }
+/** Three.js keeps the pictures of a material in graphics memory until they are freed as well. */
+function freeMaterial(material) {
+  if (!material) return;
+  for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
+  material.dispose();
+}
 function clearModelRoot() {
   throwAnimations.length = 0;
   modelRoot.traverse((object) => {
     if (object.geometry?.dispose) object.geometry.dispose();
     const list = Array.isArray(object.material) ? object.material : [object.material];
-    for (const material of list) material?.dispose?.();
+    list.forEach(freeMaterial);
   });
   modelRoot.clear();
 }
@@ -1536,7 +1542,7 @@ function disposePreviewTree(root) {
   root?.traverse((object) => {
     if (object.geometry) object.geometry.dispose();
     const list = Array.isArray(object.material) ? object.material : [object.material];
-    list.forEach((material) => material?.dispose?.());
+    list.forEach(freeMaterial);
   });
 }
 
