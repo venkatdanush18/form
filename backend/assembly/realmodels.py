@@ -369,7 +369,8 @@ def stated_kinds(name: str, title: str, about: str) -> list[str]:
     title = re.sub(r"\s*\(.*?\)", "", title).strip()
     if difflib.SequenceMatcher(None, title.casefold(), name.casefold()).ratio() < 0.6 and title.casefold() not in name.casefold():
         return []
-    found = [title] if words(title) != words(name) else []
+    # "Splendor" for "Hero Splendor" only drops a word, and would match anything called Splendor.
+    found = [title] if set(words(title)) - set(words(name)) else []
     said = re.search(r"\b(?:is|are|was|were)\s+(?:an?\s+|the\s+)?([^.;]{3,160})", about[:600])
     if said:
         phrase = re.split(r"\b(?:that|which|who|located|built|made|manufactured|produced|designed|developed|used|in|of|by|for|from|with|on|at)\b", said[1])[0]

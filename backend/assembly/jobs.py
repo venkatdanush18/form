@@ -25,7 +25,7 @@ CLIP = ROOT / ".third_party" / "clip"
 # Material names that describe a surface, not a part.
 SURFACE = re.compile(r"plastic|metal|steel|chrome|iron|rubber|glass|wood|leather|paint|colou?r|black|white|red|blue|green|yellow|gr[ae]y|silver|gold|shader|surface|emission|gloss|matte|shiny|dark|light|mirror|cloth|fabric", re.I)
 NAMING_SECONDS = 75  # part names are helpful, but never worth a stalled build
-REVISION = "assembly-v19"
+REVISION = "assembly-v20"
 EARLIER_REVISIONS = ("assembly-v11", "assembly-v10")  # their plans are still good, and only the solids are drawn again
 KEEP = 40
 FILES = {"model.glb": "model/gltf-binary", "model.step": "application/step", "manifest.json": "application/json"}
