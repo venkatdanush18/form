@@ -1,4 +1,5 @@
 // Orders a model's parts into a short explanation, and into quiz questions.
+import { isGuess } from '../teacher/names.js';
 const ANATOMY_ROUTE = [
   [/vena cava/i, 'Blood low in oxygen returns from the body'], [/right atrium/i, 'The right atrium fills'], [/tricuspid/i, 'The tricuspid valve lets it through one way'],
   [/right ventricle/i, 'The right ventricle pumps it to the lungs'], [/pulmonary (valve|trunk|arter)/i, 'It leaves for the lungs'], [/pulmonary vein|\blung/i, 'It picks up oxygen in the lungs'],
@@ -56,7 +57,7 @@ export function buildStory(name, parts, motions, anatomy) {
 export function lessonParts(parts, story, limit = 10) {
   const order = story.flatMap((step) => step.parts);
   const rank = (part) => { const at = order.indexOf(part.id); return at < 0 ? order.length : at; };
-  const visible = parts.filter((part) => !part.userHidden);
+  const visible = parts.filter((part) => !part.userHidden && !isGuess(part)); // a guessed name must not be taught as a fact
   return [...visible].sort((a, b) => Number(!!useful(b)) - Number(!!useful(a)) || rank(a) - rank(b)).slice(0, limit).sort((a, b) => rank(a) - rank(b));
 }
 
@@ -70,9 +71,11 @@ export function clue(part) {
   return /[a-z]{4}/i.test(text.replace(/…/g, '')) && (text.match(/…/g) || []).length < 2 ? text.trim() : '';
 }
 
-export function buildQuiz(parts, random = Math.random) {
+/** parts: the ones to ask first come first when there are more than eight. */
+export function buildQuiz(all, random = Math.random) {
+  const parts = all.slice(0, 8);
   const shuffled = parts.map((part) => [random(), part]).sort((a, b) => a[0] - b[0]).map(([, part]) => part);
-  return shuffled.slice(0, 8).map((part, index) => {
+  return shuffled.map((part, index) => {
     const hint = clue(part);
     return hint && index % 2 ? { id: part.id, name: part.name, kind: 'role', ask: `Point at the part with this job: ${hint}` } : { id: part.id, name: part.name, kind: 'name', ask: `Point at the ${part.name.toLowerCase()}.` };
   });

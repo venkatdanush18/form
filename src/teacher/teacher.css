@@ -36,3 +36,23 @@
 .motion-note button { min-height: 32px; padding: 0 13px; border: 1px solid var(--glass-line); border-radius: 999px; background: var(--glass-strong); color: #f3f8ff; font: inherit; font-size: 12.5px; font-weight: 600; pointer-events: auto; cursor: pointer; }
 .is-learning .motion-note, .experience:has(.part-panel:not(.hidden)) .motion-note { visibility: hidden; }
 @media (max-width: 760px) { .motion-note { left: 16px; right: 16px; bottom: 190px; max-width: none; } .experience:has(.how-panel:not(.hidden)) .motion-note { visibility: hidden; } }
+#howStepText { white-space: pre-line; }
+.how-extra { margin-top: 12px; font-size: 12.5px; line-height: 1.5; color: #cfe0f4; }
+.how-extra p { margin: 0; }
+.how-extra dl { display: grid; grid-template-columns: max-content 1fr; gap: 5px 12px; margin: 0; }
+.how-extra dt { color: #9db2cb; }
+.how-extra dd { margin: 0; }
+.how-extra[hidden] { display: none; }
+.check-box { margin-top: 12px; }
+.check-box[hidden] { display: none; }
+.check-box > button, .check-options button { width: 100%; min-height: 38px; padding: 8px 14px; border: 1px solid var(--fill-line); border-radius: 14px; background: var(--fill); color: inherit; font: inherit; font-size: 13px; font-weight: 600; line-height: 1.35; text-align: left; cursor: pointer; }
+.check-box > button { border-radius: 999px; text-align: center; }
+.check-options { display: grid; gap: 6px; margin-top: 8px; }
+.check-options button:hover:enabled, .check-box > button:hover { background: rgb(255 255 255 / .16); }
+.check-options button:disabled { cursor: default; opacity: .6; }
+.check-options button.is-right { opacity: 1; border-color: #5fd39a; background: rgb(46 150 98 / .42); }
+.check-options button.is-wrong { opacity: 1; border-color: #f0a08f; background: rgb(168 66 48 / .42); }
+.how-panel .check-box p { margin: 8px 0; font-size: 13px; line-height: 1.45; }
+.how-panel .check-box p.check-ask { margin-top: 0; font-weight: 600; color: #f3f8ff; }
+.lesson-said { margin-top: 12px; }
+.lesson-said p { margin-bottom: 12px; }
