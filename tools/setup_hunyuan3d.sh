@@ -40,4 +40,4 @@ echo
 echo "Hunyuan3D shape-only dependencies are installed. Restart FORM with npm run dev."
 echo "The public Hunyuan3D-2 Mini weights download on the first generation."
 echo "The generated object is one mesh; Hunyuan3D does not create verified internals or separate parts."
-echo "Review Tencent's non-commercial license in the Hunyuan3D repository before using the model." 
+echo "Review Tencent's license in the Hunyuan3D repository before using the model. It does not cover the EU, UK, or South Korea." 

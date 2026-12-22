@@ -2,6 +2,7 @@
   "name": "form-3d-studio",
   "version": "0.1.0",
   "private": true,
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "description": "An evidence-aware 3D intelligence studio prototype.",
   "scripts": {
