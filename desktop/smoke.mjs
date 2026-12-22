@@ -48,7 +48,7 @@ try {
   assert.ok(!/missing/i.test(health.assembly.message), health.assembly.message);
   assert.equal(await window.evaluate(() => typeof window.webkitSpeechRecognition), 'undefined');
   log('the engine is ready');
-  for (const [name, style] of [['desk fan', 'schematic'], ['human heart', 'real'], ['motorcycle', 'real']]) {
+  for (const [name, style, expected] of [['desk fan', 'schematic', 'cad-assembly'], ['human heart', 'real', 'reference-anatomy'], ['tajmahal', 'real', 'artist-model']]) {
     const job = await window.evaluate(async ([subject, kind]) => {
       const form = new FormData();
       form.set('name', subject);
@@ -59,10 +59,12 @@ try {
         view = await (await fetch(`/api/assembly/${view.id}`)).json();
       }
       const model = view.state === 'done' ? await (await fetch(`/api/assembly/${view.id}/model.glb`)).arrayBuffer() : new ArrayBuffer(0);
-      return { state: view.state, error: view.error, detail: view.detail, bytes: model.byteLength, start: new TextDecoder().decode(model.slice(0, 4)) };
+      const made = view.state === 'done' ? (await (await fetch(`/api/assembly/${view.id}/manifest.json`)).json()).object.assembly.kind : '';
+      return { made, state: view.state, error: view.error, detail: view.detail, bytes: model.byteLength, start: new TextDecoder().decode(model.slice(0, 4)) };
     }, [name, style]);
     assert.equal(job.state, 'done', `${name} (${style}): ${job.error || job.detail || JSON.stringify(job)}`);
     assert.equal(job.start, 'glTF');
+    assert.equal(job.made, expected, `${name} should not fall back to another kind of model`);
     log(`built ${name} (${style}): ${(job.bytes / 1e6).toFixed(1)} MB`);
   }
   await window.screenshot({ path: join(results, '3-form.png') });
