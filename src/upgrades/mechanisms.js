@@ -266,7 +266,8 @@ export class Mechanism {
     const only = new Map();
     // Rotors are easy to see in a shape and are often guessed wrongly, so a guessed rotor is left to byShape().
     if (isGuess(part) && /rotor|blade|prop|fan|impeller|turbine|hub/i.test(part.name)) return false;
-    const fits = (shape) => shape && (!isGuess(part) || (shape.width < shape.radius * 1.7 && !(wheelName.test(part.name) && shape.axis === 1)));
+    const spoked = /wheel|ty?i?re|\brim|rotor|blade|prop|fan|impeller|turbine|gear|sprocket|cog|pulley|knob|valve/i.test(part.name);
+    const fits = (shape) => shape && (shape.round || spoked) && (!isGuess(part) || (shape.width < shape.radius * 1.7 && !(wheelName.test(part.name) && shape.axis === 1)));
     shapes.forEach((shape, index) => { if (fits(shape)) only.set(index, motion.turns); });
     // Some of its pieces may be fixed, such as the bracket that came with a wheel.
     if (only.size && only.size < shapes.length) motion.only = only;

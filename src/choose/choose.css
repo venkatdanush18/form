@@ -16,3 +16,16 @@
 .model-choices .local-fallback-button { white-space: normal; }
 .project-dialog:has(.is-choosing) .source-model-callout, .project-dialog:has(.is-choosing) .project-dialog-head { display: none; }
 .project-overlay .project-dialog:has(.is-choosing) { width: min(560px, calc(100vw - 32px)); }
+.trust-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; pointer-events: auto; }
+.trust-mark, .wrong-object { display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border: 1px solid rgb(255 255 255 / 22%); border-radius: 99px; background: rgb(18 28 54 / 78%); color: #f3f7ff; font: inherit; font-size: 13px; }
+.trust-mark::before { width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: #ffd479; content: ''; }
+.trust-mark[data-trust='checked']::before, .trust-mark[data-trust='chosen']::before { background: #7be3a4; }
+.trust-mark[data-trust='similar']::before { background: #ff9d7a; }
+.trust-mark[hidden], .wrong-object[hidden], .name-part[hidden], .name-part-form[hidden], .name-part-button[hidden] { display: none; }
+.wrong-object { cursor: pointer; }
+.wrong-object:hover, .wrong-object:focus-visible { border-color: #8fc0ff; background: rgb(60 96 170 / 80%); }
+.name-part { margin: 10px 0; }
+.name-part-button { padding: 0; border: 0; background: none; color: #a9cdff; font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; }
+.name-part-form { display: flex; gap: 8px; }
+.name-part-form input { flex: 1; min-width: 0; min-height: 38px; padding: 0 12px; border: 1px solid rgb(255 255 255 / 26%); border-radius: 10px; background: #101a33; color: #fff; font: inherit; font-size: 15px; }
+.name-part-form button { min-height: 38px; padding: 0 14px; border: 0; border-radius: 10px; background: #dbe8ff; color: #10203f; font: inherit; font-weight: 600; cursor: pointer; }

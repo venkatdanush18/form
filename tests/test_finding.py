@@ -1,11 +1,20 @@
 """Finding the right model for any name: spelling, kinds, real photos and what the person said before."""
 
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from backend.assembly import jobs, kinds, realmodels, sounds
+try:
+    import numpy as np
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import model_builder as builder
+except ImportError:  # the model tools run in their own Python
+    builder = None
+
+from backend.assembly import jobs, kinds, planner, realmodels, sounds
 
 
 def looks(alike=None, typed=0.0, match=8.0, realism=0.0):
@@ -47,6 +56,43 @@ class Meaning(unittest.TestCase):
     def test_a_wreck_has_a_position_but_is_a_ship(self):
         self.assertEqual(kinds.kind_of("British passenger liner that sank in 1912", "", True), "machine")
         self.assertEqual(kinds.kind_of("Predatory cartilaginous fishes", "", False), "living")
+
+
+class Plans(unittest.TestCase):
+    def test_a_plan_with_one_size_for_everything_is_not_drawn(self):
+        self.assertTrue(planner.careless([{"size": [50, 50, 50]}] * 5 + [{"size": [30, 30, 5]}] * 3))
+        self.assertFalse(planner.careless([{"size": [40 + 13 * n, 90 - 7 * n, 20 + 3 * n]} for n in range(9)]))
+
+
+def box(low, high, faces, material=""):
+    """A closed box as many triangles, the way tools/model_builder.py holds a piece."""
+    low, high = np.array(low, float), np.array(high, float)
+    points = np.array([[(low, high)[(n >> axis) & 1][axis] for axis in range(3)] for n in range(8)])
+    corners = np.array([[0, 1, 3], [0, 3, 2], [4, 5, 7], [4, 7, 6], [0, 1, 5], [0, 5, 4], [2, 3, 7], [2, 7, 6], [0, 2, 6], [0, 6, 4], [1, 3, 7], [1, 7, 5]])
+    return {"points": points, "faces": np.tile(corners, (max(1, faces // 12), 1)), "material": material, "label": ""}
+
+
+@unittest.skipUnless(builder, "needs numpy")
+class Studio(unittest.TestCase):
+    def test_the_room_and_lamps_go_and_the_car_stays(self):
+        car, wheel = builder.Unit([box([-1, 0, -2], [1, 1, 2], 6000)]), builder.Unit([box([-1, 0, 1], [-0.8, 0.4, 1.4], 1200)])
+        room, lamp = builder.Unit([box([-8, 0, -8], [8, 7, 8], 12)]), builder.Unit([box([-1, 4, -1], [1, 4.1, 1], 12)])
+        kept, dropped = builder.remove_studio([car, wheel, room, lamp])
+        self.assertEqual((kept, dropped), ([car, wheel], 2))
+
+    def test_a_small_plain_part_is_kept_when_there_is_no_room(self):
+        car, flag = builder.Unit([box([-1, 0, -2], [1, 1, 2], 6000)]), builder.Unit([box([0, 2, 0], [0.4, 2.2, 0.01], 12)])
+        self.assertEqual(builder.remove_studio([car, flag])[1], 0)
+
+    def test_a_detailed_body_is_not_the_backdrop_of_its_teeth(self):
+        body = builder.Unit([box([-26, 4, -54], [26, 50, 104], 20160)])
+        teeth = [builder.Unit([box([-7, 20 + n, 60], [7, 23 + n, 68], 21000)]) for n in range(4)]
+        self.assertEqual(builder.remove_backdrop([body, *teeth])[1], 0)
+
+    def test_a_surface_on_top_of_itself_is_counted_once(self):
+        one = box([0, 0, 0], [1, 1, 1], 12, "paint")
+        kept, copies = builder.remove_copies([("1", one), ("2", {**one}), ("3", box([0, 0, 0], [1, 1, 1], 12, "glass"))])
+        self.assertEqual((len(kept), copies), (2, 1))
 
 
 class Recordings(unittest.TestCase):

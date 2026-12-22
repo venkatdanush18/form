@@ -199,6 +199,13 @@ def all_words(text: str) -> set[str]:
     return {stem(word) for word in re.findall(r"[A-Za-z0-9]+", text)}
 
 
+def careless(parts: list[dict]) -> bool:
+    """Whether a plan gives many different parts one and the same size, which hides them inside each other."""
+    sizes = [tuple(round(math.log(value + 1e-9), 2) for value in sorted(part["size"])) for part in parts]
+    cubes = sum(max(part["size"]) < 1.02 * min(part["size"]) for part in parts)
+    return len(parts) >= 5 and (max(map(sizes.count, sizes)) >= max(4, 0.35 * len(parts)) or cubes >= 0.5 * len(parts))
+
+
 def clean_plan(raw: dict, name: str) -> list[dict]:
     """Repair common small-model mistakes so one bad field cannot stop the build."""
     factor = {"mm": 1.0, "cm": 10.0, "m": 1000.0}[raw.get("unit", "mm")]

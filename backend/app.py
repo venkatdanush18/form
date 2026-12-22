@@ -23,7 +23,7 @@ from collections import OrderedDict
 from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import JSONResponse, FileResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 from dotenv import load_dotenv
@@ -1068,12 +1068,27 @@ async def assembly_print_mesh(job_id: str, size: float = Query(default=180, ge=1
 
 
 @app.get("/api/assembly/{job_id}/{file_name}")
-async def assembly_file(job_id: str, file_name: str) -> FileResponse:
+async def assembly_file(job_id: str, file_name: str) -> Response:
     job = _assembly_job(job_id)
     path = job.folder / file_name
     if job.state != "done" or file_name not in assembly_jobs.FILES or not path.is_file():
         raise HTTPException(status_code=404, detail="That file is not available for this build.")
+    if file_name == "manifest.json":
+        return JSONResponse(await asyncio.to_thread(assembly_jobs.manifest_with_names, job))
     return FileResponse(path, media_type=assembly_jobs.FILES[file_name], filename=file_name)
+
+
+class PartName(BaseModel):
+    model: str = Field(pattern="^[0-9a-f]{8,40}$")
+    part: str = Field(pattern=r"^part-\d{1,4}$")
+    name: str = Field(default="", max_length=48)
+
+
+@app.post("/api/part-name")
+async def keep_part_name(request: PartName) -> dict[str, bool]:
+    """Remember on this computer what a person called one part of a model."""
+    await asyncio.to_thread(assembly_jobs.name_part, request.model, request.part, re.sub(r"\s+", " ", re.sub(r"[<>“”]", "", request.name)).strip())
+    return {"saved": True}
 
 
 @app.get("/api/reference-image")

@@ -49,6 +49,7 @@ def _schema(names: list[str]) -> dict:
 
 # Things that do not run are taught by how they are made and how they carry load, not by an invented motion.
 AIMS = {
+    "living": ("the {name}, a living thing: what it is, how its body is built and how it lives", "in this order: what it is, the outside of its body and what each part is for, how it moves or grows, how it senses or reacts, what it lives on, and where it lives. Each step is about one to three of its body parts"),
     "works": ("how a {name} works, from what goes in to what comes out", "in the order things happen when it is used. Each step is about one to three of the parts, and says what they do and what they pass on to the next step"),
     "object": ("how a {name} is made and why it is shaped that way", "in this order: what it is for, the parts that touch the person, the parts that carry the weight or force down to the ground, how the parts are joined, and why these materials suit it. Do not describe any part as moving by itself. Each step is about one to three of the parts"),
 }
@@ -131,8 +132,13 @@ def write_lesson(name: str, parts: list[dict], model: str) -> dict:
     found = research.collect(name, "")
     sentences = [(sentence, document) for document in found.documents for sentence in research.split_sentences(document.text)]
     names = [part["name"] for part in parts]
-    aim = "object" if kinds.understand(name)["kind"] == "object" else "works"
+    kind = kinds.understand(name)["kind"]
+    aim = kind if kind in {"object", "living"} and not (kind == "living" and len(names) >= ENOUGH) else "works"
     lesson = check(_ask(model, build_prompt(name, parts, research.context_for_planner(found, 5200), aim), _schema(names)), names, sentences, name)
+    # Steps an article backs up are worth more than a longer lesson with doubtful ones in it.
+    backed = [step for step in lesson["steps"] if step["source"]]
+    if len(backed) >= 4 or (len(names) < ENOUGH and len(backed) >= 3):
+        lesson["steps"] = backed
     if len(lesson["steps"]) < 3:
         raise ValueError("The local model did not give a usable lesson.")
     return {**lesson, "model": model, "sources": [{"title": document.title, "url": document.url} for document in found.documents][:4]}

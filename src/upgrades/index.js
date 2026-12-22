@@ -77,9 +77,9 @@ export function install(app) {
     playButton.hidden = app.guideSteps().length < 2;
     teacher.showLevels(step);
     if (!getStory().length) return;
+    teacher.writeLesson(); // first, so the note can say that a lesson is being written
     teacher.guideStep(step);
     learning.step(step);
-    teacher.writeLesson();
   }
   function guideClosed() { if (playing) setPlaying(false); if (!lesson && !quiz) emphasise(); teacher.guideClosed(); }
   function voiceEnded() {

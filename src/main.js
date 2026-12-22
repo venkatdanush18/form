@@ -6,6 +6,7 @@ import { GLTFExporter } from '../vendor/three/addons/exporters/GLTFExporter.js';
 import { createRealisticView } from './realistic-view.js';
 import { install as installUpgrades } from './upgrades/index.js';
 import { installChooser } from './choose/index.js';
+import { installMarks } from './choose/marks.js';
 
 const $ = (selector) => document.querySelector(selector);
 const experience = $('#experience');
@@ -228,6 +229,7 @@ let savedModelsCache = [];
 let activeSavedModelId = null;
 let heartFlowPaths = [];
 let heartFlowParticles = [];
+let modelMarks = null; // trust mark and part names
 let upgrades = null; // lessons, working animations, STEP import and sharing
 
 function metal(color, roughness, metalness, glow) {
@@ -2052,7 +2054,7 @@ async function wrongObject() {
   const info = projectInfo;
   if (!info?.assembly || info.assembly.kind === 'reference-anatomy') return showToast('This works for models that FORM found or built from a name.', true);
   const name = lastAssemblyRequest?.name || info.name;
-  if (info.assembly.uid) await modelChooser.remember(name, '', info.assembly.uid);
+  if (info.assembly.uid || info.assetId) await modelChooser.remember(name, "", info.assembly.uid || info.assetId);
   $('#createObjectButton').click();
   $('#projectNameInput').value = name;
   $('#projectBriefInput').value = lastAssemblyRequest?.description || '';
@@ -2515,6 +2517,7 @@ function resetPartColor(part) {
 
 function updatePartPanel(part) {
   $('#partTitle').textContent = part.name;
+  modelMarks?.part(part);
   $('#partSystem').textContent = [part.system, part.parent ? `PART OF ${part.parent}` : ''].filter(Boolean).join(' · ');
   $('#partSystem').classList.toggle('hidden', !part.system && !part.parent);
   $('#partDescription').textContent = part.description || 'Imported component from the selected 3D model.';
@@ -3181,6 +3184,7 @@ function setModelReady(ready) {
   guideStep = 0;
   projectAwaitingModel = !ready;
   upgrades?.modelChanged(ready);
+  modelMarks?.model(ready);
   experience.classList.toggle('no-model', !ready);
   modelRoot.visible = ready;
   controls.enabled = ready;
@@ -3998,7 +4002,8 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
         const spec = source.specs || {};
         part.sourceNodePath = binding.sourcePath;
         part.source = externalManifest ? 'Source GLB + FORM manifest' : 'Saved source assembly';
-        part.name = source.mesh_name || part.name;
+        part.name = source.given_name || source.mesh_name || part.name;
+        part.sourceId = source.id || '';
         part.system = source.system || '';
         part.parent = source.parent || '';
         part.description = source.summary || source.role || part.description;
@@ -6035,6 +6040,10 @@ $('#generateObjectButton').addEventListener('click', () => createAssemblyFromFor
 $('#imageShapeButton').addEventListener('click', createObjectFromForm);
 $('#exportStepButton').addEventListener('click', exportStep);
 $('#anotherModelButton').addEventListener('click', tryAnotherModel);
+modelMarks = installMarks({
+  info: () => projectInfo, wrong: wrongObject, toast: showToast,
+  renamed(part) { const group = geometryById.get(part.id); if (group) { group.name = part.name; if (group.userData.voirManifest) Object.assign(group.userData.voirManifest, { name: part.name, role: part.description }); } setMotion(false); upgrades.modelChanged(true); updatePartPanel(part); renderPartsDrawer(); },
+});
 const modelChooser = installChooser({ input: $('#projectNameInput'), panel: $('#liveBuildPanel'), submit: () => createAssemblyFromForm() });
 $('#schematicButton').addEventListener('click', () => createAssemblyFromForm('schematic'));
 $('#stopBuildButton').addEventListener('click', () => {

@@ -28,7 +28,7 @@ SURFACE = re.compile(r"plastic|metal|steel|chrome|iron|rubber|glass|wood|leather
 SPINS = re.compile(r"\bwind ?(?:turbine|mill|generator)|\bfan\b", re.I)
 BLADES = re.compile(r"blade|rotor|propell|impeller", re.I)
 NAMING_SECONDS = 75  # part names are helpful, but never worth a stalled build
-REVISION = "assembly-v24"
+REVISION = "assembly-v25"
 EARLIER_REVISIONS = ("assembly-v11", "assembly-v10")  # their plans are still good, and only the solids are drawn again
 KEEP = 40
 FILES = {"model.glb": "model/gltf-binary", "model.step": "application/step", "manifest.json": "application/json"}
@@ -298,6 +298,44 @@ def remember(name: str, picked: str = "", wrong: str = "") -> dict:
         return mine
 
 
+PART_NAMES = ROOT / ".cache" / "part-names.json"
+
+
+def _names_given() -> dict:
+    try:
+        return json.loads(PART_NAMES.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def name_part(model: str, part: str, name: str) -> None:
+    """Keep the name a person gave one part of a model. An empty name takes it back."""
+    with _CHOICES_LOCK:
+        everything = _names_given()
+        mine = everything.setdefault(model, {})
+        if name:
+            mine[part] = name
+        else:
+            mine.pop(part, None)
+        PART_NAMES.parent.mkdir(parents=True, exist_ok=True)
+        PART_NAMES.write_text(json.dumps(everything), encoding="utf-8")
+
+
+def manifest_with_names(job: Job) -> dict:
+    """The saved record of a build, with the names the person gave to its parts."""
+    manifest = json.loads((job.folder / "manifest.json").read_text(encoding="utf-8"))
+    given = _names_given().get(manifest["object"].get("asset_id") or job.id, {})
+    taken = {part["mesh_name"].casefold() for part in manifest["parts"]}
+    for part in manifest["parts"]:
+        if name := given.get(part["id"]):
+            label, number = name, 2
+            while label.casefold() in taken:
+                label, number = f"{name} {number}", number + 1
+            taken.add(label.casefold())
+            part.update(given_name=label, role=f"You named this part “{name}”.", summary=f"You named this part “{name}”.")
+    return manifest
+
+
 def _offer(job: Job, work: Path) -> dict:
     """The best matches with their pictures, for the person to tap the right one."""
     if anatomy.select(job.name) or not realmodels.ready():
@@ -429,7 +467,7 @@ def build_real(job: Job, work: Path) -> dict | None:
             labels[index], origin[index] = "", ""
     for index, material in enumerate(found_parts["materials"]):  # creators often label only the material: "Blades", "Pipes"
         # A material on many parts, or named after the whole object, does not say what one part is.
-        shared = found_parts["materials"].count(material) > 3 or material.casefold() in whole
+        shared = found_parts["materials"].count(material) > max(3, 0.7 * len(labels)) or material.casefold() in whole
         if not labels[index] and material and not shared and not SURFACE.search(material):
             labels[index], origin[index] = material, "material"
     pictures = [picture for picture in found_parts["pictures"] if not all(labels[index] for index in picture["parts"])]
@@ -465,8 +503,14 @@ def build_real(job: Job, work: Path) -> dict | None:
     if given:
         with _PLAN_LOCK:
             english = realmodels.in_english(job.model, job.name, sorted({labels[index] for index in given}), job.cancelled.is_set)
+        written = {}
         for index in given:
-            labels[index] = english.get(labels[index], labels[index])
+            better = english.get(labels[index], labels[index])
+            if better.casefold() != labels[index].casefold():  # a small local model translates, so the result is a guess
+                written[index] = labels[index]
+                labels[index], origin[index] = better, "translated"
+    else:
+        written = {}
     names = _unique_names(labels)
     scale, certainty, basis = _real_size(job, research, found_parts["size"], typical, guess)
     job.report(2, 88, "Writing the separate parts")
@@ -488,11 +532,13 @@ def build_real(job: Job, work: Path) -> dict | None:
         role = (match["role"] if match else "") or next((entry["quote"] for entry in quotes if len(entry["quote"]) <= 240), "") or f"Part of the {job.name.lower()} as modelled by {item['author']}."
         if origin[index] == "vision":
             role = f"The name “{labels[index]}” is an AI guess, so check it. {role}"
+        elif origin[index] == "translated":
+            role = f"The name “{labels[index]}” is an AI guess at the English for “{written[index]}”, so check it. {role}"
         elif not origin[index]:
             role = f"FORM could not tell what this part is. {role}"
         measured = planner.describe_size(report[name]["measured_mm"])
         size_note = {"sourced": "scaled to a sourced overall size", "estimated": "scaled to an estimated overall size", "unknown": "real size not known"}[certainty]
-        naming = {"creator": "part name from the model's creator", "material": "named after the creator's material", "vision": "part name suggested by the local vision model, please check", "": "part not identified"}[origin[index]]
+        naming = {"creator": "part name from the model's creator", "material": "named after the creator's material", "vision": "part name suggested by the local vision model, please check", "translated": "creator's part name, translated by the local AI, please check", "": "part not identified"}[origin[index]]
         records.append({
             "id": f"part-{index}", "mesh_name": name, "system": match["system"] if match else "Parts", "parent": job.name, "summary": role, "role": role,
             "evidence": [f"“{entry['quote'][:300]}” ({entry['title']})" for entry in quotes], "anchor_local": [value / 1000 for value in report[name]["center_mm"]], "explode_vector": vectors[name],
@@ -500,7 +546,7 @@ def build_real(job: Job, work: Path) -> dict | None:
             "sound_key": "ambient", "sources": [source, *({"title": entry["title"], "url": entry["url"]} for entry in quotes[:1] if entry.get("url"))], "provenance": "artist model",
         })
     evidence = {
-        "kind": "artist-model", "total": len(names), "named_by_creator": origin.count("creator") + origin.count("material"), "named_by_model": origin.count("vision"), "named_in_sources": sum(bool(part["evidence"]) for part in records),
+        "kind": "artist-model", "total": len(names), "named_by_creator": origin.count("creator") + origin.count("material"), "named_by_model": origin.count("vision") + origin.count("translated"), "named_in_sources": sum(bool(part["evidence"]) for part in records),
         "sized_from_sources": len(names) if certainty == "sourced" else 0, "estimated": 0 if certainty == "sourced" else len(names), "overall": basis, "warnings": research.warnings,
         "closest": closest, "uid": item["uid"], "chosen_by_person": bool(job.pick), "interior": realmodels.has_interior(item), "title": item["name"], "author": item["author"], "license": license_name, "url": item["url"], "choice": (job.choice + step) % len(found), "choices": len(found), "split_by_body": found_parts["split_by_body"],
     }
@@ -646,7 +692,8 @@ def _plan_with_model(job: Job, research) -> dict:
         job.report(1, min(56, 16 + count * 3), f"Planned part {count}: {name}")
 
     job.report(1, 14, "Planning the parts with the local model")
-    for _ in range(2):
+    careless = False
+    for _ in range(3):
         job.parts = []
         try:
             raw = planner.ask_model(job.model, prompt, on_part, stopped=job.cancelled.is_set)
@@ -658,8 +705,16 @@ def _plan_with_model(job: Job, research) -> dict:
             raise BuildStopped(f"The local model did not answer. Make sure Ollama is running and {job.model} is installed. ({type(error).__name__})") from error
         if job.cancelled.is_set():
             raise BuildStopped("The build was cancelled.")
-        if len(planner.clean_plan(raw, job.name)) >= 4:
+        plan = planner.clean_plan(raw, job.name)
+        if len(plan) >= 4 and not planner.careless(plan):
             return raw
+        if len(plan) >= 4 and not careless:
+            careless = True
+            prompt += "\nYour last plan gave many different parts the same size. Think of each part's real width, height and depth, and give each part its own size."
+        elif careless:
+            break
+    if careless:
+        raise BuildStopped(f"FORM found no free 3D model of {job.name}, and the local AI could not work out the sizes of its parts, so FORM did not draw a wrong one.")
     raise BuildStopped("The local model could not list enough real parts for this object. Add a description of its main parts and try again.")
 
 

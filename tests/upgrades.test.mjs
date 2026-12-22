@@ -170,3 +170,13 @@ test('a pet called "Golden House" does not make a dog silent', async () => {
   assert.equal(machineFor('Ella of Golden House').known, false);
   assert.equal(soundFor('Motorcycle model').key, 'motorcycle');
 });
+
+test('the trust mark never calls a guess checked', async () => {
+  const { trustOf } = await import('../src/choose/trust.js');
+  const of = (assembly) => trustOf({ name: 'Red Fort', assembly })?.key;
+  assert.equal(of({ kind: 'artist-model', closest: 'fort' }), 'similar');
+  assert.equal(of({ kind: 'artist-model' }), 'guess');
+  assert.equal(of({ kind: 'artist-model', chosen_by_person: true }), 'chosen');
+  assert.equal(of({ kind: 'cad-assembly', recognisable: false, checked: true }), 'similar');
+  assert.equal(trustOf(null), null);
+});

@@ -208,6 +208,7 @@ def merge_small(units: list[Unit], limit: int) -> list[Unit]:
 def remove_backdrop(units: list[Unit]) -> tuple[list[Unit], int]:
     """Drop ground planes and sky domes that creators add for their preview pictures."""
     dropped = 0
+    count = lambda group: sum(len(piece["faces"]) for unit in group for piece in unit.pieces)
     while len(units) > 2:
         biggest = max(units, key=lambda unit: unit.extent)
         others = [unit for unit in units if unit is not biggest]
@@ -215,7 +216,7 @@ def remove_backdrop(units: list[Unit]) -> tuple[list[Unit], int]:
         size, rest = biggest.size, high - low
         flat = size[1] < 0.03 * max(size[0], size[2]) and biggest.high[1] <= low[1] + 0.06 * max(rest[1], 1e-9)
         wide = size[0] > 1.12 * rest[0] and size[2] > 1.12 * rest[2]
-        if (flat and wide) or biggest.extent > 2.6 * np.linalg.norm(rest):
+        if (flat and wide) or (biggest.extent > 2.6 * np.linalg.norm(rest) and count([biggest]) < min(4000, 0.25 * count(units))):  # a shark's body is not the backdrop of its teeth
             units, dropped = others, dropped + 1
         else:
             break
