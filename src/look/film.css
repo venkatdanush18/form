@@ -66,3 +66,4 @@
 .look.is-light .look-sun { display: none; }
 @media (prefers-reduced-transparency: reduce) { .look :is(.part-panel, .how-panel, .lesson-panel, .parts-drawer, .gesture-hud, .app-sidebar, .more-controls, .project-dialog, .share-dialog) { background: #f3f8ff; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 @media (prefers-reduced-motion: reduce) { .look-room::after { display: none; } }
+.look .project-dialog.is-building #stopBuildButton:not(.hidden) { position: sticky; z-index: 2; bottom: -6px; background: #e3edfc; box-shadow: 0 -8px 16px #e9f1fd; }
