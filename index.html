@@ -6,9 +6,13 @@
     <meta name="theme-color" content="#050505" />
     <meta name="description" content="Explore any imported 3D model with natural hand gestures." />
     <title>FORM</title>
+    <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate icon" href="/brand/form.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
     <link rel="stylesheet" href="/src/styles.css?v=form-mono-2" />
     <link rel="stylesheet" href="/src/upgrades/upgrades.css" />
     <link rel="stylesheet" href="/src/glass.css" />
+    <link rel="stylesheet" href="/src/about.css" />
     <link rel="stylesheet" href="/src/teacher/teacher.css" />
     <link rel="stylesheet" href="/src/making/making.css" />
     <script type="importmap">
@@ -20,7 +24,7 @@
   </head>
   <body>
     <aside class="app-sidebar" aria-label="Studio navigation">
-      <a class="sidebar-brand" href="/" aria-label="FORM home"><span class="brand-symbol"><i></i><i></i><b></b></span><span>FORM<span class="sidebar-brand-sub">OBJECT STUDIO</span></span></a>
+      <a class="sidebar-brand" href="/" aria-label="FORM home"><img class="brand-symbol" src="/brand/form-icon.svg" alt="" /><span>FORM<span class="sidebar-brand-sub">OBJECT STUDIO</span></span></a>
       <div class="sidebar-section-label">WORKSPACE</div>
       <nav class="sidebar-nav" aria-label="Workspace">
         <button type="button" id="sidebarCreateButton" class="sidebar-nav-button sidebar-nav-primary"><span class="sidebar-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>New object</span></button>
@@ -36,6 +40,7 @@
       </nav>
       <div class="sidebar-bottom">
         <div class="sidebar-status"><i></i><span>Studio ready</span></div>
+        <button type="button" id="aboutButton" class="sidebar-nav-button" aria-label="About FORM" aria-haspopup="dialog"><span class="sidebar-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg></span><span>About FORM</span></button>
         <button type="button" id="fullScreenButton" class="sidebar-fullscreen-button" aria-pressed="false"><span class="sidebar-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></span><span>Enter full screen</span><kbd>F</kbd></button>
       </div>
     </aside>
@@ -54,7 +59,7 @@
       <div class="hologram-overlay" aria-hidden="true"><i></i><i></i><span>HOLO / LIVE</span></div>
 
       <header class="topbar">
-        <a class="brand" href="/" aria-label="FORM home"><span class="brand-symbol"><i></i><i></i><b></b></span><span>FORM</span></a>
+        <a class="brand" href="/" aria-label="FORM home"><img class="brand-symbol" src="/brand/form-icon.svg" alt="" /><span>FORM</span></a>
         <div class="model-chip"><span class="live-dot"></span><span id="sceneType">3D MODEL</span><i></i><span id="partCount">10 PARTS</span></div>
         <div class="top-actions">
           <button class="top-button new-object-button" id="createObjectButton" aria-label="New object" title="New object"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>New object</span></button>
@@ -244,6 +249,23 @@
         </div>
       </section>
     </main>
+    <dialog class="share-dialog about-dialog" id="aboutDialog" aria-labelledby="aboutTitle">
+      <button type="button" class="share-close" id="closeAboutButton" aria-label="Close">×</button>
+      <img class="about-icon" src="/brand/form-icon.svg" alt="" />
+      <h2 id="aboutTitle">FORM</h2>
+      <p>See how any object works: build it as separate parts, take it apart and learn what each part does.</p>
+      <p class="about-copyright">Copyright © 2026 Venkat Danush Akula</p>
+      <p>FORM is free software. You can use, study, share and change it under the <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noreferrer">GNU General Public License</a>, version 3 or later. It comes with no warranty.</p>
+      <h3>Made with</h3>
+      <ul>
+        <li><a href="https://threejs.org" target="_blank" rel="noreferrer">three.js</a> and <a href="https://github.com/kazuhikoarase/qrcode-generator" target="_blank" rel="noreferrer">QR Code Generator</a> (MIT)</li>
+        <li><a href="https://www.npmjs.com/package/sculta-3d" target="_blank" rel="noreferrer">Sculta</a> (GPL-3.0-or-later)</li>
+        <li><a href="https://github.com/gumyr/build123d" target="_blank" rel="noreferrer">build123d</a> and <a href="https://github.com/google-ai-edge/mediapipe" target="_blank" rel="noreferrer">MediaPipe</a> (Apache-2.0)</li>
+        <li><a href="https://ambientcg.com" target="_blank" rel="noreferrer">ambientCG</a> textures (CC0)</li>
+        <li>Human anatomy: <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html" target="_blank" rel="noreferrer">BodyParts3D</a>, © The Database Center for Life Science licensed under CC Attribution 4.0 International</li>
+      </ul>
+    </dialog>
+    <script type="module" src="/src/about.js"></script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

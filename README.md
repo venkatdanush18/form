@@ -168,6 +168,16 @@ The app’s pipeline check evaluated boxes, spheres, cylinders, cones, pipes, ge
 
 Sculta is pinned to [`sculta-3d` 0.4.7](https://github.com/wrong-nebula/sculta) and is licensed [GPL-3.0-or-later](https://github.com/wrong-nebula/sculta/blob/main/LICENSE). Review that license before distributing the app or bundling the Sculta runtime.
 
+## Logo and icons
+
+The FORM logo is an F made of three separate parts. The files are in `brand/`:
+
+- `form-icon.svg` and `form-icon-1024.png`: the app icon
+- `form-mark.svg`: the F alone, with a clear background
+- `form.icns` for macOS, `form.ico` for Windows, and `favicon.svg` and `apple-touch-icon.png` for browsers and phones
+
+To change the logo, edit `tools/build_icons.mjs` and run `node tools/build_icons.mjs` on a Mac with Google Chrome.
+
 ## License
 
 Copyright (C) 2026 Venkat Danush Akula.

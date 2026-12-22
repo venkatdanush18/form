@@ -43,10 +43,7 @@ button:focus-visible { outline: 2px solid var(--cyan-bright); outline-offset: 3p
 .scene-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 49%,transparent 32%,rgba(1,3,5,.23) 72%,rgba(1,2,4,.9) 125%); }
 .topbar { position: absolute; z-index: 8; inset: 0 0 auto; height: 70px; display: flex; align-items: center; justify-content: space-between; padding: 0 clamp(18px,3.3vw,52px); background: linear-gradient(180deg,rgba(4,7,10,.78),rgba(4,7,10,.08)); }
 .brand { display: flex; align-items: center; gap: 10px; color: #eef8f6; text-decoration: none; font-size: 12px; font-weight: 800; letter-spacing: .2em; }
-.brand-symbol { position: relative; width: 22px; height: 22px; display: block; }
-.brand-symbol i { position: absolute; width: 15px; height: 10px; left: 3px; top: 6px; border: 1px solid var(--cyan); border-radius: 50%; transform: rotate(40deg) scaleX(.65); box-shadow: 0 0 10px rgba(121,232,227,.23); }
-.brand-symbol i:nth-child(2) { transform: rotate(-40deg) scaleX(.65); }
-.brand-symbol b { position: absolute; left: 9px; top: 9px; width: 4px; height: 4px; border-radius: 50%; background: var(--cyan-bright); box-shadow: 0 0 9px var(--cyan); }
+.brand-symbol { width: 24px; height: 24px; display: block; }
 .model-chip { position: absolute; left: 50%; display: flex; align-items: center; gap: 9px; color: #a3b6b6; font: 8px var(--mono); letter-spacing: .12em; transform: translateX(-50%); }
 .model-chip i { width: 1px; height: 11px; margin: 0 2px; background: rgba(190,234,231,.2); }
 .live-dot,.footer-led { width: 6px; height: 6px; flex: 0 0 auto; border-radius: 50%; background: #72e9bf; box-shadow: 0 0 12px rgba(87,244,186,.7); }
@@ -533,7 +530,7 @@ button:focus-visible { outline: 2px solid var(--cyan-bright); outline-offset: 3p
 :root { --sidebar-width: 252px; --accent-lime: #c9f27b; --display-font: 'Sora', 'Manrope', sans-serif; }
 .app-sidebar { position: fixed; z-index: 40; inset: 0 auto 0 0; width: var(--sidebar-width); display: flex; flex-direction: column; padding: 26px 17px 18px; border-right: 1px solid rgba(193,220,191,.12); background: linear-gradient(180deg,#101713 0%,#0a100e 70%,#080d0b 100%); box-shadow: 12px 0 55px rgba(0,0,0,.19); }
 .sidebar-brand { min-height: 48px; display: flex; align-items: center; gap: 12px; margin: 0 0 39px 4px; color: #f1f5ef; font: 700 14px var(--display-font); letter-spacing: .17em; text-decoration: none; }
-.sidebar-brand .brand-symbol { width: 29px; height: 29px; }
+.sidebar-brand .brand-symbol { width: 38px; height: 38px; flex: none; }
 .sidebar-brand > span:last-child { display: grid; gap: 3px; }
 .sidebar-brand-sub { color: #8d9d90; font: 8px var(--mono); letter-spacing: .13em; }
 .sidebar-section-label { padding-left: 11px; color: #728277; font: 9px var(--mono); letter-spacing: .15em; }
