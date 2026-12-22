@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from dotenv import load_dotenv
 
 from backend.assembly import jobs as assembly_jobs
-from backend.assembly import gentle, kinds, places, doubts, sounds, step_import, teacher
+from backend.assembly import compare, gentle, kinds, places, doubts, sounds, step_import, teacher, whatif
 
 load_dotenv()
 
@@ -1181,6 +1181,40 @@ async def answer_doubt(request: Doubt) -> dict[str, object]:
         raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
     try:
         return await asyncio.to_thread(doubts.answer, request.name, request.question, OLLAMA_MODEL, request.way, request.part, request.step, request.parts, request.before)
+    except (OSError, ValueError) as error:
+        raise HTTPException(status_code=502, detail=str(error)[:160] if type(error) is ValueError else "The local AI could not answer just now. Try again in a minute.") from None
+
+
+class Comparison(BaseModel):
+    a: str = Field(min_length=1, max_length=90)
+    b: str = Field(min_length=1, max_length=90)
+
+
+@app.post("/api/compare")
+async def compare_two(request: Comparison) -> dict[str, object]:
+    """What two objects share and what sets them apart, written on this computer."""
+    if not ollama_model_ready():
+        raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
+    try:
+        return await asyncio.to_thread(compare.answer, request.a, request.b, OLLAMA_MODEL)
+    except (OSError, ValueError) as error:
+        raise HTTPException(status_code=502, detail=str(error)[:160] if type(error) is ValueError else "The local AI could not answer just now. Try again in a minute.") from None
+
+
+class WhatIf(BaseModel):
+    name: str = Field(min_length=1, max_length=90)
+    part: str = Field(min_length=1, max_length=90)
+    change: str = Field(pattern="^(missing|jam|worn|bigger|smaller)$")
+    moving: list[str] = Field(default_factory=list, max_length=40)
+
+
+@app.post("/api/what-if")
+async def what_if(request: WhatIf) -> dict[str, object]:
+    """Estimate what a changed or broken part does to the whole object."""
+    if not ollama_model_ready():
+        raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
+    try:
+        return await asyncio.to_thread(whatif.answer, request.name, request.part, request.change, OLLAMA_MODEL, request.moving)
     except (OSError, ValueError) as error:
         raise HTTPException(status_code=502, detail=str(error)[:160] if type(error) is ValueError else "The local AI could not answer just now. Try again in a minute.") from None
 

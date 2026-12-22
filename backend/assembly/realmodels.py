@@ -469,7 +469,11 @@ def credit(item: dict) -> str:
 PART_SCHEMA = {"type": "object", "required": ["parts"], "properties": {"parts": {"type": "array", "maxItems": 6, "items": {"type": "object", "required": ["part", "name"], "properties": {"part": {"type": "integer"}, "name": {"type": "string", "maxLength": 32}}}}}}
 OTHER_SCHEMA = {"type": "object", "required": ["same_thing", "kind", "wider_kind"], "properties": {
     "same_thing": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 40}}, "kind": {"type": "string", "maxLength": 40}, "wider_kind": {"type": "string", "maxLength": 40}}}
-SIZE_SCHEMA = {"type": "object", "required": ["cm"], "properties": {"cm": {"type": "number"}}}
+# Things everyone knows, with the shortest and longest that still fits, in metres. A bare number from the local AI is
+# often in the wrong unit, so it has to agree with one of these.
+LIKE = {"a coin": (0.003, 0.05), "a hand": (0.05, 0.4), "a chair": (0.4, 1.8), "a car": (1.8, 7), "a bus": (7, 25), "a tall building": (25, 900), "a mountain": (900, 20000)}
+METRES = {"mm": 0.001, "cm": 0.01, "m": 1, "km": 1000}
+SIZE_SCHEMA = {"type": "object", "required": ["like", "number", "unit"], "properties": {"like": {"type": "string", "enum": list(LIKE)}, "number": {"type": "number"}, "unit": {"type": "string", "enum": list(METRES)}}}
 
 
 def name_parts(model: str, name: str, sheet: Path, count: int, stopped: Callable[[], bool], seconds: float) -> dict[int, str]:
@@ -522,11 +526,18 @@ def odd_ones_out(labels: list[str], sizes: list[list[float]]) -> list[int]:
 
 
 def typical_size(model: str, name: str, stopped: Callable[[], bool], seconds: float = 25) -> float:
+    """The longest side in centimetres, or 0 when the answer does not agree with itself."""
     try:
-        size = ask_vision(model, f"How long is the longest side of a typical real {name}, in centimetres? Answer with the number only.", [], SIZE_SCHEMA, 20, stopped, seconds).get("cm")
+        said = ask_vision(model, f"How big is a real, full-size {name}, not a toy or a scale model? like: the thing closest to it in size. number and unit: its longest side.", [], SIZE_SCHEMA, 50, stopped, seconds)
     except (OSError, ValueError):
         return 0.0
-    return float(size) if isinstance(size, (int, float)) and 0 < size < 1e6 else 0.0
+    return agreed_size(said)
+
+
+def agreed_size(said: dict) -> float:
+    low, high = LIKE.get(said.get("like"), (0, 0))
+    metres = said["number"] * METRES.get(said.get("unit"), 0) if isinstance(said.get("number"), (int, float)) else 0
+    return metres * 100 if low / 1.5 <= metres <= high * 1.5 and metres > 0 else 0.0
 
 
 def is_kind(word: str) -> bool:

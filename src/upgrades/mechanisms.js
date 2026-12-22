@@ -360,6 +360,7 @@ export class Mechanism {
     if (!this.rigs) return;
     const axis = new THREE.Vector3(), turn = new THREE.Quaternion(), whole = Math.PI * 2;
     for (const { motion, group, part, pieces, glowing } of this.rigs) {
+      if (this.held?.has(motion.id)) continue;
       if (motion.kind === 'spin') {
         // Pedals go round with the crank but stay level.
         for (const { pivot, centre, middle, way, still, turns } of pieces) {
@@ -401,6 +402,7 @@ export class Mechanism {
   }
 
   forget() {
+    this.held = null;
     this.rigs = this.motions = null;
     this.cuts = new Map();
     this.hubs = new Map();

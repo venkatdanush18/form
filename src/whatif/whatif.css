@@ -1,0 +1,17 @@
+.what-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; font-size: 14.5px; line-height: 1.5; }
+.what-body p { margin: 0; }
+.what-ask { font-size: 17px; font-weight: 600; }
+.what-row { display: flex; flex-wrap: wrap; gap: 7px; }
+.what-options { display: grid; gap: 7px; }
+.what-body button, .what-body select { min-height: 40px; padding: 0 14px; border: 1px solid #a9c3ea; border-radius: 12px; background: #fff; color: #08275c; font: inherit; }
+.what-body button { cursor: pointer; }
+.what-body button:hover:not(:disabled), .what-body button:focus-visible { background: #e6f0ff; }
+.what-options button { padding: 9px 14px; text-align: left; }
+.look .what-body button.is-main { border-color: #1463e0; background: #1463e0; color: #fff; }
+.what-options .is-right { border-color: #2f9e63; background: #c9f0d8; }
+.what-options .is-wrong { border-color: #d5633a; background: #ffdccf; }
+.what-options .is-rest { opacity: .55; }
+.what-body input[type='range'] { width: 100%; min-height: 32px; accent-color: #1463e0; }
+.what-body table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.what-body :is(td, th) { padding: 6px 4px; border-top: 1px solid #c4d6f1; color: #08275c; text-align: left; font-variant-numeric: tabular-nums; }
+#formTrust:not(:has(:not([hidden]))) { display: none; }
