@@ -7,6 +7,7 @@ import { createRealisticView } from './realistic-view.js';
 import { install as installUpgrades } from './upgrades/index.js';
 import { installChooser } from './choose/index.js';
 import { installMarks } from './choose/marks.js';
+import { installSounds } from './sounds/index.js';
 
 const $ = (selector) => document.querySelector(selector);
 const experience = $('#experience');
@@ -176,6 +177,7 @@ let lastBuildFrame = 0;
 let guideStep = 0;
 let guideAuto = false;
 let objectAudio = null;
+let objectAudioContext = null;
 let objectAudioUrl = null;
 let openSoundAttribution = null;
 let soundEnabled = false;
@@ -229,6 +231,7 @@ let savedModelsCache = [];
 let activeSavedModelId = null;
 let heartFlowPaths = [];
 let heartFlowParticles = [];
+let soundBoard = null; // the sounds of one object and where they come from
 let modelMarks = null; // trust mark and part names
 let upgrades = null; // lessons, working animations, STEP import and sharing
 
@@ -2865,8 +2868,12 @@ function useOpenSound(sound) {
   if (objectAudioUrl) URL.revokeObjectURL(objectAudioUrl);
   objectAudioUrl = null;
   clearGeneratedSound();
-  objectAudio = new Audio(sound.url);
+  objectAudio = new Audio();
+  if (hostname === 'upload.wikimedia.org') objectAudio.crossOrigin = 'anonymous'; // lets the waves follow the real loudness
+  objectAudio.src = sound.url;
+  objectAudio.preservesPitch = false;
   objectAudio.loop = false;
+  objectAudio.addEventListener('ended', () => { if (openSoundAttribution?.source === sound.sourceUrl && soundEnabled) { soundEnabled = false; syncObjectSound(); } });
   objectAudio.preload = 'auto';
   objectAudio.volume = soundVolume;
   soundEnabled = true;
@@ -2876,19 +2883,16 @@ function useOpenSound(sound) {
   showToast(`Playing open recording · ${sound.license}${sound.artist ? ` · ${sound.artist}` : ''}`);
 }
 
+const playRecording = (found) => useOpenSound({ title: found.title, url: found.url, sourceUrl: found.source, artist: found.artist, license: found.licence, licenseUrl: found.licence_url });
 let soundSearch = 0;
 /** Look for a free recording of the real object, and say so when there is none. */
 async function findRealSound() {
   const mine = soundSearch += 1, info = projectInfo, name = info?.name || '';
   if (!name) return;
   showToast(`Looking for a free recording of a ${name.toLowerCase()}…`);
-  let found = null, busy = '';
-  try {
-    const response = await fetch(`/api/recording?name=${encodeURIComponent(name.slice(0, 90))}`), data = await response.json();
-    if (response.ok) found = data.recording; else busy = data.detail;
-  } catch { busy = 'FORM could not look for a recording. Check the internet connection.'; }
+  const { found: [found], busy } = await soundBoard.open();
   if (mine !== soundSearch || info !== projectInfo) return;
-  if (found) return useOpenSound({ title: found.title, url: found.url, sourceUrl: found.source, artist: found.artist, license: found.licence, licenseUrl: found.licence_url });
+  if (found) { playRecording(found); soundBoard.started(found.url); return; }
   if (upgrades.teacher.subject.data?.kind === 'machine' && upgrades.teacher.useAnyMachine()) {
     if (setSoundEnabled(true)) return;
   }
@@ -2931,6 +2935,7 @@ function syncObjectSound() {
     if (audioContext.state === 'suspended' && soundEnabled) audioContext.resume().catch(() => {});
     objectSound?.volume(soundEnabled ? soundVolume : 0);
   }
+  if (!soundEnabled) soundBoard?.stopped();
   syncSoundButton();
 }
 
@@ -3185,6 +3190,7 @@ function setModelReady(ready) {
   projectAwaitingModel = !ready;
   upgrades?.modelChanged(ready);
   modelMarks?.model(ready);
+  soundBoard?.forget();
   experience.classList.toggle('no-model', !ready);
   modelRoot.visible = ready;
   controls.enabled = ready;
@@ -3751,6 +3757,8 @@ function animate() {
   haloTwo.rotation.y -= delta * 0.035;
   updateExplosion(delta);
   upgrades?.tick(delta, 1 + throttle * 1.8);
+  if (objectAudio && openSoundAttribution) objectAudio.playbackRate = engineMotion ? 1 + throttle * 0.6 : 1; // running faster sounds faster
+  soundBoard?.tick(delta);
   updateThrownParts(now);
   updateModelVisuals(delta);
   renderer.render(scene, camera);
@@ -4974,6 +4982,7 @@ function setSoundEnabled(value, feedback = '') {
   }
   soundEnabled = value;
   if (!value) throttle = 0;
+  if (value && !objectAudio) { soundBoard.open(); soundBoard.started('made'); }
   // A sound without its movement would not match, so the model starts with it.
   if (value && !objectAudio && !engineMotion && upgrades?.canMove()) setMotion(true);
   syncObjectSound();
@@ -6183,6 +6192,31 @@ upgrades = installUpgrades({
     return root;
   },
   realScale(root) { restoreRealScale(root); return !!(projectInfo?.assembly && projectInfo.modelScale); },
+});
+
+soundBoard = installSounds({
+  stage: experience, scene, camera, components, geometryById, info: () => projectInfo, made: soundProfileForObject,
+  silent: () => soundProfileForObject().key === 'silent',
+  isOn: () => soundEnabled, busy: () => projectAwaitingModel || pepperGhostEnabled, guiding: () => !$('#howPanel').classList.contains('hidden'),
+  emphasise: (ids) => upgrades.teacher.look.emphasise(ids),
+  playRecording, stop: () => setSoundEnabled(false),
+  playMade() { clearObjectAudio(); setSoundEnabled(true); },
+  async find(name) {
+    try {
+      const response = await fetch(`/api/recording?name=${encodeURIComponent(name.slice(0, 90))}`), data = await response.json();
+      return response.ok ? { found: data.recordings, busy: '' } : { found: [], busy: data.detail };
+    } catch { return { found: [], busy: 'FORM could not look for a recording. Check the internet connection.' }; }
+  },
+  /** Give the waves something to listen to, once the sound exists. */
+  hook(listen) {
+    if (objectSound && audioContext) return listen(objectSound.master, audioContext);
+    if (!objectAudio?.crossOrigin) return;
+    const context = objectAudioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (context.state === 'suspended') context.resume().catch(() => {});
+    const node = objectAudio.formNode ||= context.createMediaElementSource(objectAudio);
+    node.connect(context.destination);
+    listen(node, context);
+  },
 });
 
 projectInfo = null;

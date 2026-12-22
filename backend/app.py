@@ -1002,9 +1002,10 @@ async def remember_model_choice(request: ModelChoice) -> dict[str, object]:
 
 @app.get("/api/recording")
 async def find_recording(name: str = Query(min_length=1, max_length=90)) -> dict[str, object]:
-    """A free recording of this object from Wikimedia, with its credit. No key is needed."""
+    """Free recordings of this object from Wikimedia, each with its credit. No key is needed."""
     try:
-        return {"recording": await asyncio.to_thread(sounds.recording, name)}
+        found = await asyncio.to_thread(sounds.recordings, name)
+        return {"recording": found[0] if found else None, "recordings": found}
     except (OSError, ValueError):
         raise HTTPException(status_code=503, detail="Wikimedia is busy or cannot be reached, so FORM could not look for a recording. Try again in a minute.") from None
 
@@ -1103,6 +1104,8 @@ async def get_open_reference_image(
 @app.post("/api/generate-image")
 async def generate_object_image(request: ImageRequest) -> dict[str, str]:
     global image_calls
+    if os.getenv("FORM_ALLOW_PAID_IMAGES", "").strip().casefold() != "yes":  # Google has no free allowance for making images
+        raise HTTPException(status_code=403, detail="Making a picture with Gemini costs money, so FORM keeps it off. Add your own picture, or set FORM_ALLOW_PAID_IMAGES=yes in .env.")
     if not os.getenv("GEMINI_API_KEY"):
         raise HTTPException(status_code=503, detail="Gemini is not configured. Add the server-side API key to .env and restart the backend.")
 
@@ -1167,6 +1170,7 @@ class LessonPart(BaseModel):
 
 class LessonRequest(BaseModel):
     name: str = Field(min_length=1, max_length=90)
+    complete: bool = False  # True when the model's parts are a full plan of the object, not what an artist chose to make
     parts: list[LessonPart] = Field(default_factory=list, max_length=60)
 
 
@@ -1196,7 +1200,7 @@ async def start_lesson(request: LessonRequest) -> dict[str, object]:
     """Write a checked lesson about an object. Poll the returned id until its state changes."""
     if not ollama_model_ready():
         raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
-    return await asyncio.to_thread(teacher.start, request.name, [part.model_dump() for part in request.parts], OLLAMA_MODEL)
+    return await asyncio.to_thread(teacher.start, request.name, [part.model_dump() for part in request.parts], OLLAMA_MODEL, request.complete)
 
 
 @app.get("/api/lesson/{lesson_id}")

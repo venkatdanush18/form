@@ -460,6 +460,7 @@ def build_real(job: Job, work: Path) -> dict | None:
             return None
         step, item = spare, found[(job.choice + spare) % len(found)]
         path, found_parts = _inspect(job, item, work)
+    found_parts["labels"] = realmodels.without_shared_prefix(found_parts["labels"])
     labels, origin = list(found_parts["labels"]), ["creator" if label else "" for label in found_parts["labels"]]
     whole = {job.name.casefold(), realmodels.spelling(job.name).casefold(), item["name"].casefold()}
     for index, label in enumerate(labels):  # "Colosseum" on one part of the Colosseum does not say what the part is

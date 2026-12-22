@@ -195,7 +195,7 @@ export function installTeacher(app, mechanism) {
     const mine = lesson = { state: 'running' };
     const read = async (response) => { const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.detail || 'The teacher is not available.'); return data; };
     try {
-      let job = await read(await fetch('/api/lesson', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: app.info().name.slice(0, 90), parts: app.components.filter((part) => !isUnknown(part) && !isGuess(part)).slice(0, 60).map((part) => ({ name: part.name.slice(0, 90), role: String(part.description || '').slice(0, 300) })) }) }));
+      let job = await read(await fetch('/api/lesson', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: app.info().name.slice(0, 90), complete: !!app.info().assembly && app.info().assembly.kind !== 'artist-model', parts: app.components.filter((part) => !isUnknown(part) && !isGuess(part)).slice(0, 60).map((part) => ({ name: part.name.slice(0, 90), role: String(part.description || '').slice(0, 300) })) }) }));
       while (job.state === 'running' && lesson === mine) {
         await new Promise((resolve) => { lessonTimer = setTimeout(resolve, 2500); });
         job = await read(await fetch(`/api/lesson/${job.id}`, { cache: 'no-store' }));

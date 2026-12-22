@@ -18,7 +18,7 @@ from . import kinds, research
 
 ROOT = Path(__file__).resolve().parents[2]
 STORE = ROOT / ".cache" / "lessons"
-REVISION = "lesson-v3"
+REVISION = "lesson-v4"
 MAX_PARTS = 18
 LEVELS = ("simple", "school", "expert")
 SYSTEM = (
@@ -34,10 +34,16 @@ _one_at_a_time = threading.Lock()  # one local model run at a time keeps the com
 ENOUGH = 4  # certain part names a lesson can be built on
 
 
-def _schema(names: list[str]) -> dict:
+def _same(name: str) -> str:
+    """ "Front wheels" and "Front Wheel 2" are one kind of part."""
+    return " ".join(research.stem(word) for word in re.sub(r"[^a-z ]+", " ", name.casefold()).split()) or name.casefold()
+
+
+def _schema(names: list[str], complete: bool = True) -> dict:
     text = {"type": "string"}
-    # With few certain names the lesson is about the real object's parts, and the app points only at the ones it is sure of.
-    one = {"type": "string", "enum": names} if len(names) >= ENOUGH else {"type": "string", "maxLength": 40}
+    # An artist's model often lacks the parts that matter. Made to choose only from its names, the local model says that a
+    # car's alloys hold up its engine. So the lesson is about the real object, and the app points at the parts it is sure of.
+    one = {"type": "string", "enum": names} if complete and len(names) >= ENOUGH else {"type": "string", "maxLength": 40}
     part_list = {"type": "array", "items": one, "minItems": 1, "maxItems": 3}
     step = {"type": "object", "properties": {"title": text, "parts": part_list, "simple": text, "school": text, "expert": text}, "required": ["title", "parts", "simple", "school", "expert"]}
     fault = {"type": "object", "properties": {"name": text, "part": one, "what_happens": text, "signs": text}, "required": ["name", "part", "what_happens", "signs"]}
@@ -55,9 +61,9 @@ AIMS = {
 }
 
 
-def build_prompt(name: str, parts: list[dict], context: str, aim: str = "works") -> str:
+def build_prompt(name: str, parts: list[dict], context: str, aim: str = "works", complete: bool = True) -> str:
     listing = "\n".join(f"- {part['name']}" + (f": {part['role'][:110]}" if part.get("role") else "") for part in parts)
-    if len(parts) >= ENOUGH:
+    if complete and len(parts) >= ENOUGH:
         listed = f"Parts of the 3D model (use these exact names):\n{listing}\n\n"
     else:
         listed = f"Use the usual names of the main parts of a real {name}, one to three words each." + (f" Use these exact names where they fit:\n{listing}" if listing else "") + "\n\n"
@@ -105,13 +111,13 @@ def support(text: str, sentences: list[tuple[str, object]], name: str) -> dict |
     return best
 
 
-def check(raw: dict, names: list[str], sentences: list[tuple[str, object]], name: str) -> dict:
+def check(raw: dict, names: list[str], sentences: list[tuple[str, object]], name: str, complete: bool = True) -> dict:
     """Drop anything about parts that do not exist, repeats and empty text. Attach sources."""
-    known, steps, seen, free = {item.casefold(): item for item in names}, [], set(), len(names) < ENOUGH
+    known, steps, seen, free = {_same(item): item for item in reversed(names)}, [], set(), not complete or len(names) < ENOUGH
     for step in raw.get("steps") or []:
         said = [_clean(item, 40) for item in step.get("parts") or []]
-        parts = [known[item.casefold()] for item in said if item.casefold() in known]
-        missing = [item for item in said if item and item.casefold() not in known] if free else []
+        parts = [known[_same(item)] for item in said if _same(item) in known]
+        missing = [item for item in said if item and _same(item) not in known] if free else []
         texts = {level: _clean(step.get(level)) for level in LEVELS}
         title = re.sub(r"^step\s*\d+\s*[:.\-]\s*", "", _clean(step.get("title"), 60), flags=re.I).rstrip(".")
         if not (parts or missing) or not title or not texts["school"] or texts["school"].casefold() in seen:
@@ -122,35 +128,35 @@ def check(raw: dict, names: list[str], sentences: list[tuple[str, object]], name
     faults = []
     for fault in raw.get("faults") or []:
         said = _clean(fault.get("part"), 40)
-        part, text = known.get(said.casefold()) or (said if free else ""), _clean(fault.get("what_happens"))
+        part, text = known.get(_same(said)) or (said if free else ""), _clean(fault.get("what_happens"))
         if part and text:
             faults.append({"name": _clean(fault.get("name"), 60).rstrip("."), "part": part, "text": text, "signs": _clean(fault.get("signs"), 260), "source": support(text, sentences, name)})
     return {"steps": steps, "faults": faults[:2]}
 
 
-def write_lesson(name: str, parts: list[dict], model: str) -> dict:
+def write_lesson(name: str, parts: list[dict], model: str, complete: bool = True) -> dict:
     found = research.collect(name, "")
     sentences = [(sentence, document) for document in found.documents for sentence in research.split_sentences(document.text)]
     names = [part["name"] for part in parts]
     kind = kinds.understand(name)["kind"]
     aim = kind if kind in {"object", "living"} and not (kind == "living" and len(names) >= ENOUGH) else "works"
-    lesson = check(_ask(model, build_prompt(name, parts, research.context_for_planner(found, 5200), aim), _schema(names)), names, sentences, name)
+    lesson = check(_ask(model, build_prompt(name, parts, research.context_for_planner(found, 5200), aim, complete), _schema(names, complete)), names, sentences, name, complete)
     # Steps an article backs up are worth more than a longer lesson with doubtful ones in it.
     backed = [step for step in lesson["steps"] if step["source"]]
-    if len(backed) >= 4 or (len(names) < ENOUGH and len(backed) >= 3):
+    if len(backed) >= 4 or ((not complete or len(names) < ENOUGH) and len(backed) >= 3):
         lesson["steps"] = backed
     if len(lesson["steps"]) < 3:
         raise ValueError("The local model did not give a usable lesson.")
     return {**lesson, "model": model, "sources": [{"title": document.title, "url": document.url} for document in found.documents][:4]}
 
 
-def key_for(name: str, parts: list[dict], model: str) -> str:
-    return hashlib.sha256(json.dumps([REVISION, model, name.strip().casefold(), sorted(part["name"] for part in parts)]).encode()).hexdigest()[:20]
+def key_for(name: str, parts: list[dict], model: str, complete: bool = True) -> str:
+    return hashlib.sha256(json.dumps([REVISION, model, name.strip().casefold(), sorted(part["name"] for part in parts), complete]).encode()).hexdigest()[:20]
 
 
-def start(name: str, parts: list[dict], model: str) -> dict:
+def start(name: str, parts: list[dict], model: str, complete: bool = True) -> dict:
     parts = parts[:MAX_PARTS]
-    key = key_for(name, parts, model)
+    key = key_for(name, parts, model, complete)
     path = STORE / f"{key}.json"
     with _lock:
         if key in _jobs and _jobs[key]["state"] != "failed":
@@ -163,7 +169,7 @@ def start(name: str, parts: list[dict], model: str) -> dict:
     def run() -> None:
         try:
             with _one_at_a_time:
-                lesson = write_lesson(name, parts, model)
+                lesson = write_lesson(name, parts, model, complete)
             STORE.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(lesson), encoding="utf-8")
             job.update(state="done", lesson=lesson)

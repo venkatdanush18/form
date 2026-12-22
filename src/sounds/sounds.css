@@ -1,0 +1,13 @@
+.sound-board { position: absolute; right: 24px; bottom: 124px; z-index: 6; display: flex; flex-direction: column; gap: 8px; width: 290px; max-height: min(46vh, 380px); padding: 14px; border: 1px solid rgb(255 255 255 / 20%); border-radius: 18px; background: rgb(14 24 48 / 90%); color: #f3f7ff; pointer-events: auto; }
+.sound-board[hidden] { display: none; }
+#formSounds .sound-board { position: static; }
+.sound-board header { display: flex; align-items: center; justify-content: space-between; font-size: 15px; }
+.sound-close { width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 20px; cursor: pointer; }
+.sound-list { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; }
+.sound-item { display: flex; flex-direction: column; flex: none; gap: 2px; padding: 9px 12px; border: 1px solid rgb(255 255 255 / 16%); border-radius: 12px; background: rgb(255 255 255 / 6%); color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.sound-item small { overflow: hidden; color: #b9cbea; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.sound-item:hover, .sound-item:focus-visible { border-color: #8fc0ff; }
+.sound-item.is-playing { border-color: #cfe3ff; background: rgb(74 122 214 / 55%); }
+.sound-note { margin: 0; color: #dbe7fb; font-size: 13px; line-height: 1.45; }
+.sound-note:empty { display: none; }
+@media (max-width: 700px) { .sound-board { right: 12px; left: 12px; width: auto; max-height: 34vh; } }

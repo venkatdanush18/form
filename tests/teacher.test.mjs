@@ -21,6 +21,12 @@ test('each object gets its own sound', () => {
   for (const [name, key] of Object.entries(expected)) assert.equal(soundFor(name).key, key, name);
 });
 
+test('an electric car does not sound like a petrol engine', () => {
+  for (const name of ['tesla car', 'Tesla Model 3 car', 'electric sports car', 'Battery electric car']) assert.equal(soundFor(name).key, 'electric-car', name);
+  assert.equal(soundFor('sports car').key, 'engine');
+  assert.notEqual(soundFor('Tesla coil').key, 'electric-car');
+});
+
 test('objects that make no sound, or that FORM does not know, stay quiet', () => {
   for (const name of ['Office chair', 'Human skull', 'Coffee table', 'Carpet', 'Hearth rug']) assert.equal(soundFor(name).recipe, null, name);
   assert.equal(soundFor('Office chair').key, 'silent');

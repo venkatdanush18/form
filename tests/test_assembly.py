@@ -284,6 +284,8 @@ class Teacher(unittest.TestCase):
         self.assertEqual(lesson["faults"], [])
 
     def test_with_few_certain_names_a_step_says_which_part_cannot_be_shown(self):
+        many = teacher.check({"steps": [self.step(parts=["Engine", "Front wheels"])]}, ["Pole", "Triangle", "Alloys front", "Front wheel 2"], self.SENTENCES, "Car", complete=False)
+        self.assertEqual((many["steps"][0]["parts"], many["steps"][0]["missing"]), (["Front wheel 2"], ["Engine"]))
         lesson = teacher.check({"steps": [self.step(parts=["Heating wire", "Lever"])]}, ["Lever"], self.SENTENCES, "Toaster")
         self.assertEqual((lesson["steps"][0]["parts"], lesson["steps"][0]["missing"]), (["Lever"], ["Heating wire"]))
 

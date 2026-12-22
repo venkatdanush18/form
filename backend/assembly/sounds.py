@@ -14,7 +14,7 @@ from . import kinds, research
 COMMONS = "https://commons.wikimedia.org/w/api.php"
 DETAILS = {"action": "query", "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata", "iiextmetadatafilter": "LicenseShortName|LicenseUrl|Artist"}
 # Spoken words, songs and whole articles read aloud are not the sound an object makes.
-SPEECH = re.compile(r"LL-Q|pronunc|\bspoken\b|\bsong\b|\banthem\b|interview|podcast|speech|\blecture\b|^(?:File:)?(?:[A-Z][a-z]{1,2}-|En-)[a-z]{2}?-?", re.I)
+SPEECH = re.compile(r"LL-Q|pronunc|\bspoken\b|\bsong\b|\banthem\b|interview|podcast|speech|\blecture\b|\((?:AmE|BrE|US|UK|AU)\)|^(?:File:)?(?:[A-Z][a-z]{1,2}-|En-)[a-z]{2}?-?", re.I)
 OPEN = re.compile(r"^(?:public domain|cc0|cc by(?:-sa)?\b|pd\b)", re.I)
 plain = lambda text: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", str(text or "")))).strip()
 
@@ -34,22 +34,63 @@ def usable(page: dict) -> dict | None:
     }
 
 
+def shown_as(title: str, subject: str) -> str:
+    """A file name as a person would say it: no numbers, dates, recorder names or underscores."""
+    text = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", title.replace("_", " "))
+    text = re.sub(r"\b\w*\d\w*\b|\b(?:wav|ogg|mp3|flac|freesound|audio|recording|sound effect)\b", " ", text, flags=re.I)
+    text = re.sub(r"\s+", " ", re.sub(r"\s[-–.,;:]+(?=\s|$)|^[-–.,;:\s]+", " ", text)).strip(" -–.,;:")
+    return (text[0].upper() + text[1:])[:60].strip() if len(text) > 2 else subject[:1].upper() + subject[1:]
+
+
+def _files(**where) -> list[dict]:
+    reply = research._get_json(where.pop("site", COMMONS), {**DETAILS, **where})
+    pages = sorted(reply.get("query", {}).get("pages", []), key=lambda page: page.get("index", 99))
+    return [found for page in pages if re.search(r"\.(?:og[ga]|wav|mp3|flac|opus)$", page.get("title", ""), re.I) and (found := usable(page))]
+
+
+def _shelf(entity: str) -> list[dict]:
+    """Recordings Commons keeps for this thing, from the category Wikidata names for it."""
+    claims = research._get_json(research.WIKIDATA, {"action": "wbgetclaims", "entity": entity, "property": "P373"}).get("claims", {})
+    category = next((claim["mainsnak"]["datavalue"]["value"] for claim in claims.get("P373", []) if claim.get("mainsnak", {}).get("datavalue")), "")
+    if not category:
+        return []
+    inside = research._get_json(COMMONS, {"action": "query", "list": "categorymembers", "cmtitle": f"Category:{category}", "cmtype": "subcat", "cmlimit": 500})
+    shelves = [item["title"] for item in inside.get("query", {}).get("categorymembers", []) if re.search(r"\b(?:audio|sounds?)\b", item["title"], re.I)]
+    found = []
+    for shelf in shelves[:2]:
+        found += _files(generator="categorymembers", gcmtitle=shelf, gcmtype="file", gcmlimit=60)
+    return found
+
+
+def recordings(name: str, most: int = 5) -> list[dict]:
+    """Different real sounds of one object, best first. Raises OSError when Wikimedia cannot be reached."""
+    article, _ = kinds.find_article(name)
+    subject = re.sub(r"\s*\(.*?\)", "", article["title"]) if article else name
+    found = _files(site=research.WIKIPEDIA, generator="images", titles=article["title"], gimlimit="max") if article else []
+    entity = (article or {}).get("pageprops", {}).get("wikibase_item", "")
+    if entity:
+        try:
+            found += _shelf(entity)
+        except OSError:
+            if not found:
+                raise
+    wanted = set(research.terms(subject))
+    if len(found) < 2 and wanted:
+        try:
+            searched = _files(generator="search", gsrnamespace=6, gsrsearch=f"filetype:audio {subject}", gsrlimit=30)
+            found += [item for item in searched if wanted <= set(research.terms(item["title"].replace("_", " ")))]
+        except OSError:
+            pass  # Wikimedia often turns searches away when it is busy
+    different, labels = [], set()
+    for item in found:
+        label = shown_as(item["title"], subject)
+        if label.casefold() in labels or any(item["url"] == other["url"] for other in different):
+            continue
+        labels.add(label.casefold())
+        different.append({**item, "label": label})
+    return different[:most]
+
+
 def recording(name: str) -> dict | None:
     """The best recording, or None. Raises OSError when Wikimedia cannot be reached."""
-    article, _ = kinds.find_article(name)
-    titles = []
-    if article:
-        shown = research._get_json(research.WIKIPEDIA, {**DETAILS, "generator": "images", "titles": article["title"], "gimlimit": "max"})
-        for page in shown.get("query", {}).get("pages", []):
-            if re.search(r"\.(?:og[ga]|wav|mp3|flac|opus)$", page.get("title", ""), re.I) and (found := usable(page)):
-                titles.append(found)
-    if titles:
-        return titles[0]
-    subject = re.sub(r"\s*\(.*?\)", "", article["title"]) if article else name
-    wanted = set(research.terms(subject))
-    try:
-        reply = research._get_json(COMMONS, {**DETAILS, "generator": "search", "gsrnamespace": 6, "gsrsearch": f"filetype:audio {subject}", "gsrlimit": 12})
-    except OSError:
-        return None  # Wikimedia often turns searches away when it is busy
-    pages = sorted(reply.get("query", {}).get("pages", []), key=lambda page: page.get("index", 99))
-    return next((found for page in pages if wanted and wanted <= set(research.terms(page.get("title", "").replace("_", " "))) and (found := usable(page))), None)
+    return next(iter(recordings(name)), None)

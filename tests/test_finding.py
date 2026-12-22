@@ -95,6 +95,14 @@ class Studio(unittest.TestCase):
         self.assertEqual((len(kept), copies), (2, 1))
 
 
+class Names(unittest.TestCase):
+    def test_a_code_before_every_part_name_is_dropped(self):
+        tidy = jobs.realmodels.without_shared_prefix
+        self.assertEqual(tidy(["Bs neck", "Bs body", "Bs strings 1", "Bs strings 2"]), ["Neck", "Body", "Strings 1", "Strings 2"])
+        same = ["Front wheel", "Front door", "Front light", "Front bumper"]
+        self.assertEqual(tidy(same), same)
+
+
 class Recordings(unittest.TestCase):
     def page(self, title, licence="CC BY-SA 3.0", seconds=14):
         return {"title": title, "imageinfo": [{"mime": "application/ogg", "size": 9000, "duration": seconds, "url": "https://upload.wikimedia.org/a.ogg", "extmetadata": {"LicenseShortName": {"value": licence}, "Artist": {"value": "<a href='x'>Amada44</a>"}}}]}
@@ -104,6 +112,24 @@ class Recordings(unittest.TestCase):
         self.assertIsNone(sounds.usable(self.page("File:En-us-dog.ogg")))
         self.assertIsNone(sounds.usable(self.page("File:Dog.ogg", "Fair use")))
         self.assertEqual(sounds.usable(self.page("File:A dog barking.ogg"))["artist"], "Amada44")
+
+    def test_one_object_can_have_several_different_sounds(self):
+        shelf = [self.page("File:Starting a car and driving.ogg"), self.page("File:Unlocking a car.ogg"), self.page("File:Unlocking a car 2.ogg"), self.page("File:De-Auto.ogg")]
+        for number, page in enumerate(shelf):
+            page["imageinfo"][0]["url"] = f"https://upload.wikimedia.org/{number}.ogg"
+
+        def answer(base, params, timeout=12):
+            if params.get("action") == "wbgetclaims":
+                return {"claims": {"P373": [{"mainsnak": {"datavalue": {"value": "Automobiles"}}}]}}
+            if params.get("list") == "categorymembers":
+                return {"query": {"categorymembers": [{"title": "Category:Audio files about automobiles"}, {"title": "Category:Car doors"}]}}
+            if params.get("generator") == "categorymembers":
+                return {"query": {"pages": shelf}}
+            return {}
+
+        article = {"title": "Car", "pageprops": {"wikibase_item": "Q1420"}}
+        with mock.patch.object(sounds.kinds, "find_article", return_value=(article, False)), mock.patch.object(sounds.research, "_get_json", side_effect=answer):
+            self.assertEqual([found["label"] for found in sounds.recordings("car")], ["Starting a car and driving", "Unlocking a car"])
 
 
 if __name__ == "__main__":

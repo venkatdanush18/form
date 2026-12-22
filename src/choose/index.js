@@ -101,7 +101,7 @@ export function installChooser({ input, panel, submit }) {
       board.hidden = false;
       panel.classList.add('is-choosing');
       cards[0].focus({ preventScroll: true });
-      if (!result.sure) return;
+      if (!result.sure || result.options.some((item) => item.wrong)) return; // after "Wrong object" the person decides
       const tick = () => { if (left <= 0) return finish({ pick: result.options[0].uid }); wait.textContent = `FORM opens the best match in ${left} ${left === 1 ? 'second' : 'seconds'}.`; left -= 1; };
       tick();
       clock = setInterval(tick, 1000);

@@ -500,6 +500,18 @@ def name_parts(model: str, name: str, sheet: Path, count: int, stopped: Callable
     return names
 
 
+def without_shared_prefix(labels: list[str]) -> list[str]:
+    """ "Bs neck", "Bs body": a code the creator put before every name says nothing about the part."""
+    firsts = [label.split()[0].casefold() for label in labels if len(label.split()) > 1]
+    if len(firsts) < 4 or len(set(firsts)) > 1 or len(firsts) < 0.9 * sum(bool(label) for label in labels):
+        return labels
+    code = firsts[0]
+    if len(code) > 4 or (len(code) > 2 and re.search("[aeiouy]", code)):
+        return labels
+    tidy = [label.split(None, 1)[1] if label.casefold().startswith(code + " ") else label for label in labels]
+    return [label[:1].upper() + label[1:] for label in tidy]
+
+
 def odd_ones_out(labels: list[str], sizes: list[list[float]]) -> list[int]:
     """Parts that share a name with several others but have a very different size, such as a dome called "Minaret"."""
     groups: dict[str, list[int]] = {}

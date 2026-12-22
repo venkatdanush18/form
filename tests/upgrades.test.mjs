@@ -180,3 +180,13 @@ test('the trust mark never calls a guess checked', async () => {
   assert.equal(of({ kind: 'cad-assembly', recognisable: false, checked: true }), 'similar');
   assert.equal(trustOf(null), null);
 });
+
+test('a sound is shown on a part only when that part is certain', async () => {
+  const { sourceOf } = await import('../src/sounds/where.js');
+  const parts = [{ id: 'a', name: 'Engine block', description: '' }, { id: 'b', name: 'Horn', description: 'The name “Horn” is an AI guess, so check it.' }];
+  assert.deepEqual(sourceOf('Starting a car and driving', parts).ids, ['a']);
+  assert.deepEqual(sourceOf('Car horn', parts).ids, []);
+  assert.match(sourceOf('Car horn', parts).why, /horn/);
+  assert.equal(sourceOf('Barking of a dog', []).why.includes('throat'), true);
+  assert.deepEqual(sourceOf('Something odd', parts), { ids: [], why: '' });
+});
