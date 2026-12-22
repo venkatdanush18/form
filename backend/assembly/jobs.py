@@ -57,7 +57,7 @@ def ready() -> tuple[bool, str]:
         return False, "The separate-part builder is not installed. Run bash tools/setup_assembly.sh."
     extras = [label for label, path in (("anatomy", anatomy.ATLAS / "atlas.json"), ("textures", TEXTURES / "steel" / "color.jpg")) if not path.is_file()]
     note = f" Missing {' and '.join(extras)}: run bash tools/setup_assembly.sh." if extras else ""
-    return True, f"Builds separate CAD parts, or real anatomy meshes for the human body, on this Mac.{note}"
+    return True, f"Builds separate CAD parts, or real anatomy meshes for the human body, on this computer.{note}"
 
 
 def start(name: str, description: str, images: list[bytes], model: str) -> Job:
@@ -71,7 +71,7 @@ def start(name: str, description: str, images: list[bytes], model: str) -> Job:
         try:
             manifest = json.loads((job.folder / "manifest.json").read_text(encoding="utf-8"))
             if (job.folder / "model.glb").is_file():
-                job.state, job.stage, job.progress, job.detail = "done", 3, 100, "Loaded from this Mac's saved builds"
+                job.state, job.stage, job.progress, job.detail = "done", 3, 100, "Loaded from this computer's saved builds"
                 job.result = summary(manifest, job.folder)
                 return job
         except (OSError, ValueError, KeyError):

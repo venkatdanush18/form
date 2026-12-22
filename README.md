@@ -111,7 +111,7 @@ Mouse drag, scroll, and touch work in the viewport. Keyboard controls: **Space**
 
 ### Display and sound
 
-Normal view uses a monochrome studio look. Hologram view switches to a black field with white scanlines, a radial HUD, an additive Fresnel rim, and a particle shell without reloading the model. Hand landmarks and the gesture cursor use a white glow. **Pepper’s Ghost** arranges four mirrored copies for a physical four-way reflection pyramid; a screen alone does not create a floating image.
+The controls are clear glass panels over soft coloured light, in the style of Apple's Liquid Glass. The theme lives in `src/glass.css`. It uses each system's own font, and becomes solid if you turn on **Reduce transparency** (macOS) or turn off **Transparency effects** (Windows). Hologram view switches to a black field with white scanlines, a radial HUD, an additive Fresnel rim, and a particle shell without reloading the model. Hand landmarks and the gesture cursor use a white glow. **Pepper’s Ghost** arranges four mirrored copies for a physical four-way reflection pyramid; a screen alone does not create a floating image.
 
 Sound is synthesized locally for the current object or selected part, with category-matched profiles. These are soundscapes, not authentic recordings. **Sound level** raises or lowers playback. **Find open sound** searches Wikimedia Commons for reusable recordings and shows the file license/artist; choosing one plays the recording. Internet access is required for that search, and the built-in sound remains available offline. **Add sound file** plays a recording you provide.
 

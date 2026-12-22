@@ -8,6 +8,7 @@
     <title>FORM</title>
     <link rel="stylesheet" href="/src/styles.css?v=form-mono-2" />
     <link rel="stylesheet" href="/src/upgrades/upgrades.css" />
+    <link rel="stylesheet" href="/src/glass.css" />
     <script type="importmap">
       { "imports": {
         "three": "/vendor/three/three.module.js",
@@ -20,20 +21,20 @@
       <a class="sidebar-brand" href="/" aria-label="FORM home"><span class="brand-symbol"><i></i><i></i><b></b></span><span>FORM<span class="sidebar-brand-sub">OBJECT STUDIO</span></span></a>
       <div class="sidebar-section-label">WORKSPACE</div>
       <nav class="sidebar-nav" aria-label="Workspace">
-        <button type="button" id="sidebarCreateButton" class="sidebar-nav-button sidebar-nav-primary"><span class="sidebar-nav-icon">＋</span><span>New object</span></button>
+        <button type="button" id="sidebarCreateButton" class="sidebar-nav-button sidebar-nav-primary"><span class="sidebar-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>New object</span></button>
         <div class="sidebar-section-label sidebar-section-spaced">EXPLORE</div>
-        <button type="button" id="sidebarPartsButton" class="sidebar-nav-button" disabled><span class="sidebar-nav-icon">▦</span><span>Parts & systems</span></button>
-        <button type="button" id="sidebarGestureButton" class="sidebar-nav-button" disabled><span class="sidebar-nav-icon">✳</span><span>Hand controls</span></button>
-        <button type="button" id="sidebarGuideButton" class="sidebar-nav-button"><span class="sidebar-nav-icon">◉</span><span>How it works</span></button>
+        <button type="button" id="sidebarPartsButton" class="sidebar-nav-button" disabled><span class="sidebar-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg></span><span>Parts & systems</span></button>
+        <button type="button" id="sidebarGestureButton" class="sidebar-nav-button" disabled><span class="sidebar-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5a1.5 1.5 0 0 1 3 0V11m0-4.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7c-2.5 0-4-1-5.2-3L3 14.5c-.8-1.5 1-2.7 2.2-1.5L8 15.5"/></svg></span><span>Hand controls</span></button>
+        <button type="button" id="sidebarGuideButton" class="sidebar-nav-button"><span class="sidebar-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5-5.5 3.5z"/></svg></span><span>How it works</span></button>
         <div class="sidebar-section-label sidebar-section-spaced">LIBRARY</div>
-        <button type="button" id="sidebarImportButton" class="sidebar-nav-button"><span class="sidebar-nav-icon">↥</span><span>Open 3D model</span></button>
-        <button type="button" id="sidebarSavedModelsButton" class="sidebar-nav-button"><span class="sidebar-nav-icon">▤</span><span>Saved models</span><b class="sidebar-count hidden" id="sidebarSavedModelCount">0</b></button>
+        <button type="button" id="sidebarImportButton" class="sidebar-nav-button"><span class="sidebar-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg></span><span>Open 3D model</span></button>
+        <button type="button" id="sidebarSavedModelsButton" class="sidebar-nav-button"><span class="sidebar-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v5H4zM4 9h16v11H4zM10 13h4"/></svg></span><span>Saved models</span><b class="sidebar-count hidden" id="sidebarSavedModelCount">0</b></button>
         <div class="sidebar-section-label sidebar-section-spaced">SAMPLE</div>
-        <button type="button" id="sidebarSampleButton" class="sidebar-nav-button"><span class="sidebar-nav-icon">⚙</span><span>V8 engine sample</span></button>
+        <button type="button" id="sidebarSampleButton" class="sidebar-nav-button"><span class="sidebar-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.2 2.2m8.4 8.4 2.2 2.2m0-12.8-2.2 2.2m-8.4 8.4-2.2 2.2"/></svg></span><span>V8 engine sample</span></button>
       </nav>
       <div class="sidebar-bottom">
         <div class="sidebar-status"><i></i><span>Studio ready</span></div>
-        <button type="button" id="fullScreenButton" class="sidebar-fullscreen-button" aria-pressed="false"><span class="sidebar-nav-icon">⛶</span><span>Enter full screen</span><kbd>F</kbd></button>
+        <button type="button" id="fullScreenButton" class="sidebar-fullscreen-button" aria-pressed="false"><span class="sidebar-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></span><span>Enter full screen</span><kbd>F</kbd></button>
       </div>
     </aside>
     <main class="experience" id="experience">
