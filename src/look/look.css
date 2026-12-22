@@ -229,7 +229,7 @@
 .look .look-flat .look-disc, .look .look-flat .look-disc:hover:not(:disabled) { --disc: 56px; position: static; flex: 1 0 84px; transform: none; }
 .look-flat .look-ellipse { display: none; }
 .look .look-flat :is(.how-panel, .lesson-panel, .part-panel) { max-height: calc(100% - 290px); }
-@media (max-width: 1240px) { .experience:not(.no-model) .look-search { width: min(420px, calc(100% - 620px)); } .look .topbar .brand span { display: none; } }
+@media (max-width: 1240px) { .experience:not(.no-model) .look-search { width: min(420px, calc(100% - 680px)); } .look .topbar .brand span { display: none; } }
 @media (max-width: 900px) {
   .look .topbar { padding: 0 12px; }
   .experience:not(.no-model) .look-search { top: 74px; width: calc(100% - 24px); }
