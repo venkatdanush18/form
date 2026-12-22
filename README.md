@@ -36,7 +36,7 @@ FORM uses Tencent’s [Hunyuan3D-2](https://github.com/Tencent-Hunyuan/Hunyuan3D
 bash tools/setup_hunyuan3d.sh
 ```
 
-Restart FORM after setup. The model weights download on the first Hunyuan3D generation, so that first build needs internet access and can take longer. Later builds use the local cache. The model runs on the device and the reference image is sent to the local FORM backend. Tencent’s Hunyuan3D license is non-commercial; read the upstream license before using it commercially or redistributing its weights.
+Restart FORM after setup. The model weights download on the first Hunyuan3D generation, so that first build needs internet access and can take longer. Later builds use the local cache. The model runs on the device and the reference image is sent to the local FORM backend. Tencent’s [Hunyuan3D license](https://github.com/Tencent-Hunyuan/Hunyuan3D-2/blob/main/LICENSE) does not cover the European Union, the United Kingdom, or South Korea, including use of generated models there. Products with more than 1 million monthly users need Tencent’s approval, and an acceptable use policy applies. Read it before using or redistributing the code or weights.
 
 ## Create and explore
 
@@ -176,3 +176,17 @@ The FORM logo is an F made of three separate parts. The files are in `brand/`:
 - `form.icns` for macOS, `form.ico` for Windows, and `favicon.svg` and `apple-touch-icon.png` for browsers and phones
 
 To change the logo, edit `tools/build_icons.mjs` and run `node tools/build_icons.mjs` on a Mac with Google Chrome.
+
+## License
+
+Copyright (C) 2026 Venkat Danush Akula and FORM contributors.
+
+FORM is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It comes without any warranty. See [LICENSE](LICENSE) for the full terms.
+
+This license covers FORM’s own code. Third-party parts keep their own licenses:
+
+- **Sculta** (GPL-3.0-or-later) is loaded directly by FORM, so FORM uses the same license.
+- **three.js** (MIT) is included in `vendor/three` with [its license](vendor/three/LICENSE).
+- **MediaPipe** (Apache-2.0) runs hand tracking and is downloaded when gesture mode starts.
+- **Hunyuan3D** is an optional separate download under Tencent’s own license. It is not part of FORM and is not covered by the GPL.
+- **BodyParts3D**: “BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International”. Keep this credit with any anatomy model you share.
