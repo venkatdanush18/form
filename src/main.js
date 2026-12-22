@@ -5983,6 +5983,7 @@ modelMarks = installMarks({
 modelChooser.suggest($('#formSearchInput'), () => $('#formSearch').requestSubmit(), $('#formSuggestions'));
 
 doubts = installDoubts({
+  opened: () => { soundBoard?.hide(); look?.refit(); }, closed: () => look?.refit(),
   stage: experience, components, info: () => projectInfo, speak: speakVoice, pauseLesson: stopVoicePlayback,
   selectedPart: () => (partDetailMode ? selectedPart() : null),
   step: () => ($('#howPanel').classList.contains('hidden') ? null : upgrades.guideSteps()?.[guideStep] || null),
@@ -5992,6 +5993,7 @@ doubts = installDoubts({
 });
 
 soundBoard = installSounds({
+  opened: () => doubts.hide(), refit: () => look?.refit(),
   stage: experience, scene, camera, components, geometryById, info: () => projectInfo, made: soundProfileForObject,
   silent: () => soundProfileForObject().key === 'silent',
   isOn: () => soundEnabled, busy: () => projectAwaitingModel || pepperGhostEnabled, guiding: () => !$('#howPanel').classList.contains('hidden'),
@@ -6015,6 +6017,8 @@ soundBoard = installSounds({
     listen(node, context);
   },
 });
+
+document.querySelector('.look-extras')?.prepend($('#soundButton')); // sound is used too often to hide in More
 
 projectInfo = null;
 projectAnalysis = null;

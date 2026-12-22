@@ -11,7 +11,7 @@ import { installGuide } from './guide.js';
 const make = (html) => { const holder = document.createElement('template'); holder.innerHTML = html.trim(); return holder.content.firstElementChild; };
 const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
 const RING = ['partsButton', 'explodeButton', 'insideButton', 'labelsButton', 'howButton', 'learnButton', 'motionButton', 'voiceModeButton', 'gestureButton'];
-const LEFT = '.parts-drawer', RIGHT = '.how-panel, .lesson-panel, .part-panel, .gesture-hud';
+const LEFT = '.parts-drawer', RIGHT = '.how-panel, .lesson-panel, .part-panel, .gesture-hud, :is(.doubt-board, .sound-board):not([hidden])';
 
 export function installLook(app) {
   const stage = document.querySelector('#experience'), $ = (id) => document.getElementById(id);
@@ -194,6 +194,8 @@ export function installLook(app) {
   $('guideAgainButton').addEventListener('click', () => guide.start());
 
   return {
+    /** A panel on the right was opened or closed. */
+    refit: () => requestAnimationFrame(place),
     setView, view: () => views.view, paint: (...rest) => views.paint(...rest), home,
     /** The camera was pointed somewhere new. */
     framed() { settle = 2; },

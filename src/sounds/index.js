@@ -14,8 +14,9 @@ export function installSounds(app) {
   close.setAttribute('aria-label', 'Close the sounds');
   const board = element('section', { className: 'sound-board', hidden: true }, element('header', {}, element('strong', { textContent: 'Sounds' }), close), list, note);
   board.setAttribute('aria-label', 'Sounds of this object');
-  (document.querySelector('#formSounds') || app.stage).append(board);
-  close.addEventListener('click', () => { board.hidden = true; });
+  app.stage.append(board);
+  const shown = (on) => { if (board.hidden === !on) return; board.hidden = !on; if (on) app.opened(); app.refit(); };
+  close.addEventListener('click', () => shown(false));
 
   let about = null; // the object the list belongs to
   let search = null; // its free recordings, asked for once
@@ -97,9 +98,9 @@ export function installSounds(app) {
   }
 
   return {
-    listen,
+    hide: () => shown(false),
     /** Show the list. Its first recording is returned for an object FORM has no sound of its own for. */
-    async open() { fresh(); board.hidden = false; describe(); return search; },
+    async open() { fresh(); if (!app.guiding()) shown(true); describe(); return search; },
     /** The sound button was used rather than the list. */
     started(key) { fresh(); show(items.find((item) => item.key === key) || null); },
     stopped() { if (playing) show(null); waves.visible = false; },

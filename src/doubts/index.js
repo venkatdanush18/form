@@ -6,7 +6,7 @@ const WAYS = [['simpler', 'Simpler'], ['example', 'Everyday example'], ['steps',
 
 export function installDoubts(app) {
   document.head.append(element('link', { rel: 'stylesheet', href: '/src/doubts/doubts.css' }));
-  const open = element('button', { type: 'button', className: 'doubt-button', textContent: 'I have a doubt', title: 'Ask anything about this object', hidden: true });
+  const open = element('button', { type: 'button', className: 'doubt-button control-button', innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 17.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"/></svg><span>Ask a doubt</span>', title: 'Ask anything about this object', hidden: true });
   const input = element('input', { type: 'text', maxLength: 400, placeholder: 'Why does it…?' });
   input.setAttribute('aria-label', 'Your doubt');
   const send = element('button', { type: 'submit', textContent: 'Ask' });
@@ -18,8 +18,9 @@ export function installDoubts(app) {
   close.setAttribute('aria-label', 'Close');
   const board = element('section', { className: 'doubt-board', hidden: true }, element('header', {}, element('strong', { textContent: 'Ask your doubt' }), close), talk, about, form);
   board.setAttribute('aria-label', 'Ask your doubt');
-  const slot = document.querySelector('#formDoubts');
-  (slot || app.stage).append(open, board);
+  const slot = document.querySelector('.look-extras');
+  if (slot) slot.prepend(open); else app.stage.append(open);
+  app.stage.append(board);
   open.classList.toggle('is-floating', !slot);
 
   let asking = null; // cancels the answer being written
@@ -30,8 +31,8 @@ export function installDoubts(app) {
     focus = { part: part && !isUnknown(part) ? part.name.replace(/ \d+$/, '') : '', step: step ? `${step.title}: ${step.text}`.slice(0, 500) : '' };
     about.textContent = focus.part ? `About the ${focus.part.toLowerCase()}` : step ? `About “${step.title}”` : `About the ${app.info().name.toLowerCase()}`;
   }
-  function show() { look(); board.hidden = false; open.hidden = true; app.pauseLesson(); input.focus({ preventScroll: true }); }
-  function hide() { asking?.abort(); asking = null; board.hidden = true; open.hidden = !app.info(); app.point([]); }
+  function show() { look(); board.hidden = false; open.classList.add('active'); app.opened(); app.pauseLesson(); input.focus({ preventScroll: true }); }
+  function hide() { asking?.abort(); asking = null; board.hidden = true; open.classList.remove('active'); app.point([]); app.closed(); }
 
   async function ask(question, way = 'plain', before = '', from = focus) {
     asking?.abort();
@@ -96,13 +97,13 @@ export function installDoubts(app) {
     more.scrollIntoView({ block: 'nearest' });
   }
 
-  open.addEventListener('click', show);
+  open.addEventListener('click', () => (board.hidden ? show() : hide()));
   close.addEventListener('click', hide);
   form.addEventListener('submit', (event) => { event.preventDefault(); const question = input.value.trim(); if (question.length < 2 || send.disabled) return; look(); input.value = ''; ask(question); });
   board.addEventListener('keydown', (event) => { event.stopPropagation(); if (event.key === 'Escape') hide(); });
   return {
-    show,
-    model(ready) { asking?.abort(); asking = null; send.disabled = false; talk.replaceChildren(); board.hidden = true; open.hidden = !ready; },
+    show, hide: () => { if (!board.hidden) hide(); },
+    model(ready) { asking?.abort(); asking = null; send.disabled = false; talk.replaceChildren(); board.hidden = true; open.classList.remove('active'); open.hidden = !ready; },
     refresh() { if (!board.hidden && !asking) look(); },
   };
 }

@@ -27,3 +27,27 @@
 .doubt-form input { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; border: 1px solid rgb(255 255 255 / 26%); border-radius: 12px; background: #101a33; color: #fff; font: inherit; }
 .doubt-form button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: #dbe8ff; color: #10203f; font: inherit; font-weight: 600; cursor: pointer; }
 .doubt-form button:disabled { opacity: .5; cursor: default; }
+
+/* In the new look the board takes the place on the right that lessons and parts use. */
+.look :is(.doubt-board, .sound-board) { z-index: 12; top: 96px; right: 28px; bottom: auto; width: 360px; max-height: calc(100% - 172px); padding: 20px; border: 0; border-radius: 28px; background: rgb(248 251 255 / 96%); color: #08275c; box-shadow: 0 24px 60px rgb(4 21 58 / 28%); }
+.look .doubt-button { position: static; }
+.look .doubt-board :is(p, strong, span, div, button), .look .sound-board :is(strong, span, button) { color: #08275c; }
+.look .doubt-board small, .look .sound-board :is(small, .sound-note) { color: #46618a; }
+.look .doubt-board small.is-unsure { color: #7a4a00; }
+.look .doubt-board a { color: #0b4fc0; }
+.look .doubt-question { background: #1463e0; }
+.look .doubt-board p.doubt-question { color: #fff; margin: 0; }
+.look .doubt-answer { background: #e8f0fc; }
+.look .doubt-answer button { border-color: #a9c3ea; background: #fff; }
+.look :is(.doubt-answer button.is-main, .doubt-form button) { background: #1463e0; color: #fff; }
+.look .doubt-check .is-right { background: #c9f0d8; border-color: #2f9e63; }
+.look .doubt-check .is-wrong { background: #ffdccf; border-color: #d5633a; }
+.look .doubt-form input { border-color: #a9c3ea; background: #fff; color: #08275c; }
+.look .doubt-form input::placeholder { color: #5b7399; }
+.look .sound-item { border-color: #c4d6f1; background: #fff; }
+.look .sound-item.is-playing { border-color: #1463e0; background: #d9e8ff; }
+.look .name-part-button { color: #0b4fc0; }
+.look .name-part-form input { border-color: #a9c3ea; background: #fff; color: #08275c; }
+.look .name-part-form button { background: #1463e0; color: #fff; }
+.look #formTrust .trust-mark { min-height: 0; padding: 0; border: 0; background: none; color: inherit; }
+@media (max-width: 900px) { .look :is(.doubt-board, .sound-board) { top: auto; right: 12px; bottom: 68px; left: 12px; width: auto; max-height: 60%; } }
