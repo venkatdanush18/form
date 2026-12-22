@@ -72,3 +72,14 @@ test('passes API paths and queries through unchanged', async () => {
   assert.deepEqual(await get(path), { status: 200, body: path });
   assert.deepEqual(await get('/api/a%20b'), { status: 200, body: '/api/a%20b' });
 });
+
+test('does not reuse a backend connection that may be closing', async () => {
+  const seen = [];
+  const listen = (incoming) => seen.push([incoming.socket.remotePort, incoming.headers.connection]);
+  backend.on('request', listen);
+  await get('/api/one', { connection: 'keep-alive' });
+  await get('/api/two', { connection: 'keep-alive' });
+  backend.off('request', listen);
+  assert.notEqual(seen[0][0], seen[1][0]);
+  assert.deepEqual(seen.map((item) => item[1]), ['close', 'close']);
+});
