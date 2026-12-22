@@ -18,12 +18,12 @@ WORDS = (
     ("process", r"process|phenomenon|reaction|cycle|digestion|respiration|precipitation|formation|movement of|conversion of|division|photosynthesis|state change|physical change|disaster|eruption|rupture in"),
     ("living", r"species|genus|subspecies|breed|animal|mammal|bird|fish(?:es)?|cat native|insect|reptile|amphibian|plant|tree|flower|fung(?:us|i)|bacteri\w+|virus|organ|organism|muscle|bone|tissue|gland|cell|organelle|body part|dinosaur|clade|human|fruit|vegetable|dna|genetic|enzyme|protein"),
     ("place", r"building|mausoleum|monument|temple|church|cathedral|mosque|palace|castle|fort|fortress|tower in|skyscraper|bridge in|stadium|museum|city|town|village|country|capital|island|mountain|volcano in|river|lake|ruins?|archaeological site|amphitheat\w+|statue|square|park|dam in|landmark|heritage site"),
-    ("machine", r"machine|device|vehicle|engine|motor|tool|instrument|appliance|apparatus|aircraft|spacecraft|rocket|liner|submarine|phone|smartphone|laptop|tank|tank destroyer|ride|ship|boat|computer|mechanism|equipment|reactor|turbine|generator|pump|robot|weapon|firearm|rotorcraft|telescope|camera|clock|watch|system|locomotive|train|car|automobile|bicycle|motorcycle"),
+    ("machine", r"machine|motori[sz]ed|rickshaw|device|vehicle|engine|motor|tool|instrument|appliance|apparatus|aircraft|spacecraft|rocket|liner|submarine|phone|smartphone|laptop|tank|tank destroyer|ride|ship|boat|computer|mechanism|equipment|reactor|turbine|generator|pump|robot|weapon|firearm|rotorcraft|telescope|camera|clock|watch|system|locomotive|train|car|automobile|bicycle|motorcycle"),
 )
 
 
 # Names people use for one thing although the article with that title is about another.
-MEANT = {"microwave": "Microwave oven", "drill": "Drill", "fan": "Fan (machine)", "table": "Table (furniture)", "mixer": "Mixer (appliance)", "iron": "Clothes iron", "crane": "Crane (machine)", "mouse": "Computer mouse", "seal": "Seal (mechanical)"}
+MEANT = {"microwave": "Microwave oven", "drill": "Drill", "fan": "Fan (machine)", "table": "Table (furniture)", "mixer": "Mixer (appliance)", "iron": "Clothes iron", "crane": "Crane (machine)", "mouse": "Computer mouse", "jcb": "Backhoe loader", "seal": "Seal (mechanical)"}
 
 
 # What an article can be about that nobody asks a 3D model of.

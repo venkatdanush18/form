@@ -40,9 +40,9 @@ SKIP = {"a", "an", "the", "of", "with", "and", "for"}
 UNREAL = {
     "cartoon", "cartoony", "stylized", "stylised", "toon", "lowpoly", "poly", "character", "scifi", "sci", "cyberpunk", "steampunk", "futuristic", "concept", "sketch", "fantasy",
     "toy", "lego", "minecraft", "voxel", "pack", "kit", "collection", "assets", "asset", "set", "wip", "printing", "printable", "print", "logo", "icon", "chibi", "anime",
-    "postapo", "apocalyptic", "alien", "monster", "robot", "broken", "destroyed", "burnt", "wrecked", "wreck", "abandoned", "scene", "diorama", "room", "test", "unfinished", "ancient", "drowned", "mini", "minimal", "nautilus", "cute", "hover", "simple", "basic", "game",
+    "postapo", "apocalyptic", "alien", "monster", "robot", "broken", "destroyed", "burnt", "wrecked", "wreck", "abandoned", "scene", "diorama", "room", "test", "unfinished", "ancient", "drowned", "mini", "minimal", "nautilus", "cute", "hover", "simple", "basic", "game", "knitted", "plush", "plushie", "stuffed", "balloon", "souvenir", "origami", "crochet",
 }
-SOFT_TAGS = {"cartoon", "stylized", "toon", "sci-fi", "scifi", "cyberpunk", "fantasy", "minecraft", "voxel", "lego", "handpainted", "hand-painted", "low-poly", "lowpoly"}
+SOFT_TAGS = {"cartoon", "stylized", "toon", "sci-fi", "scifi", "cyberpunk", "fantasy", "minecraft", "voxel", "lego", "handpainted", "hand-painted", "low-poly", "lowpoly", "mylittlepony", "disney", "pixar", "roblox", "fnaf"}
 # A noun straight after the object's name names something else: "motorcycle helmet", "car seat".
 NEUTRAL_AFTER = {"model", "3d", "highpoly", "high", "hd", "pbr", "realistic", "free", "download", "textured", "rigged", "animated", "version", "final", "detailed", "cutaway", "exploded", "interior"}
 
@@ -56,7 +56,7 @@ PIECE = {"skull", "relief", "bust", "tooth", "claw", "footprint", "bone", "fossi
 
 
 # Too general to stand in for a named object: a "device" is not a pacemaker.
-VAGUE = {"vehicle", "machine", "device", "equipment", "appliance", "transport", "tool", "object", "instrument", "structure", "implant", "system", "probe", "spacecraft", "product", "thing", "item", "facility", "building", "organ", "cooker"}
+VAGUE = {"vehicle", "machine", "device", "equipment", "appliance", "transport", "tool", "object", "instrument", "structure", "implant", "system", "probe", "spacecraft", "product", "thing", "item", "facility", "building", "organ", "cooker", "vessel", "container", "unit", "apparatus", "gadget", "utensil", "cookware", "kitchenware", "article", "body", "case", "kit"}
 
 
 def ready() -> bool:
@@ -98,6 +98,9 @@ def relevance(query: list[str], name: str, tags: str, lvis: str) -> float:
         score -= 3
     if wanted and re.search(rf"\b{re.escape(wanted[-1])}s?\b.*\b(with|and|on|in) (a|an|the|his|her|its|two|three)\b", name.casefold()):
         score -= 1.2
+    # "Gina the giraffe" and "Thomas the tank engine" are characters with a name of their own.
+    if wanted and re.search(rf"\w\W+the (?:\w+ )?{re.escape(wanted[-1])}s?\b", name.casefold()) and "the" not in name.casefold().split()[:1]:
+        score -= 2.6
     score -= sum(1.6 for word in title if word in UNREAL and word not in wanted)
     score -= sum(0.45 for tag in tags.casefold().split() if tag in SOFT_TAGS and tag not in wanted)
     return score
@@ -105,7 +108,10 @@ def relevance(query: list[str], name: str, tags: str, lvis: str) -> float:
 
 def search(name: str, limit: int = 18) -> list[dict]:
     """Best title matches. Very heavy models are considered only when there is nothing else."""
-    return _search(name, limit, 6_000, 1_200_000) or _search(name, limit, 6_000, 2_000_000)
+    found = _search(name, limit, 6_000, 1_200_000) or _search(name, limit, 6_000, 2_000_000)
+    # A plain model of the very thing teaches more than a fine model of something else.
+    wanted = {singular(word) for word in words(name)}
+    return found or [item for item in _search(name, limit, 2_500, 6_000) if wanted <= {singular(word) for word in words(item["name"])}]
 
 
 def _search(name: str, limit: int, fewest: int, most: int) -> list[dict]:

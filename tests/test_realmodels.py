@@ -138,6 +138,22 @@ class LikenessTests(unittest.TestCase):
         self.assertGreater(rate("human skull", "Human Skull"), 2.5)
 
 
+class BlindTestFindings(unittest.TestCase):
+    def test_a_named_character_is_not_the_animal(self):
+        rate = lambda name, title: realmodels.relevance(realmodels.words(name), title, "", "")
+        self.assertLess(rate("giraffe", "MLP - Gina the giraffe"), rate("giraffe", "Giraffe") - 2)
+        self.assertLess(rate("giraffe", "Knitted Giraffe"), rate("giraffe", "Giraffe") - 1)
+        self.assertGreater(rate("giraffe", "The giraffe"), 2)
+
+    def test_words_that_mean_too_many_things_are_no_stand_in(self):
+        self.assertTrue({"vessel", "container", "appliance"} <= realmodels.VAGUE)
+
+    def test_a_motorised_rickshaw_is_a_machine(self):
+        from backend.assembly import kinds
+        self.assertEqual(kinds.kind_of("Motorized version of a rickshaw", "An auto rickshaw is a motorized version of the pulled rickshaw or cycle rickshaw.", False), "machine")
+        self.assertEqual(kinds.kind_of("Continuous movement of water", "The water cycle is a cycle.", False), "process")
+
+
 class SizeTests(unittest.TestCase):
     def test_a_guess_must_agree_with_itself(self):
         self.assertEqual(realmodels.agreed_size({"fact": "A typical helicopter is about 15 meters long.", "metres": 15}), 1500)
