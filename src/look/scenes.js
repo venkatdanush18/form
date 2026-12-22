@@ -2,6 +2,7 @@
 // Nothing here makes a person wait. Any click or key ends a scene at once, and reduced motion leaves them all out.
 import * as THREE from 'three';
 import { speck } from './speck.js';
+import { play } from './score.js';
 
 const make = (html) => { const holder = document.createElement('template'); holder.innerHTML = html.trim(); return holder.content.firstElementChild; };
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -16,6 +17,7 @@ export function playTitles(stage, focus) {
   stage.style.setProperty('--titles', seen ? '1.7s' : '4.6s');
   stage.classList.add('is-titles');
   stage.append(skip);
+  play('titles');
   return new Promise((done) => {
     let over = false;
     const end = () => {

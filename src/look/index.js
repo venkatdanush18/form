@@ -8,6 +8,7 @@ import { ringLayout } from './ring.js';
 import { installHome } from './home.js';
 import { installGuide } from './guide.js';
 import { installForge, playTitles } from './scenes.js';
+import { play, setSound, soundOn } from './score.js';
 
 const make = (html) => { const holder = document.createElement('template'); holder.innerHTML = html.trim(); return holder.content.firstElementChild; };
 const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -214,7 +215,7 @@ export function installLook(app) {
     views.plain = app.centred();
     views.calm = !app.apart() && !app.inPart() && !app.studying();
     if (fresh) settle = 1;
-    if (settle > 0 && (settle -= 1) === 0) { if (!app.apart()) views.ground(); aim(); if (!fresh) startGlide(); if (fresh) { fresh = false; glide = null; startOpening(); views.reveal(); showTitle(); } }
+    if (settle > 0 && (settle -= 1) === 0) { if (!app.apart()) views.ground(); aim(); if (!fresh) startGlide(); if (fresh) { fresh = false; glide = null; startOpening(); views.reveal(); showTitle(); play('reveal'); } }
     if (opening) moveOpening(delta); else if (glide) moveGlide(delta);
     lastEye.copy(app.camera.position);
     lastTarget.copy(app.controls.target);
@@ -254,6 +255,10 @@ export function installLook(app) {
   const guide = installGuide({ stage, sample: app.sample, isOpen: () => open });
   sidebar.querySelector('#aboutButton').before(make(`<button type="button" id="guideAgainButton" class="sidebar-nav-button"><span class="sidebar-nav-icon">${icon('M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 17.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18')}</span><span>Show me how</span></button>`));
   $('guideAgainButton').addEventListener('click', () => guide.start());
+  $('guideAgainButton').after(make(`<button type="button" id="filmSoundButton" class="sidebar-nav-button"><span class="sidebar-nav-icon">${icon('M4 10v4h3l5 4V6l-5 4H4Zm12-1a5 5 0 0 1 0 6')}</span><span></span></button>`));
+  const tell = () => { $('filmSoundButton').lastElementChild.textContent = `Film sounds: ${soundOn() ? 'on' : 'off'}`; $('filmSoundButton').setAttribute('aria-pressed', soundOn()); };
+  $('filmSoundButton').addEventListener('click', () => { setSound(!soundOn()); tell(); play('reveal'); });
+  tell();
   installForge(stage);
   requestAnimationFrame(() => { if (!open) playTitles(stage); });
 
