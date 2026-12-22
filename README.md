@@ -2,21 +2,17 @@
 
 A dual-mode 3D object explorer with a simple create flow, searchable parts, hand gestures, object sound, and portable study exports.
 
+[About FORM](ABOUT.md) says what it does, who made it, what it is built with, and what it cannot do yet.
+
+## Run locally
 ## Install the app
-
 FORM runs as an app on Apple silicon Macs and 64-bit Windows computers. Download the `.dmg` (Mac) or `.exe` (Windows) from this repository's **Releases** page when one is published there, or [build it yourself](#build-the-desktop-apps).
-
 - **Mac:** open the `.dmg` and drag FORM to Applications. The app has no Apple developer signature, so macOS blocks it the first time. Open **System Settings → Privacy & Security** and press **Open Anyway**.
 - **Windows:** run the `.exe`. It has no paid signature either, so SmartScreen may warn you. Choose **More info → Run anyway**.
-
 The first start downloads the 3D tools, about 2 GB. The local AI models are a separate choice of about 11 GB and need the free app [Ollama](https://ollama.com/download). Without them, FORM can still build models from the open library, common machines, and human anatomy.
-
 The app does everything the browser version does, except voice commands and spoken questions: these need the speech service in Chrome or Edge. Choose **Help → Open in browser** to use them. The app and the browser version keep separate **Saved models**; use **Export GLB** to move one.
-
 Everything FORM downloads or saves is in one folder: `~/Library/Application Support/FORM` on a Mac and `%LOCALAPPDATA%\FORM` on Windows. Removing the app leaves that folder, so delete it too if you want the space back.
-
 ## Run from the source code
-
 You need [Node.js](https://nodejs.org) 22 or later, and [uv](https://docs.astral.sh/uv/) or Python 3.11.
 
 ```sh
@@ -144,6 +140,8 @@ Mouse drag, scroll, and touch work in the viewport. Keyboard controls: **Space**
 ### Display and sound
 
 The controls are clear glass panels over soft coloured light, in the style of Apple's Liquid Glass. The theme lives in `src/glass.css`. It uses each system's own font, and becomes solid if you turn on **Reduce transparency** (macOS) or turn off **Transparency effects** (Windows). Hologram view switches to a black field with white scanlines, a radial HUD, an additive Fresnel rim, and a particle shell without reloading the model. Hand landmarks and the gesture cursor use a white glow. **Pepper’s Ghost** arranges four mirrored copies for a physical four-way reflection pyramid; a screen alone does not create a floating image.
+
+Behind the panels is a slowly turning galaxy, with a new mix of objects drifting through it on every visit, and five small scenes of what FORM does: a motor coming apart, a hologram, a planet cut open, a camera with its parts named, and a 3D printer at work. They fly far back when a model opens. **Galaxy background** in the sidebar turns it off. It stands still when the system asks for reduced motion, and pauses while a model is being built. The code is in `src/space/`.
 
 Sound is made on this computer to match the object: a heart goes lub-dub in time with its valves, a drill whines, a clock ticks. These are not recordings. An object that makes no sound of its own, such as a chair, stays silent and says so. The sound gets quieter while the teacher talks. **Sound level** raises or lowers playback. **Find open sound** searches Wikimedia Commons for reusable recordings and shows the file license/artist; choosing one plays the recording. Internet access is required for that search, and the built-in sound remains available offline. **Add sound file** plays a recording you provide.
 

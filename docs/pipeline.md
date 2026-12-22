@@ -4,14 +4,14 @@ This is the path every object follows, from the name a student types to the less
 
 | Step | What it must do | Today |
 | --- | --- | --- |
-| 1. Understand | Fix the spelling, work out what is meant, and decide the kind: machine, living thing, everyday object, place or process | **Mostly missing.** Only human anatomy (`anatomy.select`) and the built-in layouts (`blueprints.find_blueprint`) are recognised by name. |
-| 2. Research | Collect facts, parts, sizes and history, each with its source | `research.py` reads public articles and measurements. History and contents are not collected yet. |
-| 3. Get the model | Use the best source there is | Real anatomy, then a built-in layout, then a plan from the local model (`jobs.run`, `jobs.build_cad`). A person can also open the maker's CAD or a GLB file. The library of realistic models is in progress. |
+| 1. Understand | Fix the spelling, work out what is meant, and decide the kind: machine, living thing, everyday object, place or process | `kinds.py` decides the kind from the public article, without a language model, and corrects spelling. Human anatomy and the built-in layouts are recognised by name. |
+| 2. Research | Collect facts, parts, sizes and history, each with its source | `research.py` reads public articles and measurements. `places.py` adds builders, dates, contents and history for places. |
+| 3. Get the model | Use the best source there is | Real anatomy, then an openly licensed model by an artist (`realmodels.py`), or a layout with the parts inside (`jobs.build_cad`). A person can also open the maker's CAD or a GLB file. |
 | 4. Check | Recognisable, joined, plausible in size, labels on the right parts | `checker.py` checks sizes and gaps, and `layout.py` solves positions. Each part says whether its size is sourced or estimated. Nothing yet decides whether the result looks like the object. |
-| 5. Prepare the teaching | Choose the way to teach by kind | `src/upgrades/story.js` orders the steps, `machines.js` holds typical speeds, and `mechanisms.js` moves the parts. Places have no way of their own yet. |
-| 6. Teach | Level, pace, voice, quiz, weak topics | `src/teacher/` has three levels, voice, labels, inside views and sound. The quiz does not remember mistakes yet. |
+| 5. Prepare the teaching | Choose the way to teach by kind | `src/teacher/lessons.js` holds lessons written by hand for 11 objects, `subject.js` makes the tour of a place, and `story.js` orders the steps for the rest. `mechanisms.js` moves the parts. |
+| 6. Teach | Level, pace, voice, quiz, weak topics | `src/teacher/` has three levels, voice, labels, inside views, sound, a question for each step, and repeats what was missed. |
 | 7. Use it | Change, compare, measure, print, share, hologram | Print and share work (`src/making/`, `src/upgrades/share.js`). Change, compare and measure are next. |
-| 8. Remember | Keep the checked model and the student's progress | Finished builds are kept in `.cache/assemblies`. Progress is not kept yet. |
+| 8. Remember | Keep the checked model and the student's progress | Finished builds are kept in `.cache/assemblies`. `progress.js` keeps the student's progress in the browser. |
 
 ## What one step hands to the next
 

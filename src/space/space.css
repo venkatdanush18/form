@@ -1,0 +1,6 @@
+#spaceCanvas { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; display: none; pointer-events: none; }
+.has-space #spaceCanvas { display: block; }
+/* Darker behind an open model, so that the model stays the brightest thing on the screen. */
+.has-space #spaceCanvas { opacity: .62; transition: opacity .8s ease; }
+.has-space:has(.experience.no-model) #spaceCanvas { opacity: 1; }
+.has-space { background: #050914; }
