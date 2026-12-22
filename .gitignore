@@ -9,3 +9,7 @@ __pycache__/
 .cache/
 public/assets/sounds/freesound/
 tools/logo/*.stl
+desktop/staged/
+desktop/dist/
+desktop/.cache/
+desktop/smoke-results/

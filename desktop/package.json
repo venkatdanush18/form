@@ -1,0 +1,47 @@
+{
+  "name": "form-desktop",
+  "productName": "FORM",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "description": "FORM 3D studio for macOS and Windows",
+  "author": "Venkat Danush Akula",
+  "homepage": "https://github.com/venkatdanush18/form",
+  "main": "main.mjs",
+  "scripts": {
+    "prepare-app": "node prepare.mjs",
+    "start": "node prepare.mjs && electron .",
+    "build": "node prepare.mjs && electron-builder --publish never",
+    "smoke": "node smoke.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.1",
+    "playwright-core": "1.66.1"
+  },
+  "build": {
+    "appId": "io.github.venkatdanush18.form",
+    "productName": "FORM",
+    "copyright": "Copyright (C) 2026 Venkat Danush Akula",
+    "artifactName": "FORM-${version}-${os}-${arch}.${ext}",
+    "directories": { "output": "dist" },
+    "files": ["main.mjs", "preload.cjs", "setup.html"],
+    "extraResources": [{ "from": "staged", "to": "." }],
+    "mac": {
+      "target": ["dmg"],
+      "category": "public.app-category.education",
+      "icon": "../brand/form.icns",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSCameraUsageDescription": "FORM uses the camera for hand gestures. The video stays on this computer.",
+        "NSMicrophoneUsageDescription": "FORM uses the microphone when you ask a question by voice.",
+        "NSLocalNetworkUsageDescription": "FORM shares a model with phones on your Wi-Fi when you press Share."
+      }
+    },
+    "dmg": { "title": "FORM" },
+    "win": { "target": ["nsis"], "icon": "../brand/form.ico" },
+    "nsis": { "oneClick": true, "perMachine": false, "license": "../LICENSE" }
+  }
+}
