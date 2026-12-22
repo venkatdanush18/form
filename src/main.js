@@ -5917,6 +5917,7 @@ look = installLook({
   scene, camera, renderer, root: modelRoot, bounds: shownBounds, info: () => projectInfo, setView,
   apart: () => exploded || explosionAmount > 0.001, inPart: () => partDetailMode, newObject: openProjectDialog, sample: loadV8Sample,
   // Pictures for a mirror and for videos have the object in the middle.
+  controls, building: () => !!assemblyBuildActive, studying: () => !$('#howPanel').classList.contains('hidden') || !$('#gestureHud').classList.contains('hidden') || xrayEnabled,
   centred: () => pepperGhostEnabled || clipRecorder?.state === 'recording',
 });
 

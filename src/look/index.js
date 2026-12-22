@@ -161,9 +161,36 @@ export function installLook(app) {
     wanted.x = plan.cx - width / 2;
     wanted.y = Math.min(height * 0.2, Math.max(down, Math.min(0, 104 - top), -height * 0.16));
   }
+  // A new object is shown by a slow camera move, like the start of a scene. Any touch gives the camera back.
+  let opening = null;
+  const OPENING = 3.4, slow = matchMedia('(prefers-reduced-motion: reduce)');
+  function startOpening() {
+    opening = null;
+    if (slow.matches) return;
+    const { camera, controls } = app, away = camera.position.clone().sub(controls.target);
+    opening = { time: 0, end: new THREE.Spherical().setFromVector3(away), target: controls.target.clone(), last: camera.position.clone() };
+  }
+  function moveOpening(delta) {
+    const { camera, controls } = app;
+    // Someone else moved the camera, so the scene is over.
+    if (camera.position.distanceTo(opening.last) > 0.002 || controls.target.distanceTo(opening.target) > 0.002) { opening = null; return; }
+    opening.time = Math.min(1, opening.time + delta / OPENING);
+    const left = (1 - opening.time) ** 3, { end } = opening;
+    camera.position.setFromSpherical(new THREE.Spherical(end.radius * (1 - 0.3 * left), Math.min(1.5, end.phi + 0.2 * left), end.theta - 0.75 * left)).add(controls.target);
+    camera.lookAt(controls.target);
+    opening.last.copy(camera.position);
+    if (opening.time === 1) opening = null;
+  }
+  for (const kind of ['pointerdown', 'wheel', 'keydown']) stage.addEventListener(kind, () => { opening = null; }, { capture: true, passive: true });
+
+  let fresh = false;
   function follow(delta) {
     views.plain = app.centred();
-    if (settle > 0 && (settle -= 1) === 0) { if (!app.apart()) views.ground(); aim(); }
+    views.waiting = app.building();
+    views.calm = !app.apart() && !app.inPart() && !app.studying();
+    if (fresh) settle = 1;
+    if (settle > 0 && (settle -= 1) === 0) { if (!app.apart()) views.ground(); aim(); if (fresh) { fresh = false; startOpening(); } }
+    if (opening) moveOpening(delta);
     const goal = app.centred() ? { x: 0, y: 0 } : wanted, speed = Math.min(1, delta * 7);
     shift = { x: shift.x + (goal.x - shift.x) * speed, y: shift.y + (goal.y - shift.y) * speed };
     const { camera } = app, x = -shift.x, y = -shift.y, now = camera.view;
@@ -209,7 +236,7 @@ export function installLook(app) {
     nightFrom: () => views.split,
     /** The camera was pointed somewhere new. */
     framed() { settle = 2; },
-    modelChanged(ready) { open = ready; views.forget(); settle = 2; writeName(); $('exportStepButton').hidden = !app.info()?.assembly?.step; home.show(!ready); if (ready) guide.modelReady(); },
+    modelChanged(ready) { open = fresh = ready; views.surfaces.living = !!app.info()?.anatomy; views.forget(); settle = 2; writeName(); $('exportStepButton').hidden = !app.info()?.assembly?.step; home.show(!ready); if (ready) guide.modelReady(); },
     render(delta) { follow(delta); drawLine(views.render(delta)); },
   };
 }

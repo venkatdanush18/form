@@ -3,6 +3,8 @@ import test from 'node:test';
 import { lines, spoken } from '../src/look/names.js';
 import { ringLayout } from '../src/look/ring.js';
 import { guideSteps } from '../src/look/guide.js';
+import { Pace } from '../src/look/pace.js';
+import { surfaceKind } from '../src/look/surface.js';
 
 test('the big name keeps the capitals a person typed and stays readable', () => {
   assert.equal(spoken('V8 ENGINE', 'V8 Engine Sample'), 'V8 engine');
@@ -33,4 +35,24 @@ test('the guide starts with naming an object and stays short', () => {
   assert.equal(steps.length, 4);
   assert.equal(steps[0].model, undefined);
   for (const step of steps) assert.ok(step.text.length < 130, step.title);
+});
+
+test('the film look does less when frames are slow, and comes back without switching to and fro', () => {
+  const pace = new Pace(), run = (delta, seconds) => { for (let time = 0; time < seconds; time += delta) pace.tick(delta); return pace.level; };
+  assert.equal(run(1 / 60, 10), 0);
+  assert.equal(run(1 / 20, 0.5), 0, 'one slow moment is not enough');
+  assert.equal(run(1 / 20, 12), 2);
+  assert.equal(run(1 / 60, 13), 1);
+  run(1 / 20, 6);
+  assert.equal(run(1 / 60, 13), 2, 'the second try waits longer');
+});
+
+test('every kind of material gets a surface, and ready-made detail is mostly left alone', () => {
+  const standard = { isMeshStandardMaterial: true, metalness: 0 };
+  assert.equal(surfaceKind({ ...standard, roughnessMap: {}, normalMap: {} }, true), 'detailed');
+  assert.equal(surfaceKind(standard, true), 'living');
+  assert.equal(surfaceKind({ ...standard, map: {} }), 'pictured');
+  assert.equal(surfaceKind({ ...standard, metalness: 1 }), 'metal');
+  assert.equal(surfaceKind(standard), 'plain');
+  assert.equal(surfaceKind({ isMeshBasicMaterial: true }), null);
 });

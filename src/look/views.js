@@ -2,6 +2,9 @@
 // Moving that number sweeps the light across the room, and Both simply stops it part of the way.
 import * as THREE from 'three';
 import { Hologram } from './hologram.js';
+import { Cinema } from './cinema.js';
+import { Surfaces } from './surface.js';
+import { Pace } from './pace.js';
 
 export const VIEWS = ['real', 'hologram', 'both'];
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -14,8 +17,16 @@ export class Views {
     this.split = 1;
     this.hologram = new Hologram(root);
     this.size = new THREE.Vector2();
+    this.cinema = new Cinema(renderer);
+    this.surfaces = new Surfaces(root);
+    this.centre = new THREE.Vector3();
+    this.blur = 0;
+    this.calm = true; // false while a person studies parts, so that nothing they look at is out of focus
+    this.film = true;
+    this.pace = new Pace();
+    this.waiting = false; // true while a build runs, when frames are slow on purpose
 
-    this.floor = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.ShadowMaterial({ color: 0x0c2f6b, opacity: 0.34 }));
+    this.floor = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.ShadowMaterial({ color: 0x0a2550, opacity: 0.4 }));
     this.floor.rotation.x = -Math.PI / 2;
     this.floor.receiveShadow = true;
     this.grid = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.ShaderMaterial({
@@ -34,13 +45,15 @@ export class Views {
     if (box.isEmpty()) { this.radius = 0; return; }
     const size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
     this.radius = Math.max(size.x, size.y, size.z) * 1.9;
+    this.centre.copy(centre);
+    this.deep = size.length() / 2;
     for (const item of [this.floor, this.grid]) {
       item.position.set(centre.x, box.min.y - size.y * 0.004, centre.z);
       item.scale.setScalar(this.radius);
     }
   }
 
-  forget() { this.hologram.forget(); this.radius = 0; }
+  forget() { this.hologram.forget(); this.pace.forget(); this.radius = 0; }
 
   target() { return this.view === 'real' ? 1 : this.view === 'hologram' ? 0 : this.half; }
 
@@ -56,7 +69,11 @@ export class Views {
     if (line > 0) {
       if (both) { renderer.setScissorTest(true); renderer.setScissor(0, 0, line, height); }
       floor.visible = shown;
-      renderer.render(scene, camera);
+      this.blur += ((this.calm && !still.matches ? 1 : 0) - this.blur) * Math.min(1, delta * 3);
+      this.surfaces.tick();
+      const level = this.waiting ? this.pace.level : this.pace.tick(delta);
+      if (this.film && shown && level < 2) this.cinema.render(scene, camera, { part: split, radius: this.deep, blur: level > 0 ? 0 : this.blur, shade: level < 1, focus: { at: this.centre.distanceTo(camera.position) - this.deep * 0.25, deep: this.deep * 0.62 } });
+      else renderer.render(scene, camera);
       floor.visible = false;
     }
     if (line < width) {

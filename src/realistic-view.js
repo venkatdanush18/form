@@ -14,17 +14,17 @@ export function createRealisticView(scene, renderer) {
 
   const lights = new THREE.Group();
   lights.name = 'Realistic studio lights';
-  const key = new THREE.DirectionalLight(0xfff0dc, 3.3);
+  const key = new THREE.DirectionalLight(0xffe6c4, 2.7);
   key.position.set(-5.6, 5.6, 4.4);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -3.4, right: 3.4, top: 3.4, bottom: -3.4, near: 1, far: 18 });
   key.shadow.bias = -0.0003;
   key.shadow.normalBias = 0.012;
-  key.shadow.radius = 4;
-  const rim = new THREE.DirectionalLight(0x9cc4ff, 1.9);
-  rim.position.set(4.5, 4, -5);
-  const fill = new THREE.HemisphereLight(0xdcebff, 0x8a8f96, 0.4); // keeps black rubber and engine parts readable
+  key.shadow.radius = 7;
+  const rim = new THREE.DirectionalLight(0xb9d4ff, 1.5);
+  rim.position.set(3.2, 2.6, -6.5);
+  const fill = new THREE.HemisphereLight(0xdcebff, 0x8a8f96, 0.12); // keeps black rubber and engine parts readable
   lights.add(key, rim, fill);
   lights.visible = false;
   scene.add(lights);
@@ -60,7 +60,7 @@ export function createRealisticView(scene, renderer) {
     for (const light of tinted) light.visible = !active;
     lights.visible = active;
     scene.environment = active && studio ? studio : plainEnvironment;
-    scene.environmentIntensity = active && studio ? 0.95 * level : plainIntensity;
+    scene.environmentIntensity = active && studio ? 0.62 * level : plainIntensity;
     renderer.toneMapping = active ? THREE.NeutralToneMapping : plainTone;
   }
 
