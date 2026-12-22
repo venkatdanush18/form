@@ -298,6 +298,9 @@ export function install(app) {
     guideStep, guideClosed, voiceEnded, pick, pause, openLessons, closeLesson,
     setMotion: (on) => { if (!isSpecial()) setMoving(on && mechanism.plan().length > 0); teacher.motionChanged(on); },
     canMove: () => app.canMove(),
+    movingParts: () => (isSpecial() ? [] : mechanism.plan().map((motion) => motion.id)),
+    /** These parts stay where they are while the others go on. */
+    hold: (ids) => { mechanism.held = new Set(ids); },
     moves: () => !!mechanism.rigs?.length,
     teacher, learning: () => !panel.classList.contains('hidden'),
     teaching: () => !document.querySelector('#howPanel').classList.contains('hidden') && getStory().length > 0,

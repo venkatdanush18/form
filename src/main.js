@@ -10,6 +10,7 @@ import { installChooser } from './choose/index.js';
 import { installMarks } from './choose/marks.js';
 import { installSounds } from './sounds/index.js';
 import { Pace } from './pace.js';
+import { installWhatIf } from './whatif/index.js';
 import { installDoubts } from './doubts/index.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -232,6 +233,7 @@ let savedModelsCache = [];
 let activeSavedModelId = null;
 let heartFlowPaths = [];
 let heartFlowParticles = [];
+let whatIf = null; // change something or break it
 let doubts = null; // questions a student asks
 let soundBoard = null; // the sounds of one object and where they come from
 let modelMarks = null; // trust mark and part names
@@ -3177,6 +3179,7 @@ function setModelReady(ready) {
   modelMarks?.model(ready);
   soundBoard?.forget();
   doubts?.model(ready);
+  whatIf?.model(ready);
   experience.classList.toggle('no-model', !ready);
   look?.modelChanged(ready);
   modelRoot.visible = ready;
@@ -3536,7 +3539,7 @@ function animate() {
     if (modelMixer) modelMixer.update(delta * (1 + throttle * 1.85));
     if (!importedFile && !projectInfo?.generator) {
       const crank = geometryById.get('crank');
-      crankTurns += delta * (0.6 + throttle * 1.2);
+      crankTurns += delta * (0.6 + throttle * 1.2) * (whatIf?.pace() ?? 1);
       if (crank) crank.rotation.x = (crankTurns % 1) * Math.PI * 2;
       for (const item of pistonSliders) item.slider.position.y = item.homeY + 0.105 * Math.cos((crankTurns + item.phase) * Math.PI * 2);
     } else if (projectInfo?.anatomy === 'human-heart') {
@@ -3563,7 +3566,7 @@ function animate() {
   halo.rotation.z += delta * 0.055;
   haloTwo.rotation.y -= delta * 0.035;
   updateExplosion(delta);
-  upgrades?.tick(delta, 1 + throttle * 1.8);
+  upgrades?.tick(delta, (1 + throttle * 1.8) * (whatIf?.pace() ?? 1));
   if (objectAudio && openSoundAttribution) objectAudio.playbackRate = engineMotion ? 1 + throttle * 0.6 : 1; // running faster sounds faster
   soundBoard?.tick(delta);
   updateThrownParts(now);
@@ -5927,7 +5930,7 @@ modelMarks = installMarks({
 modelChooser.suggest($('#formSearchInput'), () => $('#formSearch').requestSubmit(), $('#formSuggestions'));
 
 doubts = installDoubts({
-  opened: () => { soundBoard?.hide(); look?.refit(); }, closed: () => look?.refit(),
+  opened: () => { soundBoard?.hide(); whatIf?.hide(); look?.refit(); }, closed: () => look?.refit(),
   stage: experience, components, info: () => projectInfo, speak: speakVoice, pauseLesson: stopVoicePlayback,
   selectedPart: () => (partDetailMode ? selectedPart() : null),
   step: () => ($('#howPanel').classList.contains('hidden') ? null : upgrades.guideSteps()?.[guideStep] || null),
@@ -5937,7 +5940,7 @@ doubts = installDoubts({
 });
 
 soundBoard = installSounds({
-  opened: () => doubts.hide(), refit: () => look?.refit(),
+  opened: () => { doubts.hide(); whatIf?.hide(); }, refit: () => look?.refit(),
   stage: experience, scene, camera, components, geometryById, info: () => projectInfo, made: soundProfileForObject,
   silent: () => soundProfileForObject().key === 'silent',
   isOn: () => soundEnabled, busy: () => projectAwaitingModel || pepperGhostEnabled, guiding: () => !$('#howPanel').classList.contains('hidden'),
@@ -5962,8 +5965,16 @@ soundBoard = installSounds({
   },
 });
 
+whatIf = installWhatIf({
+  opened: () => { doubts.hide(); soundBoard.hide(); if (partDetailMode) closePartView(); if (exploded) setExploded(false); stopVoicePlayback(); look?.refit(); }, closed: () => look?.refit(),
+  stage: experience, components, geometryById, info: () => projectInfo, selectedPart,
+  moving: () => (projectInfo?.assembly ? upgrades.movingParts() : components.filter((part) => /crank|piston/i.test(part.name)).map((part) => part.id)), run: (on) => { if (engineMotion !== on) setMotion(on); }, hold: (ids) => upgrades.hold(ids),
+  point: (ids, options) => upgrades.teacher.look.emphasise(ids, options),
+});
 // The lesson, the part card and these boards share one place, so opening one closes the other.
-for (const id of ['#howButton', '#learnButton', '#sidebarGuideButton', '#sidebarLearningButton', '#partsButton']) $(id)?.addEventListener('click', () => { doubts.hide(); soundBoard.hide(); }, true);
+for (const id of ['#howButton', '#learnButton', '#sidebarGuideButton', '#sidebarLearningButton', '#partsButton']) $(id)?.addEventListener('click', () => { doubts.hide(); soundBoard.hide(); whatIf.hide(); }, true);
+// Saving, sharing and exporting always use the model as it was made.
+$('#moreControlsButton').addEventListener('click', () => whatIf.hide(), true);
 document.querySelector('.look-extras')?.prepend($('#soundButton')); // sound is used too often to hide in More
 
 projectInfo = null;
