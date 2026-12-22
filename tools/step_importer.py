@@ -12,7 +12,7 @@ import math
 import re
 import shutil
 import sys
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from pathlib import Path
 
 import numpy as np
@@ -47,9 +47,21 @@ def leaves(shape, trail: list[str], colour=None, place=Location()):
         yield label, trail, colour, shape
 
 
-def upright(text: str) -> bool:
-    """FORM writes y-up files. Most CAD programs use z-up."""
-    return "build123d" in text or "FORM" in text
+def written_by(header: str) -> str:
+    """The program named in the file header, which is the sixth field of FILE_NAME."""
+    record = re.search(r"FILE_NAME\s*\((.*?)\)\s*;", header, re.S)
+    fields = re.findall(r"'((?:[^']|'')*)'", record.group(1)) if record else []
+    return fields[-2].strip() if len(fields) > 5 else ""
+
+
+def upright(header: str) -> bool:
+    """FORM's own exports are y-up, and name build123d as their program. Most CAD programs use z-up."""
+    return written_by(header) == "build123d"
+
+
+def likeness(shape) -> tuple:
+    """Equal for copies of one part, however they are turned, and different when the sizes differ."""
+    return tuple(float(f"{value:.4g}") for value in (abs(shape.volume), shape.area))
 
 
 def mesh_of(shape, tolerance: float):
@@ -76,10 +88,11 @@ def main() -> int:
         return 0
 
     groups: OrderedDict[tuple, dict] = OrderedDict()
-    names = [item[0] for item in found]
+    kinds = [(label, likeness(shape)) for label, _, _, shape in found]
+    copies = Counter(kinds)
     for index, (label, trail, colour, shape) in enumerate(found):
-        same = label and names.count(label) >= (2 if len(found) > MAX_PARTS else GROUP_FROM)
-        key = (label, tuple(trail)) if same else (label, index)
+        same = label and copies[kinds[index]] >= (2 if len(found) > MAX_PARTS else GROUP_FROM)
+        key = (*kinds[index], tuple(trail)) if same else (label, index)
         group = groups.setdefault(key, {"label": label, "trail": trail, "colour": colour, "shapes": []})
         group["shapes"].append(shape)
     if len(groups) > MAX_PARTS:
@@ -124,10 +137,8 @@ def main() -> int:
         print(json.dumps({"part": name, "done": index, "total": total}), flush=True)
     (output / "model.glb").write_bytes(scene.export(file_type="glb"))
     shutil.copyfile(source, output / "model.step")
-    written = re.search(r"FILE_NAME\s*\((.*?)\)\s*;", header, re.S)
-    fields = re.findall(r"'([^']*)'", written.group(1)) if written else []
     (output / "report.json").write_text(json.dumps({
-        "parts": report, "written_by": fields[5] if len(fields) > 5 and len(fields[5]) > 1 else "",
+        "parts": report, "written_by": program if len(program := written_by(header)) > 1 else "",
         "overall_mm": (np.abs(turn) @ np.array([whole.size.X, whole.size.Y, whole.size.Z])).tolist(),
     }), encoding="utf-8")
     return 0

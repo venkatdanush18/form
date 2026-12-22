@@ -22,3 +22,4 @@
 .experience:has(.inside-bar:not(.hidden)) .scene-caption { visibility: hidden; }
 .teach-row[hidden] { display: none; }
 .control-button { white-space: nowrap; }
+.note-retry { padding: 0; border: 0; background: none; color: #a9d4ff; font: inherit; text-decoration: underline; cursor: pointer; }

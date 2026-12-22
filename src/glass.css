@@ -183,7 +183,7 @@ input[type='range'] { accent-color: #7cc4ff; }
 }
 /* Narrow windows: the dock keeps its icons and names stay readable for screen readers and tooltips. */
 .control-dock { container: dock / inline-size; }
-@container dock (max-width: 910px) {
+@container dock (max-width: 1060px) {
   .control-dock .control-buttons > .control-button:not(.primary) > span:not(.control-icon), .control-more > .control-button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .control-dock .control-buttons > .control-button:not(.primary), .control-more > .control-button { position: relative; min-width: 48px; padding: 0 12px; }
 }
