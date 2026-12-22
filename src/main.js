@@ -8,6 +8,7 @@ import { install as installUpgrades } from './upgrades/index.js';
 import { installChooser } from './choose/index.js';
 import { installMarks } from './choose/marks.js';
 import { installSounds } from './sounds/index.js';
+import { installDoubts } from './doubts/index.js';
 
 const $ = (selector) => document.querySelector(selector);
 const experience = $('#experience');
@@ -231,6 +232,7 @@ let savedModelsCache = [];
 let activeSavedModelId = null;
 let heartFlowPaths = [];
 let heartFlowParticles = [];
+let doubts = null; // questions a student asks
 let soundBoard = null; // the sounds of one object and where they come from
 let modelMarks = null; // trust mark and part names
 let upgrades = null; // lessons, working animations, STEP import and sharing
@@ -2521,6 +2523,7 @@ function resetPartColor(part) {
 function updatePartPanel(part) {
   $('#partTitle').textContent = part.name;
   modelMarks?.part(part);
+  doubts?.refresh();
   $('#partSystem').textContent = [part.system, part.parent ? `PART OF ${part.parent}` : ''].filter(Boolean).join(' · ');
   $('#partSystem').classList.toggle('hidden', !part.system && !part.parent);
   $('#partDescription').textContent = part.description || 'Imported component from the selected 3D model.';
@@ -3191,6 +3194,7 @@ function setModelReady(ready) {
   upgrades?.modelChanged(ready);
   modelMarks?.model(ready);
   soundBoard?.forget();
+  doubts?.model(ready);
   experience.classList.toggle('no-model', !ready);
   modelRoot.visible = ready;
   controls.enabled = ready;
@@ -6192,6 +6196,15 @@ upgrades = installUpgrades({
     return root;
   },
   realScale(root) { restoreRealScale(root); return !!(projectInfo?.assembly && projectInfo.modelScale); },
+});
+
+doubts = installDoubts({
+  stage: experience, components, info: () => projectInfo, speak: speakVoice, pauseLesson: stopVoicePlayback,
+  selectedPart: () => (partDetailMode ? selectedPart() : null),
+  step: () => ($('#howPanel').classList.contains('hidden') ? null : upgrades.guideSteps()?.[guideStep] || null),
+  point(ids) { upgrades.teacher.look.emphasise(ids); if (ids.length && !partDetailMode) upgrades.teacher.fly(ids); },
+  remember: (object, question, check, why) => upgrades.progress.doubt(object, question, check, why),
+  answered: (object, question, right) => upgrades.progress.answer(object, question, 'doubt', right),
 });
 
 soundBoard = installSounds({

@@ -14,7 +14,7 @@ try:
 except ImportError:  # the model tools run in their own Python
     builder = None
 
-from backend.assembly import jobs, kinds, planner, realmodels, sounds
+from backend.assembly import doubts, jobs, kinds, planner, realmodels, sounds
 
 
 def looks(alike=None, typed=0.0, match=8.0, realism=0.0):
@@ -93,6 +93,27 @@ class Studio(unittest.TestCase):
         one = box([0, 0, 0], [1, 1, 1], 12, "paint")
         kept, copies = builder.remove_copies([("1", one), ("2", {**one}), ("3", box([0, 0, 0], [1, 1, 1], 12, "glass"))])
         self.assertEqual((len(kept), copies), (2, 1))
+
+
+class Doubts(unittest.TestCase):
+    SENTENCES = [("A bicycle chain carries the force of the pedals to the rear wheel.", mock.Mock(title="Bicycle", url="https://en.wikipedia.org/wiki/Bicycle"))]
+
+    def answered(self, **raw):
+        found = mock.Mock(documents=[mock.Mock(text=self.SENTENCES[0][0], title="Bicycle", url="u")])
+        with mock.patch.object(doubts.research, "collect", return_value=found), mock.patch.object(doubts.research, "split_sentences", side_effect=lambda text: [text]), mock.patch.object(doubts.teacher, "ask", return_value=raw):
+            return doubts.answer("bicycle", "why does the chain connect the pedals and wheel?", "m", parts=["Chain", "Saddle"])
+
+    def test_an_answer_lights_only_the_parts_it_talks_about(self):
+        reply = self.answered(answer="The chain carries the force from the pedals to the rear wheel.", sure=True, parts=["Chain", "Saddle"], check={"question": "What moves the rear wheel?", "right": "The chain", "wrong": ["The saddle", "The bell"]})
+        self.assertEqual((reply["parts"], reply["sure"]), (["Chain"], True))
+        self.assertEqual(reply["check"]["right"], "The chain")
+
+    def test_an_answer_nothing_backs_up_is_not_called_sure(self):
+        self.assertFalse(self.answered(answer="It is painted red for luck.", sure=True, parts=[], check={})["sure"])
+
+    def test_a_question_that_gives_itself_away_is_not_asked(self):
+        self.assertIsNone(doubts.fair({"question": "Does the rear wheel turn?", "right": "The rear wheel", "wrong": ["A", "B"]}))
+        self.assertIsNone(doubts.fair({"question": "What turns?", "right": "Wheel", "wrong": ["wheel", "Bell"]}))
 
 
 class Names(unittest.TestCase):

@@ -80,11 +80,12 @@ def build_prompt(name: str, parts: list[dict], context: str, aim: str = "works",
     )
 
 
-def _ask(model: str, prompt: str, schema: dict) -> dict:
+def ask(model: str, system: str, prompt: str, schema: dict, length: int = 2600) -> dict:
+    """One question to the local model, answered in the given form."""
     payload = {
         "model": model, "stream": False, "think": False, "format": schema, "keep_alive": "5m",
-        "options": {"temperature": 0.2, "num_predict": 2600, "num_ctx": 8192, "repeat_penalty": 1.05},
-        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
+        "options": {"temperature": 0.2, "num_predict": length, "num_ctx": 8192, "repeat_penalty": 1.05},
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
     }
     request = urllib.request.Request("http://127.0.0.1:11434/api/chat", json.dumps(payload).encode(), {"content-type": "application/json"})
     with urllib.request.urlopen(request, timeout=420) as response:
@@ -140,7 +141,7 @@ def write_lesson(name: str, parts: list[dict], model: str, complete: bool = True
     names = [part["name"] for part in parts]
     kind = kinds.understand(name)["kind"]
     aim = kind if kind in {"object", "living"} and not (kind == "living" and len(names) >= ENOUGH) else "works"
-    lesson = check(_ask(model, build_prompt(name, parts, research.context_for_planner(found, 5200), aim, complete), _schema(names, complete)), names, sentences, name, complete)
+    lesson = check(ask(model, SYSTEM, build_prompt(name, parts, research.context_for_planner(found, 5200), aim, complete), _schema(names, complete)), names, sentences, name, complete)
     # Steps an article backs up are worth more than a longer lesson with doubtful ones in it.
     backed = [step for step in lesson["steps"] if step["source"]]
     if len(backed) >= 4 or ((not complete or len(names) < ENOUGH) and len(backed) >= 3):

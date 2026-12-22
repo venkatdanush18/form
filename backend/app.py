@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from dotenv import load_dotenv
 
 from backend.assembly import jobs as assembly_jobs
-from backend.assembly import kinds, places, sounds, step_import, teacher
+from backend.assembly import kinds, places, doubts, sounds, step_import, teacher
 
 load_dotenv()
 
@@ -1172,6 +1172,27 @@ class LessonRequest(BaseModel):
     name: str = Field(min_length=1, max_length=90)
     complete: bool = False  # True when the model's parts are a full plan of the object, not what an artist chose to make
     parts: list[LessonPart] = Field(default_factory=list, max_length=60)
+
+
+class Doubt(BaseModel):
+    name: str = Field(min_length=1, max_length=90)
+    question: str = Field(min_length=2, max_length=400)
+    way: str = Field(default="plain", pattern="^(plain|simpler|example|steps)$")
+    part: str = Field(default="", max_length=90)
+    step: str = Field(default="", max_length=500)
+    parts: list[str] = Field(default_factory=list, max_length=60)
+    before: str = Field(default="", max_length=1500)
+
+
+@app.post("/api/doubt")
+async def answer_doubt(request: Doubt) -> dict[str, object]:
+    """Answer one doubt on this computer, with the sentence that backs it up when there is one."""
+    if not ollama_model_ready():
+        raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
+    try:
+        return await asyncio.to_thread(doubts.answer, request.name, request.question, OLLAMA_MODEL, request.way, request.part, request.step, request.parts, request.before)
+    except (OSError, ValueError) as error:
+        raise HTTPException(status_code=502, detail=str(error)[:160] if type(error) is ValueError else "The local AI could not answer just now. Try again in a minute.") from None
 
 
 class SubjectRequest(BaseModel):

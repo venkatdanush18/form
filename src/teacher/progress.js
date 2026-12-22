@@ -80,6 +80,13 @@ export class Progress {
     return item;
   }
 
+  /** Something the student did not understand. It comes back as a question after a while. check: { question, right, wrong } */
+  doubt(object, title, check, why) {
+    const item = this.data.topics[this.key(object, title)] ||= { object, title, kind: 'doubt', box: 0, right: 0, wrong: 0 };
+    Object.assign(item, { check, why: String(why).slice(0, 400), missed: false, due: this.now() + WAIT[0], last: this.now() });
+    this.save();
+  }
+
   state(object, title) {
     const item = this.topic(object, title);
     if (!item) return 'new';

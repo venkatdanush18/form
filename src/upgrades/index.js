@@ -283,6 +283,7 @@ export function install(app) {
   shareButton.addEventListener('click', openShare);
 
   return {
+    progress: learning.progress,
     /** A new model has replaced the old one, whose meshes are already gone. */
     modelChanged(ready) {
       mechanism.forget();
