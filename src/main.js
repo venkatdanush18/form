@@ -9,6 +9,7 @@ import { install as installUpgrades } from './upgrades/index.js';
 import { installChooser } from './choose/index.js';
 import { installMarks } from './choose/marks.js';
 import { installSounds } from './sounds/index.js';
+import { Pace } from './pace.js';
 import { installDoubts } from './doubts/index.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -174,7 +175,6 @@ let generatedReferenceSource = null;
 let referencePreviewUrl = null;
 let pendingBuildPlan = null;
 let assemblyBuildActive = false;
-let lastBuildFrame = 0;
 let guideStep = 0;
 let guideAuto = false;
 let objectAudio = null;
@@ -3453,9 +3453,7 @@ function setHologram(value) {
 
 function setQuality() {
   renderQuality = renderQuality === 'high' ? 'fast' : 'high';
-  const ratio = Math.min(window.devicePixelRatio || 1, renderQuality === 'high' ? 1.7 : 1.05);
-  renderer.setPixelRatio(ratio);
-  fitRenderer();
+  pace.limit(renderQuality === 'high' ? 0 : 2);
   $('#qualityButton span').textContent = `Quality: ${renderQuality}`;
   $('#qualityButton').title = renderQuality === 'high' ? 'High quality · richer hologram and sharper edges' : 'Fast quality · lighter rendering for slower devices';
   showToast(renderQuality === 'high' ? 'High render quality' : 'Fast render quality');
@@ -3503,15 +3501,35 @@ function setXray(value) {
   updateStatus(xrayEnabled ? 'X-ray view' : (exploded ? 'Assembly exploded' : 'Model ready'), xrayEnabled ? 'M · see through the full model' : 'Solid materials restored');
 }
 
+let lightFrames = 0;
+/** Turning a model down is better than a computer that freezes. The look can listen to these levels as well. */
+const pace = new Pace((level, { ratio, shadows }) => {
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratio));
+  renderer.shadowMap.autoUpdate = shadows;
+  if (shadows) renderer.shadowMap.needsUpdate = true;
+  document.body.classList.toggle('is-light', level > 1);
+  look?.setQuality?.(level);
+  fitRenderer();
+});
+for (const kind of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'click', 'resize']) addEventListener(kind, () => pace.wake(performance.now()), { passive: true, capture: true });
+const seenFrom = new THREE.Matrix4();
+/** Also true while an eased camera is still coming to rest. */
+function cameraMoved() {
+  controls.update();
+  camera.updateMatrixWorld();
+  const moved = camera.matrixWorld.elements.some((value, i) => Math.abs(value - seenFrom.elements[i]) > 1e-5);
+  if (moved) seenFrom.copy(camera.matrixWorld);
+  return moved;
+}
+
 function animate() {
   requestAnimationFrame(animate);
-  // The local model shares this Mac's GPU. Drawing less while it plans makes builds much faster.
-  if (assemblyBuildActive && performance.now() - lastBuildFrame < 400) return;
-  lastBuildFrame = performance.now();
   const now = performance.now();
+  if (engineMotion || clipRecorder || cameraMoved() || throwAnimations.length || upgrades?.teaching()) pace.wake(now, 400);
+  // The local model shares the graphics chip, so FORM draws less while an object is being built.
+  if (!pace.due(now, { building: assemblyBuildActive })) return;
   const delta = Math.min((now - lastFrame) / 1000, 0.05);
   lastFrame = now;
-  controls.update();
   realisticView.set(true);
   if (engineMotion) {
     engineTime += delta * (2.8 + throttle * 5.2);
@@ -3550,6 +3568,7 @@ function animate() {
   soundBoard?.tick(delta);
   updateThrownParts(now);
   updateModelVisuals();
+  if (!renderer.shadowMap.autoUpdate && (lightFrames = (lightFrames + 1) % 12) === 0) renderer.shadowMap.needsUpdate = true; // shadows still follow, less often
   if (look) look.render(delta); else renderer.render(scene, camera);
   renderPepperGhost();
   updateExplainerPresentation(now);

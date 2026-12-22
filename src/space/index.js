@@ -137,7 +137,7 @@ export function installSpace() {
   const button = document.querySelector('#backgroundButton');
 
   // The local model needs the graphics chip while it plans, and the hologram views have a black background.
-  const resting = () => !!building?.querySelector('.is-building') || building?.classList.contains('is-building') || stage.classList.contains('hologram-view') || stage.classList.contains('pepper-ghost');
+  const resting = () => !!building?.querySelector('.is-building') || building?.classList.contains('is-building') || stage.classList.contains('hologram-view') || stage.classList.contains('pepper-ghost') || document.body.classList.contains('is-light');
   const open = () => !stage.classList.contains('no-model');
   function loop(now) {
     frame = requestAnimationFrame(loop);
