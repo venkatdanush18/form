@@ -25,7 +25,7 @@ CLIP = ROOT / ".third_party" / "clip"
 # Material names that describe a surface, not a part.
 SURFACE = re.compile(r"plastic|metal|steel|chrome|iron|rubber|glass|wood|leather|paint|colou?r|black|white|red|blue|green|yellow|gr[ae]y|silver|gold|shader|surface|emission|gloss|matte|shiny|dark|light|mirror|cloth|fabric", re.I)
 NAMING_SECONDS = 75  # part names are helpful, but never worth a stalled build
-REVISION = "assembly-v20"
+REVISION = "assembly-v21"
 EARLIER_REVISIONS = ("assembly-v11", "assembly-v10")  # their plans are still good, and only the solids are drawn again
 KEEP = 40
 FILES = {"model.glb": "model/gltf-binary", "model.step": "application/step", "manifest.json": "application/json"}
@@ -528,6 +528,8 @@ def _plan_with_model(job: Job, research) -> dict:
         except BuildStopped:
             raise
         except Exception as error:
+            if isinstance(error, TimeoutError) and job.also_called:
+                raise BuildStopped(f"FORM found no realistic model of {job.name}, and the local AI was too busy to draw a parts diagram. Try again in a few minutes, or try a more common name.") from error
             raise BuildStopped(f"The local model did not answer. Make sure Ollama is running and {job.model} is installed. ({type(error).__name__})") from error
         if job.cancelled.is_set():
             raise BuildStopped("The build was cancelled.")

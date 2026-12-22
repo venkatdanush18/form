@@ -3,7 +3,7 @@
 import { installTeacher } from '../teacher/index.js';
 import { installPrint } from '../making/print.js';
 import { Mechanism } from './mechanisms.js';
-import { buildQuiz, buildStory, lessonParts, firstSentences } from './story.js';
+import { buildQuiz, buildStory, lessonParts, firstSentences, unsure } from './story.js';
 import { isStepFile, openStepFile } from './step-file.js';
 import { qrSvg, shareableFile, shareOnNetwork, stopSharing } from './share.js';
 
@@ -129,6 +129,7 @@ export function install(app) {
     panel.classList.remove('hidden');
     stage.classList.add('is-learning');
     const best = bestScore();
+    if (parts.length < 3 && app.components.filter(unsure).length > 2) { show({ kicker: 'LESSON', title: 'No part lesson for this model', text: 'The artist did not name its parts. FORM only guessed the names, and guesses can be wrong, so it will not teach or test you on them. You can still explore the model and use How it works.', actions: [['Close', closeLesson, true]] }); return; }
     if (parts.length < 3) { show({ kicker: 'LESSON', title: 'Not enough parts for a lesson', text: 'Lessons need a model with at least three separate parts. Use Build separate parts to make one.', actions: [['Close', closeLesson, true]] }); return; }
     show({ kicker: 'LESSON', title: `Learn the ${app.info()?.name?.toLowerCase() || 'model'}`, text: `Go through ${parts.length} parts one at a time, then point at the right ones in a quiz.${best ? ` Your best quiz score is ${best}%.` : ''}`, actions: [['Start lesson', () => startLesson(parts), true], ['Skip to quiz', () => startQuiz(parts)]] });
     $('lessonTitle').focus({ preventScroll: true });

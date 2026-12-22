@@ -1,4 +1,5 @@
 // Names beside the model with a line to each part. Labels sit in two columns, so they never overlap.
+import { unsure } from '../upgrades/story.js';
 import * as THREE from 'three';
 import { Visible } from './visible.js';
 
@@ -40,7 +41,7 @@ export class Labels {
 
   item(part) {
     if (this.items.has(part.id)) return this.items.get(part.id);
-    const node = Object.assign(document.createElement('button'), { type: 'button', className: 'part-label', textContent: part.name, title: part.name, tabIndex: -1 });
+    const node = Object.assign(document.createElement('button'), { type: 'button', className: 'part-label', textContent: unsure(part) ? `${part.name}?` : part.name, title: part.name, tabIndex: -1 });
     node.addEventListener('click', () => this.app.openPart(part.id));
     const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
@@ -153,7 +154,7 @@ export class Labels {
         item.node.style.transform = `translate(${x}px, ${y}px) translate(${side ? '0' : '-100%'}, -50%)`;
         item.line.setAttribute('d', `M${x + (side ? -4 : 4)} ${y} H${x + (side ? -16 : 16)} L${px} ${py}`);
         for (const node of [item.node, item.line, item.dot]) node.classList.toggle('is-inside', !!item.inside);
-        item.node.title = item.inside ? `${part.name} is inside or behind another part. Use Inside or Explode to see it.` : part.name;
+        item.node.title = item.inside ? `${part.name} is inside or behind another part. Use Inside or Explode to see it.` : unsure(part) ? `${part.name}? The local AI guessed this name.` : part.name;
         item.dot.setAttribute('cx', px);
         item.dot.setAttribute('cy', py);
       });

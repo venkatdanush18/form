@@ -3992,7 +3992,7 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
     setModelReady(true);
     setMotion(false); // a model opened over a running one starts from rest
     $('#emptyProject').classList.add('hidden');
-    $('#sceneTitle').textContent = (projectInfo?.name || file.name.replace(/.glb$/i, '').replace(/[_-]+/g, ' ')).toUpperCase();
+    $('#sceneTitle').textContent = (projectInfo?.assembly?.closest || projectInfo?.name || file.name.replace(/.glb$/i, '').replace(/[_-]+/g, ' ')).toUpperCase();
     $('#sceneTitle').dataset.imported = 'true';
     $('#sceneType').textContent = projectInfo?.generator === 'hunyuan3d-shape' ? 'HUNYUAN3D SHAPE' : sourceRecord?.id ? 'SAVED MODEL' : projectInfo?.generator === 'source-assembly' ? 'SOURCE ASSEMBLY' : projectInfo ? 'PROJECT MODEL' : 'IMPORTED GLB';
     const evidence = projectInfo?.assembly;
@@ -4006,7 +4006,7 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
       ? `FORM found no realistic model, and this drawing does not look like a real ${projectInfo.name}. Use it only for the part names.`
       : evidence
       ? evidence.kind === 'artist-model'
-        ? `${evidence.closest ? `No exact model found, showing the closest: ${evidence.closest} · ` : ''}${components.length} separate parts · “${evidence.title}” by ${evidence.author} · ${evidence.license}${evidence.named_by_model ? ' · AI guessed some part names' : ''}`
+        ? `${evidence.closest ? `No realistic “${projectInfo.name}” found, so this is a similar object · ` : ''}${components.length} separate parts · “${evidence.title}” by ${evidence.author} · ${evidence.license}${evidence.named_by_model ? ' · AI guessed some part names' : ''}`
         : evidence.kind === 'reference-anatomy'
         ? `${components.length} real anatomy parts · BodyParts3D, CC BY 4.0`
         : evidence.kind === 'maker-cad' ? `${components.length} parts · exact sizes from the CAD file · ${evidence.overall}`
