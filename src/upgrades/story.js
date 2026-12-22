@@ -54,6 +54,7 @@ export function buildStory(name, parts, motions, anatomy) {
 
 /** The parts worth teaching, best described first, then in story order. */
 export function lessonParts(parts, story, limit = 10) {
+  parts = parts.filter((part) => !/^Unidentified part\b/.test(part.name)); // nothing to teach about these
   const order = story.flatMap((step) => step.parts);
   const rank = (part) => { const at = order.indexOf(part.id); return at < 0 ? order.length : at; };
   const visible = parts.filter((part) => !part.userHidden);

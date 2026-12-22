@@ -25,7 +25,7 @@ CLIP = ROOT / ".third_party" / "clip"
 # Material names that describe a surface, not a part.
 SURFACE = re.compile(r"plastic|metal|steel|chrome|iron|rubber|glass|wood|leather|paint|colou?r|black|white|red|blue|green|yellow|gr[ae]y|silver|gold|shader|surface|emission|gloss|matte|shiny|dark|light|mirror|cloth|fabric", re.I)
 NAMING_SECONDS = 75  # part names are helpful, but never worth a stalled build
-REVISION = "assembly-v16"
+REVISION = "assembly-v17"
 KEEP = 24
 FILES = {"model.glb": "model/gltf-binary", "model.step": "application/step", "manifest.json": "application/json"}
 JOBS: dict[str, "Job"] = {}
@@ -278,9 +278,13 @@ def build_real(job: Job, work: Path) -> dict | None:
     else:
         return None
     labels, origin = list(found_parts["labels"]), ["creator" if label else "" for label in found_parts["labels"]]
+    whole = {job.name.casefold(), realmodels.spelling(job.name).casefold(), item["name"].casefold()}
+    for index, label in enumerate(labels):  # "Colosseum" on one part of the Colosseum does not say what the part is
+        if label.casefold() in whole and len(labels) > 1:
+            labels[index], origin[index] = "", ""
     for index, material in enumerate(found_parts["materials"]):  # creators often label only the material: "Blades", "Pipes"
         # A material on many parts, or named after the whole object, does not say what one part is.
-        shared = found_parts["materials"].count(material) > 3 or material.casefold() in {job.name.casefold(), item["name"].casefold()}
+        shared = found_parts["materials"].count(material) > 3 or material.casefold() in whole
         if not labels[index] and material and not shared and not SURFACE.search(material):
             labels[index], origin[index] = material, "material"
     pictures = [picture for picture in found_parts["pictures"] if not all(labels[index] for index in picture["parts"])]
