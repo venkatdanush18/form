@@ -201,13 +201,13 @@ Sculta is pinned to [`sculta-3d` 0.4.7](https://github.com/wrong-nebula/sculta) 
 
 ## Logo and icons
 
-The FORM logo is an F made of three separate parts. The files are in `brand/`:
+The FORM logo is a blue globe, cut open to show what is inside. The files are in `brand/`:
 
-- `form-icon.svg` and `form-icon-1024.png`: the app icon
-- `form-mark.svg`: the F alone, with a clear background
-- `form.icns` for macOS, `form.ico` for Windows, and `favicon.svg` and `apple-touch-icon.png` for browsers and phones
+- `form-logo.png`: the full picture that every icon is made from
+- `form-icon-1024.png` and `form-icon.png`: the app icon with rounded corners, large and small
+- `form.icns` for macOS, `form.ico` for Windows, and `favicon.png` and `apple-touch-icon.png` for browsers and phones
 
-To change the logo, edit `tools/build_icons.mjs` and run `node tools/build_icons.mjs` on a Mac with Google Chrome.
+The picture is a 3D render. To change it, edit the scene in `tools/logo/`: run `shells.py` with a Python that has build123d, then render `globe.py` with Blender. Afterwards run `node tools/build_icons.mjs` on a Mac with Google Chrome to remake the icons.
 
 ## License
 
