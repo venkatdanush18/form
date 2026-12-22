@@ -12,6 +12,7 @@ import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from collections import Counter
 from pathlib import Path
 from typing import Callable
 
@@ -106,6 +107,20 @@ def search(name: str, limit: int = 18) -> list[dict]:
             item["score"] -= 0 if item["lvis"] or len(words(item["name"])) == len(query) else 1.5
     ranked = sorted((item for item in unique if relevance(query, item["name"], item["tags"], item["lvis"]) > 0.8), key=lambda item: -item["score"])
     return ranked[:limit]
+
+
+def spelling(name: str) -> str:
+    """"tajmahal" is "taj mahal" in the library's titles. Returns the usual spelling, or the name unchanged."""
+    joined = re.sub(r"[\W_]+", "", name.casefold())
+    if len(joined) < 6 or len(words(name)) != 1 or not ready():
+        return name
+    database = sqlite3.connect(f"file:{INDEX}?mode=ro", uri=True)
+    try:
+        titles = database.execute("SELECT name FROM models WHERE replace(replace(replace(lower(name), ' ', ''), '-', ''), '_', '') = ?", (joined,)).fetchall()
+    finally:
+        database.close()
+    counts = Counter(" ".join(re.split(r"[\W_]+", title.strip().casefold())) for title, in titles)
+    return max(counts, key=lambda text: (counts[text], text == name.casefold())) if counts else name
 
 
 def _get(url: str, first: int | None = None, last: int | None = None, timeout: float = 40):
@@ -277,6 +292,11 @@ def download(item: dict, report: Callable[[float], None]) -> Path:
     return path
 
 
+def has_interior(item: dict) -> bool | None:
+    """True when the creator says the model has an inside to look at. None means nobody has said."""
+    return True if re.search(r"\binterior\b|\binside\b|\bwalk ?through\b", f"{item['name']} {item['tags']}", re.I) else None
+
+
 def credit(item: dict) -> str:
     return f"“{item['name']}” by {item['author']}, {LICENSES[item['license']][0]}, via Sketchfab and Objaverse 1.0. Split into parts and rescaled by FORM."
 
@@ -308,9 +328,25 @@ def name_parts(model: str, name: str, sheet: Path, count: int, stopped: Callable
     return names
 
 
-def typical_size(model: str, name: str, stopped: Callable[[], bool]) -> float:
+def odd_ones_out(labels: list[str], sizes: list[list[float]]) -> list[int]:
+    """Parts that share a name with several others but have a very different size, such as a dome called "Minaret"."""
+    groups: dict[str, list[int]] = {}
+    for index, label in enumerate(labels):
+        if label:
+            groups.setdefault(label.casefold(), []).append(index)
+    odd = []
+    for group in groups.values():
+        if len(group) < 3:
+            continue
+        shape = {index: [sizes[index][1], *sorted((sizes[index][0], sizes[index][2]))] for index in group}
+        middle = [sorted(values)[len(group) // 2] for values in zip(*shape.values())]
+        odd += [index for index in group if any(max(a, b) > 2 * max(min(a, b), 1e-9) for a, b in zip(shape[index], middle))]
+    return odd
+
+
+def typical_size(model: str, name: str, stopped: Callable[[], bool], seconds: float = 25) -> float:
     try:
-        size = ask_vision(model, f"How long is the longest side of a typical real {name}, in centimetres? Answer with the number only.", [], SIZE_SCHEMA, 20, stopped, 45).get("cm")
+        size = ask_vision(model, f"How long is the longest side of a typical real {name}, in centimetres? Answer with the number only.", [], SIZE_SCHEMA, 20, stopped, seconds).get("cm")
     except (OSError, ValueError):
         return 0.0
     return float(size) if isinstance(size, (int, float)) and 0 < size < 1e6 else 0.0
@@ -345,3 +381,22 @@ def other_names(model: str, name: str, about: str, stopped: Callable[[], bool]) 
     # The last word is usually the kind of object: "Honda City car" is a car.
     kinds = [word for text in [name, *others] for word in words(text)[-1:] if len(words(text)) > 1 and is_kind(word)]
     return list({text.strip().casefold(): text.strip() for text in [*others, *kinds] if words(text) and singular(words(text)[-1]) not in VAGUE and text.strip().casefold() != name.casefold()}.values())[:7]
+
+
+ENGLISH_SCHEMA = {"type": "object", "required": ["language", "english"], "properties": {"language": {"type": "string", "maxLength": 20}, "english": {"type": "array", "items": {"type": "string", "maxLength": 36}}}}
+
+
+def in_english(model: str, name: str, labels: list[str], stopped: Callable[[], bool]) -> dict[str, str]:
+    """English versions of part names a creator wrote in another language. Names are kept when the answer does not line up."""
+    prompt = (
+        f"Part names from a 3D model of a {name}: {json.dumps(labels, ensure_ascii=False)}\n"
+        f"Which language are they mostly in? Then english: exactly {len(labels)} items in the same order, each the usual English word for that part of a {name}."
+    )
+    try:
+        reply = ask_vision(model, prompt, [], ENGLISH_SCHEMA, 40 + 12 * len(labels), stopped, 60)
+    except (OSError, ValueError):
+        return {}
+    names = [str(text).strip() for text in reply.get("english", [])]
+    if str(reply.get("language", "")).casefold() == "english" or len(names) != len(labels):
+        return {}
+    return {old: new[0].upper() + new[1:] for old, new in zip(labels, names) if new}

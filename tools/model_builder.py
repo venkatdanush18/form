@@ -220,6 +220,32 @@ def remove_backdrop(units: list[Unit]) -> tuple[list[Unit], int]:
     return units, dropped
 
 
+SCENERY = re.compile(r"\b(?:ground|floor|terrain|backdrop|sky ?box|sky ?dome|podium|grass|bo+den)\b|schiene|rail ?(?:track|way)", re.I)
+
+
+def remove_scenery(units: list[Unit]) -> tuple[list[Unit], int]:
+    """Drop ground and track that the creator named, when it lies under the object."""
+    named = [unit for unit in units if SCENERY.search(unit.label) or all(SCENERY.search(piece["material"]) for piece in unit.pieces)]
+    rest = [unit for unit in units if all(unit is not other for other in named)]
+    faces = lambda group: sum(len(piece["faces"]) for unit in group for piece in unit.pieces)
+    if not named or not rest or faces(rest) < 0.4 * faces(units):
+        return units, 0
+    low, high = min(unit.low[1] for unit in rest), max(unit.high[1] for unit in rest)
+    under = [unit for unit in named if unit.high[1] <= low + 0.25 * (high - low)]
+    return [unit for unit in units if all(unit is not other for other in under)], len(under)
+
+
+def join_repeats(units: list[Unit], most: int = 6) -> list[Unit]:
+    """Twenty objects called "Bolt" are more useful as one part than as twenty."""
+    same: dict[str, list[Unit]] = {}
+    for unit in units:
+        same.setdefault(unit.label.casefold(), []).append(unit)
+    result = []
+    for label, group in same.items():
+        result += [Unit([piece for unit in group for piece in unit.pieces], group[0].label)] if label and len(group) > most else group
+    return result
+
+
 def gather(scene: dict, blob: bytearray) -> tuple[list[Unit], int, bool]:
     tagged = pieces_of(scene, blob)
     if not tagged:
@@ -229,6 +255,8 @@ def gather(scene: dict, blob: bytearray) -> tuple[list[Unit], int, bool]:
         groups.setdefault(owner, []).append(piece)
     units = [Unit(group, next((piece["label"] for piece in group if piece["label"]), "")) for group in groups.values()]
     units, dropped = remove_backdrop(units)
+    units, under = remove_scenery(units)
+    units, dropped = join_repeats(units), dropped + under
     loose = False
     if len(units) < 7:
         # Labelled parts stay whole. Everything else is split together, so a small piece can join its true neighbour.
@@ -244,6 +272,21 @@ def gather(scene: dict, blob: bytearray) -> tuple[list[Unit], int, bool]:
     if len(units) > MAX_UNITS or any(unit.extent < whole * 0.012 for unit in units):
         units = merge_small(units, MAX_UNITS)
     return sorted(units, key=lambda unit: -unit.extent), dropped, loose
+
+
+SAME_SHAPE = np.array([0.15, 0.03, 0.08, 0.08])  # triangles, height, and the two sideways sizes
+
+
+def find_twins(units: list[Unit]) -> list[int]:
+    """For each part, the first part with the same shape, so four identical columns get one name."""
+    shapes, first = [], []
+    for index, unit in enumerate(units):
+        width, height, depth = unit.size
+        shape = np.array([sum(len(piece["faces"]) for piece in unit.pieces), height, *sorted((width, depth))], float)
+        same = next((other for other, seen in enumerate(shapes) if np.all(np.abs(shape - seen) <= SAME_SHAPE * np.maximum(seen, 1e-9))), index)
+        shapes.append(shape)
+        first.append(first[same] if same < index else index)
+    return first
 
 
 def render_parts(units: list[Unit], targets: list[int], folder: Path) -> list[dict]:
@@ -432,11 +475,13 @@ def main() -> int:
     scene, blob = load(Path(recipe["model"]))
     units, dropped, loose = gather(scene, blob)
     if mode == "inspect":
-        targets = [index for index, unit in enumerate(units) if not unit.label][:18]
+        twins = find_twins(units)
+        targets = [index for index, unit in enumerate(units) if not unit.label and twins[index] == index][:18]
         pictures = render_parts(units, targets, folder)
         low, high = np.min([unit.low for unit in units], 0), np.max([unit.high for unit in units], 0)
         (folder / "parts.json").write_text(json.dumps({
             "labels": [unit.label for unit in units], "pictures": pictures, "size": (high - low).tolist(), "dropped": dropped, "split_by_body": loose,
+            "twins": twins, "sizes": [unit.size.tolist() for unit in units],
             "materials": [next((text for text in (readable(piece["material"]) for piece in unit.pieces) if text), "") for unit in units],
         }), encoding="utf-8")
     else:

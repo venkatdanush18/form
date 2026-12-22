@@ -6,13 +6,15 @@ import base64
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from pathlib import Path
 
-from . import anatomy, blueprints, layout, planner, realmodels
+from . import anatomy, blueprints, checker, layout, planner, realmodels
 from .research import collect, format_length, stem, terms
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,8 +22,10 @@ STORE = ROOT / ".cache" / "assemblies"
 CAD_PYTHON = ROOT / ".third_party" / "cad" / ".venv" / "bin" / "python"
 TEXTURES = ROOT / ".third_party" / "textures"
 CLIP = ROOT / ".third_party" / "clip"
+# Material names that describe a surface, not a part.
+SURFACE = re.compile(r"plastic|metal|steel|chrome|iron|rubber|glass|wood|leather|paint|colou?r|black|white|red|blue|green|yellow|gr[ae]y|silver|gold|shader|surface|emission|gloss|matte|shiny|dark|light|mirror|cloth|fabric", re.I)
 NAMING_SECONDS = 75  # part names are helpful, but never worth a stalled build
-REVISION = "assembly-v11"
+REVISION = "assembly-v16"
 KEEP = 24
 FILES = {"model.glb": "model/gltf-binary", "model.step": "application/step", "manifest.json": "application/json"}
 JOBS: dict[str, "Job"] = {}
@@ -39,6 +43,7 @@ class BuildStopped(RuntimeError):
 class Job:
     def __init__(self, job_id: str, name: str, description: str, images: list[str], model: str, style: str = "schematic", choice: int = 0):
         self.style, self.choice = style, choice
+        self.also_called: list[str] = []
         self.id, self.name, self.description, self.images, self.model = job_id, name, description, images, model
         self.state, self.stage, self.progress, self.detail = "queued", 1, 0, "Waiting for the previous build to finish"
         self.error, self.parts, self.result = "", [], None
@@ -60,12 +65,12 @@ def ready() -> tuple[bool, str]:
         return False, "The separate-part builder is not installed. Run bash tools/setup_assembly.sh."
     extras = [label for label, path in (("anatomy", anatomy.ATLAS / "atlas.json"), ("textures", TEXTURES / "steel" / "color.jpg")) if not path.is_file()]
     note = f" Missing {' and '.join(extras)}: run bash tools/setup_assembly.sh." if extras else ""
-    return True, f"Builds separate CAD parts, or real anatomy meshes for the human body, on this Mac.{note}"
+    return True, f"Builds separate CAD parts, or real anatomy meshes for the human body, on this computer.{note}"
 
 
 def start(name: str, description: str, images: list[bytes], model: str, style: str = "schematic", choice: int = 0) -> Job:
     """`style` is "real" for an artist-made model, or "schematic" for CAD parts with internals."""
-    digest = hashlib.sha256(json.dumps([REVISION, model, style, choice, name.strip().casefold(), description.strip(), [hashlib.sha256(item).hexdigest() for item in images]]).encode()).hexdigest()[:20]
+    digest = hashlib.sha256(json.dumps([REVISION + anatomy.revision(name), model, style, choice, name.strip().casefold(), description.strip(), [hashlib.sha256(item).hexdigest() for item in images]]).encode()).hexdigest()[:20]
     with _JOBS_LOCK:
         job = JOBS.get(digest)
         if job and job.state in {"queued", "running", "done"} and not job.cancelled.is_set() and (job.state != "done" or (job.folder / "manifest.json").is_file()):
@@ -75,7 +80,7 @@ def start(name: str, description: str, images: list[bytes], model: str, style: s
         try:
             manifest = json.loads((job.folder / "manifest.json").read_text(encoding="utf-8"))
             if (job.folder / "model.glb").is_file():
-                job.state, job.stage, job.progress, job.detail = "done", 3, 100, "Loaded from this Mac's saved builds"
+                job.state, job.stage, job.progress, job.detail = "done", 3, 100, "Loaded from this computer's saved builds"
                 job.result = summary(manifest, job.folder)
                 return job
         except (OSError, ValueError, KeyError):
@@ -117,12 +122,23 @@ def run(job: Job) -> None:
         if job.cancelled.is_set():
             return
         job.result = summary(manifest, job.folder)
-        job.progress, job.detail, job.state = 100, "Model ready", "done"
+        job.progress, job.detail, job.state = 100, "Parts diagram only" if manifest["object"]["assembly"].get("recognisable") is False else "Model ready", "done"
         _trim()
     except Exception as error:
         shutil.rmtree(work, ignore_errors=True)
         job.error = str(error) if isinstance(error, BuildStopped) else f"The build stopped unexpectedly ({type(error).__name__}: {str(error)[:160]})."
         job.state = "cancelled" if job.cancelled.is_set() else "error"
+
+
+def print_mesh(job: Job, size: float) -> bytes:
+    """A finer mesh of a finished CAD build, for a print whose longest side is size millimetres."""
+    source = job.folder / "model.step"
+    if not source.is_file():
+        raise FileNotFoundError("This build has no CAD solids.")
+    with tempfile.TemporaryDirectory() as folder, _BUILD_LOCK:
+        target = Path(folder) / "print.glb"
+        subprocess.run([str(CAD_PYTHON), str(ROOT / "tools" / "print_mesher.py"), str(source), str(target), str(size)], check=True, capture_output=True, timeout=90)
+        return target.read_bytes()
 
 
 def _trim() -> None:
@@ -189,7 +205,7 @@ def _unique_names(labels: list[str]) -> list[str]:
 
 def _find(job: Job, work: Path, about: str) -> tuple[list[dict], str]:
     """Realistic matches for the name, and the other name they were found under when the library lacks the exact one."""
-    tried = [job.name]
+    tried = [realmodels.spelling(job.name)]
     for position in range(8):
         if position == 1:
             job.report(1, 20, "No exact match, so looking for other names")
@@ -203,7 +219,20 @@ def _find(job: Job, work: Path, about: str) -> tuple[list[dict], str]:
             found = _pick(tried[position], realmodels.previews(found, work), work)
         if found:
             return found, "" if position == 0 else tried[position]
+    job.also_called = tried
     return [], ""
+
+
+def _likeness(job: Job, work: Path) -> bool | None:
+    """Whether the finished shape can be recognised. None when it could not be checked."""
+    if not (CLIP / "tokenizer.json").is_file():
+        return None
+    names = list(dict.fromkeys([job.name, *(job.also_called or [realmodels.spelling(job.name)])]))
+    try:
+        result = subprocess.run([str(CAD_PYTHON), str(ROOT / "tools" / "likeness_check.py"), str(work / "model.glb"), str(CLIP), *names], capture_output=True, text=True, timeout=60, check=True)
+        return bool(json.loads(result.stdout)["recognisable"])
+    except (subprocess.SubprocessError, ValueError, KeyError, OSError):
+        return None
 
 
 def _pick(name: str, found: list[dict], work: Path) -> list[dict]:
@@ -249,7 +278,12 @@ def build_real(job: Job, work: Path) -> dict | None:
     else:
         return None
     labels, origin = list(found_parts["labels"]), ["creator" if label else "" for label in found_parts["labels"]]
-    pictures = found_parts["pictures"]
+    for index, material in enumerate(found_parts["materials"]):  # creators often label only the material: "Blades", "Pipes"
+        # A material on many parts, or named after the whole object, does not say what one part is.
+        shared = found_parts["materials"].count(material) > 3 or material.casefold() in {job.name.casefold(), item["name"].casefold()}
+        if not labels[index] and material and not shared and not SURFACE.search(material):
+            labels[index], origin[index] = material, "material"
+    pictures = [picture for picture in found_parts["pictures"] if not all(labels[index] for index in picture["parts"])]
     deadline = time.monotonic() + NAMING_SECONDS
     with _PLAN_LOCK:
         for number, picture in enumerate(pictures):
@@ -262,15 +296,28 @@ def build_real(job: Job, work: Path) -> dict | None:
             except OSError:  # Ollama is off or the Mac is too busy, so finish without the other names
                 break
             for position, text in answers.items():
+                if labels[picture["parts"][position]]:
+                    continue
                 labels[picture["parts"][position]], origin[picture["parts"][position]] = text, "vision"
                 job.parts.append(text)
-        if not typical and time.monotonic() < deadline:
+        if not typical:
             guess = realmodels.typical_size(job.model, job.name, job.cancelled.is_set)
-    if job.cancelled.is_set():
-        raise BuildStopped("The build was cancelled.")
+    for index, twin in enumerate(found_parts["twins"]):
+        if not labels[index] and origin[twin] == "vision":
+            labels[index], origin[index] = labels[twin], "vision"
+    for index in realmodels.odd_ones_out([label if where == "vision" else "" for label, where in zip(labels, origin)], found_parts["sizes"]):
+        labels[index], origin[index] = "", ""
     for index, label in enumerate(labels):
         if not label:
             labels[index] = "Unidentified part"
+    if job.cancelled.is_set():
+        raise BuildStopped("The build was cancelled.")
+    given = [index for index, where in enumerate(origin) if where in {"creator", "material"}]
+    if given:
+        with _PLAN_LOCK:
+            english = realmodels.in_english(job.model, job.name, sorted({labels[index] for index in given}), job.cancelled.is_set)
+        for index in given:
+            labels[index] = english.get(labels[index], labels[index])
     names = _unique_names(labels)
     scale, certainty, basis = _real_size(job, research, found_parts["size"], typical, guess)
     job.report(2, 88, "Writing the separate parts")
@@ -289,10 +336,14 @@ def build_real(job: Job, work: Path) -> dict | None:
     for index, name in enumerate(names):
         match = by_name.get(labels[index].casefold())
         quotes = planner.find_evidence(research, labels[index]) if origin[index] else []
-        role = (match["role"] if match else "") or f"Part of the {job.name.lower()} as modelled by {item['author']}."
+        role = (match["role"] if match else "") or next((entry["quote"] for entry in quotes if len(entry["quote"]) <= 240), "") or f"Part of the {job.name.lower()} as modelled by {item['author']}."
+        if origin[index] == "vision":
+            role = f"The name “{labels[index]}” is an AI guess, so check it. {role}"
+        elif not origin[index]:
+            role = f"FORM could not tell what this part is. {role}"
         measured = planner.describe_size(report[name]["measured_mm"])
         size_note = {"sourced": "scaled to a sourced overall size", "estimated": "scaled to an estimated overall size", "unknown": "real size not known"}[certainty]
-        naming = {"creator": "part name from the model's creator", "vision": "part name suggested by the local vision model, please check", "": "part not identified"}[origin[index]]
+        naming = {"creator": "part name from the model's creator", "material": "named after the creator's material", "vision": "part name suggested by the local vision model, please check", "": "part not identified"}[origin[index]]
         records.append({
             "id": f"part-{index}", "mesh_name": name, "system": match["system"] if match else "Parts", "parent": job.name, "summary": role, "role": role,
             "evidence": [f"“{entry['quote'][:300]}” ({entry['title']})" for entry in quotes], "anchor_local": [value / 1000 for value in report[name]["center_mm"]], "explode_vector": vectors[name],
@@ -300,9 +351,9 @@ def build_real(job: Job, work: Path) -> dict | None:
             "sound_key": "ambient", "sources": [source, *({"title": entry["title"], "url": entry["url"]} for entry in quotes[:1] if entry.get("url"))], "provenance": "artist model",
         })
     evidence = {
-        "kind": "artist-model", "total": len(names), "named_by_creator": origin.count("creator"), "named_by_model": origin.count("vision"), "named_in_sources": sum(bool(part["evidence"]) for part in records),
+        "kind": "artist-model", "total": len(names), "named_by_creator": origin.count("creator") + origin.count("material"), "named_by_model": origin.count("vision"), "named_in_sources": sum(bool(part["evidence"]) for part in records),
         "sized_from_sources": len(names) if certainty == "sourced" else 0, "estimated": 0 if certainty == "sourced" else len(names), "overall": basis, "warnings": research.warnings,
-        "closest": closest, "title": item["name"], "author": item["author"], "license": license_name, "url": item["url"], "choice": (job.choice + step) % len(found), "choices": len(found), "split_by_body": found_parts["split_by_body"],
+        "closest": closest, "interior": realmodels.has_interior(item), "title": item["name"], "author": item["author"], "license": license_name, "url": item["url"], "choice": (job.choice + step) % len(found), "choices": len(found), "split_by_body": found_parts["split_by_body"],
     }
     note = (f"FORM found no model called {job.name}, so this is the closest it has: a {closest}. " if closest else "") + "A detailed model made by an artist, not by the manufacturer. Shapes can differ from the real object, inner parts exist only where the artist modelled them, and " + ("the overall size comes from a source." if certainty == "sourced" else "sizes are estimates.") + " Not for manufacture, repair or safety decisions."
     documents = [{"title": document.title, "url": document.url} for document in research.documents if document.url]
@@ -464,7 +515,7 @@ def _plan_with_model(job: Job, research) -> dict:
 def build_cad(job: Job, work: Path) -> dict:
     job.report(1, 5, "Reading public articles and measurements")
     research = collect(job.name, job.description)
-    raw = blueprints.find_blueprint(job.name)
+    raw = by_hand = blueprints.find_blueprint(job.name)
     planned_by = "FORM blueprint" if raw else f"{job.model} (local)"
     if raw:
         job.report(1, 28, "Using FORM's part layout for this kind of object")
@@ -477,6 +528,8 @@ def build_cad(job: Job, work: Path) -> dict:
     job.parts = [part["name"] for part in parts]
     job.report(2, 58, "Checking parts and sizes against the sources")
 
+    corrected = [] if by_hand else checker.prepare(parts)
+    checker.remember(parts)
     measurement, body = _whole_size(job, research, parts)
     planned = planner.planned_overall(raw)
     if measurement:
@@ -489,9 +542,16 @@ def build_cad(job: Job, work: Path) -> dict:
         for part in parts:
             part.pop("adjusted", None)
             part.pop("conflicts", None)
+    if not by_hand:
+        checker.restore(parts)
     planner.ground_plan(parts, research)
     planner.apply_sourced_dimensions(parts)
-    layout.solve(parts)
+    layout.solve(parts, None if by_hand else checker.pack)
+    # Hand-written layouts overlap on purpose, such as a wheel inside its fork, so they are left alone.
+    layout_check = None if by_hand else checker.repair(parts)
+    if layout_check:
+        layout_check["corrected"] = corrected
+        job.report(2, 59, f"Checked the layout: {layout_check['found']} problems found, {layout_check['fixed']} fixed")
 
     report = _run_builder(job, "cad_builder.py", {"name": job.name, "parts": parts}, work, 60, 95)
     vectors = _explode(report, [part["name"] for part in parts])
@@ -505,9 +565,12 @@ def build_cad(job: Job, work: Path) -> dict:
     evidence = {
         "kind": "cad-assembly", "total": len(parts), "named_in_sources": sum(bool(part["evidence"]) for part in parts), "sized_from_sources": sum(bool(part["sourced_dimensions"]) for part in parts),
         "estimated": sum(not part["sourced_dimensions"] for part in parts), "watertight": sum(bool(report[part["name"]]["watertight"]) for part in parts), "planned_by": planned_by,
-        "overall": overall, "warnings": research.warnings,
+        "overall": overall, "warnings": research.warnings, "layout_check": layout_check,
     }
+    job.report(3, 96, "Checking that it looks like the real object")
+    evidence["recognisable"] = _likeness(job, work)
     note = (
+        ("This is a parts diagram. Its shape does not look like the real object. " if evidence["recognisable"] is False else "") +
         f"{evidence['named_in_sources']} of {len(parts)} parts are named in the cited sources and {evidence['sized_from_sources']} have at least one sourced size. "
         "All other sizes, and every part's shape and position, are estimates for teaching. Not for manufacture, repair or safety decisions."
     )

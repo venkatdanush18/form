@@ -1,9 +1,12 @@
 """Offline checks for the separate-part pipeline. Run: .venv/bin/python -m unittest discover tests"""
 
 import json
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 
-from backend.assembly import anatomy, blueprints, layout, planner
+from backend.assembly import anatomy, blueprints, checker, jobs, layout, planner, teacher
 from backend.assembly.research import Document, Research, extract_measurements, find_evidence, split_sentences
 
 
@@ -126,6 +129,112 @@ class Layout(unittest.TestCase):
         self.assertIn("300 mm", child["conflicts"][0])
 
 
+class Checker(unittest.TestCase):
+    def solve(self, parts):
+        checker.prepare(parts)
+        checker.remember(parts)
+        layout.solve(parts, checker.pack)
+        return checker.repair(parts)
+
+    def test_overlapping_parts_are_separated_and_stay_attached(self):
+        parts = [part("Body", size=(200, 200, 200), place="base"), part("Arm", size=(80, 60, 60), place="right", target="Body"), part("Lamp", size=(90, 60, 60), place="right", target="Body")]
+        layout.solve(parts)
+        parts[2]["positions"] = [list(parts[1]["positions"][0])]
+        self.assertEqual(checker.check(parts)[0]["kind"], "overlap")
+        report = checker.repair(parts)
+        self.assertEqual((report["left"], checker.check(parts)), ([], []))
+
+    def test_a_floating_part_is_brought_back(self):
+        parts = [part("Body", place="base"), part("Knob", size=(20, 20, 20), place="above", target="Body")]
+        layout.solve(parts)
+        parts[1]["positions"][0][1] += 300
+        self.assertEqual({issue["kind"] for issue in checker.check(parts)}, {"floating"})
+        self.assertEqual(checker.repair(parts)["left"], [])
+
+    def test_crowded_housings_stack_parts_instead_of_crushing_them(self):
+        crowd = [part(f"Unit {index}", size=(150, 60, 150), place="inside", target="Case") for index in range(8)]
+        old = [part("Case", size=(340, 300, 340), place="base"), *[dict(item, size=list(item["size"])) for item in crowd]]
+        new = [part("Case", size=(340, 300, 340), place="base"), *crowd]
+        layout.solve(old)
+        self.assertEqual(self.solve(new)["left"], [])
+        self.assertGreater(min(min(item["size"]) for item in new[1:]), 1.4 * min(min(item["size"]) for item in old[1:]))
+        for item in new[1:]:
+            for axis in range(3):
+                self.assertLessEqual(abs(item["positions"][0][axis] - new[0]["positions"][0][axis]) + item["size"][axis] / 2, new[0]["size"][axis] / 2)
+
+    def test_slots_doors_and_turntables_make_sense(self):
+        parts = [
+            part("Main body", size=(400, 300, 300), place="base"), part("Top cover", size=(400, 10, 300), place="above", target="Main body"), part("Door", size=(380, 260, 300), place="above", target="Main body"),
+            part("Control panel", size=(380, 100, 300), place="above", target="Main body"), part("Bread slot", size=(30, 100, 20), place="front", target="Main body"), part("Turntable", "cylinder", (240, 20, 240), "inside", "Main body", axis="z"),
+        ]
+        self.assertEqual(self.solve(parts)["left"], [])
+        by_name = {item["name"]: item for item in parts}
+        self.assertEqual((by_name["Bread slot"]["target"], by_name["Bread slot"]["shape"]), ("Top cover", "frame"))
+        self.assertTrue(by_name["Top cover"]["cuts"] and by_name["Main body"]["cuts"])
+        self.assertEqual((by_name["Door"]["place"], by_name["Turntable"]["axis"]), ("front", "y"))
+        self.assertLess(by_name["Door"]["size"][2], 30)
+
+    def test_a_sourced_opening_is_left_alone(self):
+        vent = part("Air vent", size=(50, 50, 50), place="above", target="Body", sourced_dimensions=[{"indices": [0]}])
+        checker.prepare([part("Body", place="base"), vent])
+        self.assertEqual(vent["shape"], "box")
+
+
+@unittest.skipUnless(jobs.CAD_PYTHON.is_file(), "run tools/setup_assembly.sh for the CAD tools")
+class StepFiles(unittest.TestCase):
+    MAKE = """
+import sys
+from build123d import *
+plate = Box(80, 30, 10); plate.label = "Base plate"; plate.color = Color(.8, .1, .1)
+bolts = [Pos(20 * i - 30, 0, 12) * Cylinder(2, 14) for i in range(4)]
+for bolt in bolts: bolt.label = "M4 bolt"
+arm = Pos(0, 0, 30) * Box(10, 12, 30); arm.label = "Arm"
+lever = Compound(label="Lever", children=[arm]); lever.move(Location((25, 0, 0)))
+export_step(Compound(label="Bracket", children=[plate, *bolts, lever]), sys.argv[1])
+"""
+
+    def test_a_nested_assembly_keeps_names_sizes_and_places(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source, recipe = Path(folder, "in.step"), Path(folder, "recipe.json")
+            subprocess.run([jobs.CAD_PYTHON, "-c", self.MAKE, source], check=True, capture_output=True)
+            recipe.write_text(json.dumps({"file": str(source)}))
+            subprocess.run([jobs.CAD_PYTHON, jobs.ROOT / "tools" / "step_importer.py", recipe, folder], check=True, capture_output=True)
+            built = {item["name"]: item for item in json.loads(Path(folder, "report.json").read_text())["parts"]}
+            self.assertEqual({name: item["copies"] for name, item in built.items()}, {"Base plate": 1, "M4 bolt": 4, "Arm": 1})
+            for value, exact in zip(built["Arm"]["size_mm"] + built["Arm"]["center_mm"], (10, 12, 30, 25, 0, 30)):
+                self.assertAlmostEqual(value, exact, places=3)
+
+    def test_other_programs_open_upright_and_different_sizes_stay_apart(self):
+        make = """
+import sys
+from build123d import *
+pins = [Pos(20 * i, 0, 0) * Cylinder(2, 14 if i < 4 else 30) for i in range(8)]
+pins[1] = Pos(20, 0, 0) * Rot(0, 90, 0) * Cylinder(2, 14)
+for pin in pins: pin.label = "Pin"
+export_step(Compound(label="Pins", children=pins), sys.argv[1])
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            source, recipe = Path(folder, "in.step"), Path(folder, "recipe.json")
+            subprocess.run([jobs.CAD_PYTHON, "-c", make, source], check=True, capture_output=True)
+            # Another program's file, with a common STEP word that contains the letters FORM.
+            text = source.read_text().replace("'build123d'", "'Other CAD'", 1).replace("DATA;", "DATA;\n/* ITEM_DEFINED_TRANSFORMATION */", 1)
+            source.write_text(text)
+            recipe.write_text(json.dumps({"file": str(source)}))
+            subprocess.run([jobs.CAD_PYTHON, jobs.ROOT / "tools" / "step_importer.py", recipe, folder], check=True, capture_output=True)
+            report = json.loads(Path(folder, "report.json").read_text())
+        self.assertEqual(report["written_by"], "Other CAD")
+        self.assertEqual(sorted(item["copies"] for item in report["parts"]), [4, 4])
+        self.assertEqual(sorted(round(item["size_mm"][1]) for item in report["parts"]), [14, 30], "z-up files are turned so height is y")
+
+    def test_other_files_are_refused_in_plain_words(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source, recipe = Path(folder, "in.step"), Path(folder, "recipe.json")
+            source.write_text("not cad")
+            recipe.write_text(json.dumps({"file": str(source)}))
+            subprocess.run([jobs.CAD_PYTHON, jobs.ROOT / "tools" / "step_importer.py", recipe, folder], check=True, capture_output=True)
+            self.assertEqual(Path(folder, "problem.txt").read_text(), "This is not a STEP file.")
+
+
 class Anatomy(unittest.TestCase):
     def test_machines_are_not_mistaken_for_anatomy(self):
         for name in ("Desk fan", "Robot arm", "Model aircraft", "Eye of a needle machine"):
@@ -138,6 +247,53 @@ class Anatomy(unittest.TestCase):
             self.assertGreaterEqual(len(names), least)
             self.assertEqual(len(names), len(set(names)))
             self.assertLessEqual(len(names), 500)
+
+
+@unittest.skipUnless(jobs.CAD_PYTHON.is_file(), "needs the separate-part builder")
+class PrintMesh(unittest.TestCase):
+    def test_solids_of_one_part_come_back_together_and_smoother(self):
+        script = (
+            "import sys; from build123d import *\n"
+            "parts = [Pos(0, 0, 0) * Cylinder(20, 10), Pos(100, 0, 0) * Cylinder(20, 10), Box(200, 60, 4)]\n"
+            "for part, name in zip(parts, ['Front wheels-0', 'Front wheels-1', 'Base']): part.label = name\n"
+            "export_step(Compound(label='Cart', children=parts), sys.argv[1])\n"
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            job = jobs.Job("print-test", "Cart", "", [], "")
+            job.folder = Path(folder)
+            with self.assertRaises(FileNotFoundError):
+                jobs.print_mesh(job, 180)
+            subprocess.run([str(jobs.CAD_PYTHON), "-c", script, str(job.folder / "model.step")], check=True, capture_output=True)
+            data = jobs.print_mesh(job, 180)
+        header = json.loads(data[20:20 + int.from_bytes(data[12:16], "little")])
+        self.assertEqual(sorted(mesh["name"] for mesh in header["meshes"]), ["Base", "Front wheels"])
+        wheels = next(mesh for mesh in header["meshes"] if mesh["name"] == "Front wheels")
+        self.assertGreater(header["accessors"][wheels["primitives"][0]["indices"]]["count"] / 3, 300)
+
+
+class Teacher(unittest.TestCase):
+    ARTICLE = Document("w1", "Toaster", "https://example.org/toaster", "", "wikipedia")
+    SENTENCES = [("The nichrome heating wires glow red and radiate infrared heat that browns the bread.", ARTICLE)]
+
+    def step(self, **changes):
+        return {"title": "Step 2: Heating", "parts": ["Heating element"], "simple": "It gets hot.", "school": "The nichrome wires glow and radiate infrared heat onto the bread.", "expert": "Joule heating.", **changes}
+
+    def test_steps_about_missing_parts_and_repeats_are_dropped(self):
+        lesson = teacher.check({"steps": [self.step(), self.step(), self.step(parts=["Warp drive"], school="It flies.")], "faults": [{"name": "x", "part": "Warp drive", "what_happens": "y"}]}, ["Heating element"], self.SENTENCES, "Toaster")
+        self.assertEqual([step["title"] for step in lesson["steps"]], ["Heating"])
+        self.assertEqual(lesson["faults"], [])
+
+    def test_a_step_without_a_matching_sentence_is_marked(self):
+        lesson = teacher.check({"steps": [self.step(), self.step(school="A lever lowers the carriage against a spring.", expert="It latches.")]}, ["Heating element"], self.SENTENCES, "Toaster")
+        self.assertEqual(lesson["steps"][0]["source"]["title"], "Toaster")
+        self.assertIsNone(lesson["steps"][1]["source"])
+
+    def test_the_heart_has_its_great_vessels_in_blood_colours(self):
+        chosen = anatomy.select("Human heart")
+        if chosen is None:
+            self.skipTest("the anatomy library is not installed")
+        colours = {part["name"]: part["material"] for part in chosen["parts"]}
+        self.assertEqual((colours["Pulmonary trunk"], colours["Superior vena cava"], colours["Arch of aorta"], colours["Left superior pulmonary vein"]), ("venous", "venous", "arterial", "arterial"))
 
 
 if __name__ == "__main__":

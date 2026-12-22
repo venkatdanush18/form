@@ -4,6 +4,7 @@ import { OrbitControls } from '../vendor/three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 import { GLTFExporter } from '../vendor/three/addons/exporters/GLTFExporter.js';
 import { createRealisticView } from './realistic-view.js';
+import { install as installUpgrades } from './upgrades/index.js';
 
 const $ = (selector) => document.querySelector(selector);
 const experience = $('#experience');
@@ -29,7 +30,7 @@ let renderQuality = 'high';
 let pepperGhostEnabled = false;
 let speedHandPreference = 'Left';
 try { speedHandPreference = localStorage.getItem('voir-speed-hand') === 'Right' ? 'Right' : 'Left'; } catch (error) { speedHandPreference = 'Left'; }
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -176,11 +177,8 @@ let objectAudioUrl = null;
 let openSoundAttribution = null;
 let soundEnabled = false;
 let audioContext = null;
-let engineAudioGain = null;
-let engineAudioFilter = null;
-let engineOscillators = [];
-let soundFrequencies = [46, 92, 138];
-let lastAudioUpdate = 0;
+let objectSound = null;
+let voicePace = 1;
 let clipRecorder = null;
 let clipChunks = [];
 let lastClipFrame = 0;
@@ -228,6 +226,7 @@ let savedModelsCache = [];
 let activeSavedModelId = null;
 let heartFlowPaths = [];
 let heartFlowParticles = [];
+let upgrades = null; // lessons, working animations, STEP import and sharing
 
 function metal(color, roughness, metalness, glow) {
   return new THREE.MeshStandardMaterial({
@@ -2535,6 +2534,7 @@ function updatePartPanel(part) {
 }
 
 function openPartView(id) {
+  if (upgrades?.pick(id)) return;
   stopPartQuestion();
   const part = components.find((item) => item.id === id);
   const group = geometryById.get(id);
@@ -2617,7 +2617,7 @@ function selectAt(clientX, clientY, commit = true) {
       if (!object.visible) return false;
       object = object.parent;
     }
-    return true;
+    return !upgrades?.teacher.cutAway(entry.point);
   });
   if (!hit) return null;
   let object = hit.object;
@@ -2676,6 +2676,8 @@ const v8GuideSteps = [
 ];
 
 function guideStepsForCurrentModel() {
+  const workedOut = upgrades?.guideSteps();
+  if (workedOut) return workedOut;
   if (projectInfo?.sample === 'standard-v8') return v8GuideSteps;
   if (projectInfo?.anatomy === 'human-heart') return [
     { title: 'Anterior orientation', text: 'This is a front view. Anatomical right is on your left; the right ventricle makes much of the visible front surface. Rotate to see how the left atrium sits farther back.' },
@@ -2733,6 +2735,7 @@ function updateGuide(index) {
         ? 'Imported file metadata · explanations and physical behavior are not verified.'
         : 'Illustrative V8 cycle · timing and firing order are not engine-specific.';
   $('#narrateStepButton span').textContent = (voiceAudio || window.speechSynthesis?.speaking) ? 'Stop voice' : 'Listen';
+  upgrades?.guideStep(step);
 }
 
 function showHowPanel(force) {
@@ -2741,7 +2744,11 @@ function showHowPanel(force) {
   $('#howPanel').classList.toggle('hidden', !open);
   guideAuto = !!open && engineMotion && !importedFile && !projectInfo?.generator;
   if (open) updateGuide(guideStep);
-  if (!open) stopVoicePlayback();
+  if (open) upgrades?.closeLesson();
+  else {
+    stopVoicePlayback();
+    upgrades?.guideClosed();
+  }
 }
 
 function speakGuideStep() {
@@ -2767,19 +2774,7 @@ function syncSoundButton() {
 }
 
 function soundProfileForObject() {
-  const description = [projectInfo?.name, projectInfo?.notes, projectInfo?.category, importedFile?.name, ...components.map((part) => part.name)].filter(Boolean).join(' ').toLowerCase();
-  const selectedKey = components.find((part) => part.id === selectedId)?.soundKey;
-  const key = selectedKey && selectedKey !== 'ambient' ? selectedKey : projectInfo?.soundKey || selectedKey || inferSoundKey(description);
-  if (key === 'heartbeat') return { key, label: 'heartbeat and breath', frequencies: [34, 48, 67], waveform: 'sine', filter: 180, pulse: 1.15, pulseDepth: 95, noise: 260, noiseType: 'lowpass', noiseGain: 0.055 };
-  if (key === 'water') return { key, label: 'flowing water', frequencies: [55, 110, 165], waveform: 'sine', filter: 360, pulse: 0.24, pulseDepth: 55, noise: 620, noiseType: 'lowpass', noiseGain: 0.09 };
-  if (key === 'reactor') return { key, label: 'plant and turbine hum', frequencies: [49, 98, 196], waveform: 'triangle', filter: 420, pulse: 0.36, pulseDepth: 48, noise: 740, noiseType: 'bandpass', noiseGain: 0.024 };
-  if (key === 'engine') return { key, label: 'motor rumble', frequencies: [46, 92, 138], waveform: 'sawtooth', filter: 240, pulse: 0.7, pulseDepth: 68, noise: 340, noiseType: 'lowpass', noiseGain: 0.035 };
-  if (key === 'servo') return { key, label: 'servo and electronic hum', frequencies: [165, 330, 495], waveform: 'triangle', filter: 720, pulse: 0.48, pulseDepth: 80, noise: 980, noiseType: 'bandpass', noiseGain: 0.02 };
-  if (key === 'animal') return { key, label: 'animal call ambience', frequencies: [320, 480, 715], waveform: 'sine', filter: 1800, pulse: 2.3, pulseDepth: 420, noise: 1450, noiseType: 'bandpass', noiseGain: 0.014 };
-  if (key === 'wind') return { key, label: 'wind and air movement', frequencies: [34, 68, 102], waveform: 'triangle', filter: 190, pulse: 0.17, pulseDepth: 105, noise: 300, noiseType: 'lowpass', noiseGain: 0.105 };
-  if (key === 'bell') return { key, label: 'resonant chime', frequencies: [220, 440, 660], waveform: 'sine', filter: 2200, pulse: 0.31, pulseDepth: 260, noise: 0, noiseType: 'bandpass', noiseGain: 0 };
-  if (key === 'fire') return { key, label: 'fire and crackle', frequencies: [55, 110, 165], waveform: 'triangle', filter: 520, pulse: 0.82, pulseDepth: 150, noise: 1450, noiseType: 'bandpass', noiseGain: 0.032 };
-  return { key: 'ambient', label: 'soft object ambience', frequencies: [58, 116, 174], waveform: 'sine', filter: 320, pulse: 0.42, pulseDepth: 42, noise: 480, noiseType: 'bandpass', noiseGain: 0.018 };
+  return upgrades ? upgrades.teacher.describe() : { key: 'unknown', label: '', recipe: null };
 }
 
 async function searchOpenSounds() {
@@ -2857,65 +2852,15 @@ function createObjectSound() {
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (audioContext || !AudioContextClass) return !!audioContext;
   audioContext = new AudioContextClass();
-  const profile = soundProfileForObject();
-  soundFrequencies = profile.frequencies;
-  engineAudioFilter = audioContext.createBiquadFilter();
-  engineAudioFilter.type = 'lowpass';
-  engineAudioFilter.frequency.value = profile.filter;
-  engineAudioFilter.Q.value = 0.7;
-  engineAudioGain = audioContext.createGain();
-  engineAudioGain.gain.value = 0;
-  engineAudioFilter.connect(engineAudioGain);
-  engineAudioGain.connect(audioContext.destination);
-  for (const [index, frequency] of profile.frequencies.entries()) {
-    const oscillator = audioContext.createOscillator();
-    const gain = audioContext.createGain();
-    oscillator.type = index === 1 ? 'triangle' : profile.waveform;
-    oscillator.frequency.value = frequency;
-    gain.gain.value = [0.035, 0.018, 0.009][index];
-    oscillator.connect(gain);
-    gain.connect(engineAudioFilter);
-    oscillator.start();
-    engineOscillators.push(oscillator);
-  }
-  if (profile.noise) {
-    const frameCount = audioContext.sampleRate;
-    const buffer = audioContext.createBuffer(1, frameCount, audioContext.sampleRate);
-    const samples = buffer.getChannelData(0);
-    for (let index = 0; index < frameCount; index++) samples[index] = (Math.random() * 2 - 1) * 0.7;
-    const noise = audioContext.createBufferSource();
-    const filter = audioContext.createBiquadFilter();
-    const gain = audioContext.createGain();
-    noise.buffer = buffer;
-    noise.loop = true;
-    filter.type = profile.noiseType || 'bandpass';
-    filter.frequency.value = profile.noise;
-    filter.Q.value = 0.58;
-    gain.gain.value = profile.noiseGain ?? 0.024;
-    noise.connect(filter);
-    filter.connect(gain);
-    gain.connect(engineAudioGain);
-    noise.start();
-    engineOscillators.push(noise);
-  }
-  const pulse = audioContext.createOscillator();
-  const pulseDepth = audioContext.createGain();
-  pulse.type = 'sine';
-  pulse.frequency.value = profile.pulse || 0.42;
-  pulseDepth.gain.value = profile.pulseDepth || 32;
-  pulse.connect(pulseDepth);
-  pulseDepth.connect(engineAudioFilter.frequency);
-  pulse.start();
-  engineOscillators.push(pulse);
+  objectSound = upgrades.teacher.startSound(audioContext);
   return true;
 }
 
 function clearGeneratedSound() {
   if (audioContext) audioContext.close().catch(() => {});
   audioContext = null;
-  engineAudioGain = null;
-  engineAudioFilter = null;
-  engineOscillators = [];
+  objectSound = null;
+  upgrades?.teacher.dropSound();
 }
 
 function clearObjectAudio() {
@@ -2935,12 +2880,9 @@ function syncObjectSound() {
     if (soundEnabled) objectAudio.play().catch(() => {});
     else objectAudio.pause();
   }
-  if (audioContext && engineAudioGain) {
+  if (audioContext) {
     if (audioContext.state === 'suspended' && soundEnabled) audioContext.resume().catch(() => {});
-    const target = soundEnabled ? soundVolume * 0.55 : 0;
-    engineAudioGain.gain.setTargetAtTime(target, audioContext.currentTime, 0.22);
-    const speed = 1 + throttle * 0.78 + (engineMotion ? 0.12 : 0);
-    engineOscillators.slice(0, 3).forEach((oscillator, index) => oscillator.frequency.setTargetAtTime(soundFrequencies[index] * speed, audioContext.currentTime, 0.09));
+    objectSound?.volume(soundEnabled ? soundVolume : 0);
   }
   syncSoundButton();
 }
@@ -3035,7 +2977,9 @@ function restoreRealScale(exportRoot) {
 }
 
 async function makeSavedModelBlob() {
+  const resume = upgrades?.pause();
   const exportRoot = modelRoot.clone(true);
+  resume?.();
   exportRoot.traverse((object) => {
     if (object.userData.isHologramPoint || object.userData.isHologramShell) object.visible = false;
     else if (object.userData.componentId) object.visible = true;
@@ -3172,6 +3116,7 @@ function openSavedModelsDrawer() {
 
 function setModelReady(ready) {
   projectAwaitingModel = !ready;
+  upgrades?.modelChanged(ready);
   experience.classList.toggle('no-model', !ready);
   modelRoot.visible = ready;
   controls.enabled = ready;
@@ -3717,6 +3662,8 @@ function animate() {
         particle.userData.flowT = (particle.userData.flowT + delta * particle.userData.flowSpeed) % 1;
         particle.position.copy(particle.userData.flowPath.getPointAt(particle.userData.flowT));
       }
+    } else if (upgrades?.moves() || upgrades?.teaching()) {
+      // The parts themselves move, so the whole model stays still.
     } else if (projectInfo?.generator) {
       modelRoot.rotation.y += delta * (0.16 + throttle * 0.3);
     } else if (!modelActions.length) {
@@ -3731,14 +3678,10 @@ function animate() {
     if (throttle && !soundEnabled) throttle = 0;
     warm.intensity += (22 - warm.intensity) * delta * 0.8;
   }
-  if (audioContext && engineAudioGain && soundEnabled && now - lastAudioUpdate > 90) {
-    lastAudioUpdate = now;
-    const speed = 1 + throttle * 0.78 + (engineMotion ? 0.12 : 0);
-    engineOscillators.slice(0, 3).forEach((oscillator, index) => oscillator.frequency.setTargetAtTime(soundFrequencies[index] * speed, audioContext.currentTime, 0.09));
-  }
   halo.rotation.z += delta * 0.055;
   haloTwo.rotation.y -= delta * 0.035;
   updateExplosion(delta);
+  upgrades?.tick(delta, 1 + throttle * 1.8);
   updateThrownParts(now);
   updateModelVisuals(delta);
   renderer.render(scene, camera);
@@ -3760,6 +3703,7 @@ fitRenderer();
 function setMotion(value) {
   if (projectAwaitingModel || !components.length) return;
   engineMotion = value;
+  upgrades?.setMotion(value);
   throttle = 0;
   for (const action of modelActions) {
     action.enabled = true;
@@ -3768,7 +3712,7 @@ function setMotion(value) {
   }
   $('#motionButton').classList.toggle('active', value);
   $('#motionButton span').textContent = value ? 'Pause' : 'Run model';
-  const runningDetail = projectInfo?.anatomy === 'human-heart' ? 'Animated teaching path · blue to lungs, red to body' : modelActions.length ? 'Playing animation from the GLB' : projectInfo?.generator ? 'Local preview turntable · visual motion only' : importedFile ? 'Showcase turntable · visual motion only' : 'Mechanism animation · not a physics simulation';
+  const runningDetail = projectInfo?.anatomy === 'human-heart' ? 'Animated teaching path · blue to lungs, red to body' : modelActions.length ? 'Playing animation from the GLB' : upgrades?.moves() ? 'Teaching animation · not a physics simulation' : projectInfo?.generator ? 'Local preview turntable · visual motion only' : importedFile ? 'Showcase turntable · visual motion only' : 'Mechanism animation · not a physics simulation';
   updateStatus(value ? (projectInfo?.anatomy === 'human-heart' ? 'Blood flow in motion' : 'Motion playing') : (exploded ? 'Assembly exploded' : 'Model ready'), value ? runningDetail : 'Ready to explore');
   syncObjectSound();
   if (value && !importedFile && !projectInfo?.generator && $('#howPanel').classList.contains('hidden') === false) guideAuto = true;
@@ -3985,7 +3929,7 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
         part.userHidden = !!source.hidden;
         if (projectInfo?.assembly && Array.isArray(source.explode_vector) && source.explode_vector.length === 3 && source.explode_vector.every(Number.isFinite)) {
           part.explode = new THREE.Vector3(...source.explode_vector);
-          part.source = { 'reference-anatomy': 'BodyParts3D reference mesh', 'artist-model': `Model by ${projectInfo.assembly.author}` }[projectInfo.assembly.kind] || 'Local CAD solid (build123d)';
+          part.source = { 'reference-anatomy': 'BodyParts3D reference mesh', 'maker-cad': 'Maker CAD file (STEP)', 'artist-model': `Model by ${projectInfo.assembly.author}` }[projectInfo.assembly.kind] || 'Local CAD solid (build123d)';
         }
         if (group) {
           group.name = part.name;
@@ -4041,12 +3985,20 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
     $('#sceneTitle').dataset.imported = 'true';
     $('#sceneType').textContent = projectInfo?.generator === 'hunyuan3d-shape' ? 'HUNYUAN3D SHAPE' : sourceRecord?.id ? 'SAVED MODEL' : projectInfo?.generator === 'source-assembly' ? 'SOURCE ASSEMBLY' : projectInfo ? 'PROJECT MODEL' : 'IMPORTED GLB';
     const evidence = projectInfo?.assembly;
-    if (evidence) $('#sceneType').textContent = { 'reference-anatomy': 'REFERENCE ANATOMY', 'artist-model': 'REALISTIC MODEL' }[evidence.kind] || 'SEPARATE-PART CAD';
-    $('#sceneSubtitle').textContent = evidence
+    if (evidence) $('#sceneType').textContent = { 'reference-anatomy': 'REFERENCE ANATOMY', 'maker-cad': 'MAKER CAD', 'artist-model': 'REALISTIC MODEL' }[evidence.kind] || 'SEPARATE-PART CAD';
+    const unlike = evidence?.recognisable === false;
+    if (unlike) {
+      $('#sceneType').textContent = 'PARTS DIAGRAM ONLY';
+      updateStatus('Not a true likeness', 'Use this for part names, not for the shape');
+    }
+    $('#sceneSubtitle').textContent = unlike
+      ? `FORM found no realistic model, and this drawing does not look like a real ${projectInfo.name}. Use it only for the part names.`
+      : evidence
       ? evidence.kind === 'artist-model'
-        ? `${components.length} separate parts · “${evidence.title}” by ${evidence.author} · ${evidence.license}`
+        ? `${evidence.closest ? `No exact model found, showing the closest: ${evidence.closest} · ` : ''}${components.length} separate parts · “${evidence.title}” by ${evidence.author} · ${evidence.license}${evidence.named_by_model ? ' · AI guessed some part names' : ''}`
         : evidence.kind === 'reference-anatomy'
         ? `${components.length} real anatomy parts · BodyParts3D, CC BY 4.0`
+        : evidence.kind === 'maker-cad' ? `${components.length} parts · exact sizes from the CAD file · ${evidence.overall}`
         : `${components.length} parts · ${evidence.named_in_sources || 0} named in sources · ${evidence.sized_from_sources || 0} with sourced sizes · the rest estimated`
       : projectInfo?.generator === 'source-assembly'
       ? `Source manifest loaded · ${projectInfo.units ? `source units: ${projectInfo.units}` : 'physical units unspecified'} · source accuracy not independently verified`
@@ -4056,7 +4008,7 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
     updateSelection();
     focusModel();
     syncSoundButton();
-    showToast(projectInfo?.assembly ? `${projectInfo.name} ready · ${components.length} separate parts` : file.name + ' ready for gesture control');
+    showToast(unlike ? `${projectInfo.name}: parts diagram only, not a true likeness` : projectInfo?.assembly ? `${projectInfo.name} ready · ${components.length} separate parts` : file.name + ' ready for gesture control');
     return true;
   } catch (error) {
     showToast(error.message || 'This GLB could not be opened.', true);
@@ -4136,7 +4088,7 @@ function setSoundVolume(value) {
   $('#soundVolumeSlider').value = String(Math.round(amount * 100));
   $('#soundVolumeValue').textContent = `${Math.round(amount * 100)}%`;
   if (objectAudio) objectAudio.volume = amount;
-  if (audioContext && engineAudioGain && soundEnabled) engineAudioGain.gain.setTargetAtTime(amount * 0.55, audioContext.currentTime, 0.12);
+  if (audioContext && soundEnabled) objectSound?.volume(amount);
   clearTimeout(soundVolumeSaveTimer);
   soundVolumeSaveTimer = setTimeout(() => {
     try { localStorage.setItem('voir-sound-volume', String(Math.round(soundVolume * 100))); } catch (error) { /* Storage may be disabled. */ }
@@ -4916,6 +4868,12 @@ function recalibrateGestures() {
 
 function setSoundEnabled(value, feedback = '') {
   if (value && !objectAudio) {
+    const { key, recipe } = soundProfileForObject();
+    if (!recipe) {
+      const name = (projectInfo?.name || 'this object').toLowerCase();
+      showToast(key === 'silent' ? `A real ${name} makes no sound by itself.` : `FORM has no matching sound for ${name}. Use More to find or add a recording.`);
+      return false;
+    }
     let available = false;
     try { available = createObjectSound(); } catch (error) { available = false; }
     if (!available) {
@@ -4929,7 +4887,7 @@ function setSoundEnabled(value, feedback = '') {
   if (!value) throttle = 0;
   syncObjectSound();
   if (feedback) showToast(feedback);
-  else if (value) showToast('Illustrative ' + soundProfileForObject().label + ' · use How it works for narration');
+  else if (value) showToast(`Sound: ${soundProfileForObject().label || 'your recording'} · made on this computer, not a recording`);
   else showToast('Object sound muted');
   return true;
 }
@@ -5059,7 +5017,9 @@ function exportResearchSheet() {
 }
 
 async function exportGlb() {
+  const resume = upgrades?.pause();
   const exportRoot = modelRoot.clone(true);
+  resume?.();
   const hiddenIds = new Set(components.filter((part) => part.userHidden).map((part) => part.id));
   const hologramObjects = [];
   exportRoot.traverse((object) => {
@@ -5479,6 +5439,7 @@ function finishVoicePlayback(requestId) {
     voiceAudioUrl = null;
   }
   scheduleVoiceRestart();
+  upgrades?.voiceEnded();
 }
 
 function stopVoicePlayback() {
@@ -5505,7 +5466,7 @@ function playBrowserVoice(message, requestId) {
   }
   const utterance = new SpeechSynthesisUtterance(message);
   utterance.voice = chooseNaturalBrowserVoice();
-  utterance.rate = 0.96;
+  utterance.rate = 0.96 * voicePace;
   utterance.pitch = 1.02;
   utterance.volume = 1;
   utterance.onend = () => finishVoicePlayback(requestId);
@@ -5539,6 +5500,7 @@ async function speakVoice(text) {
     voiceAudioUrl = URL.createObjectURL(blob);
     voiceAudio = new Audio(voiceAudioUrl);
     voiceAudio.preload = 'auto';
+    voiceAudio.playbackRate = voicePace;
     voiceAudio.onended = () => finishVoicePlayback(requestId);
     voiceAudio.onerror = () => {
       if (requestId === voiceSpeechRequestId) playBrowserVoice(message, requestId);
@@ -6030,6 +5992,7 @@ $('#resetButton').addEventListener('click', resetExperience);
 $('#importModelButton').addEventListener('click', () => $('#modelFileInput').click());
 $('#modelFileInput').addEventListener('change', (event) => {
   const files = [...(event.target.files || [])];
+  if (upgrades?.openFiles(files)) { event.target.value = ''; return; }
   const modelFile = files.find((file) => file.name.toLowerCase().endsWith('.glb'));
   const manifestFiles = files.filter((file) => file.name.toLowerCase().endsWith('.json'));
   if (manifestFiles.length > 1) showToast('Choose one GLB and one companion manifest.', true);
@@ -6060,6 +6023,8 @@ window.addEventListener('keydown', (event) => {
     if (!$('#projectOverlay').classList.contains('is-building')) closeProjectDialog();
     return;
   }
+  if (document.querySelector('dialog[open]')) return;
+  if (event.key === 'Escape' && upgrades?.learning()) { upgrades.closeLesson(); return; }
   if (event.key === 'Escape' && partDetailMode) { closePartView(); return; }
   if (event.key === 'Escape' && !$('#howPanel').classList.contains('hidden')) { showHowPanel(false); return; }
   if (!$('#projectOverlay').classList.contains('hidden')) return;
@@ -6071,6 +6036,7 @@ window.addEventListener('keydown', (event) => {
   if (event.key.toLowerCase() === 'h') setHologram();
   if (event.key.toLowerCase() === 'm') toggleSound();
   if (event.key.toLowerCase() === 'x') setXray();
+  if (event.key.toLowerCase() === 'l' && !projectAwaitingModel) $('#learnButton').click();
   if (event.key.toLowerCase() === 'r') recenterView();
   if (event.key === 'Escape') {
     if (handTracking) stopHandTracking(true);
@@ -6084,6 +6050,43 @@ document.addEventListener('visibilitychange', () => {
   if (voiceModeActive) stopVoiceMode();
   if (engineMotion) setMotion(false);
   if (window.speechSynthesis) window.speechSynthesis.cancel();
+});
+
+upgrades = installUpgrades({
+  scene, camera, renderer, controls, modelRoot,
+  openPart: (id) => openPartView(id),
+  busy: () => partDetailMode || projectAwaitingModel || hologramMix > 0.3 || pepperGhostEnabled || !$('#projectOverlay').classList.contains('hidden'),
+  apart: () => explosionAmount, inPart: () => partDetailMode,
+  talking: () => !!(voiceAudio && !voiceAudio.paused) || !!(window.speechSynthesis?.speaking && !window.speechSynthesis.paused),
+  /** Pause or carry on. Returns true when the voice is now paused. */
+  pauseSpeaking() {
+    if (voiceAudio) { if (voiceAudio.paused) { voiceAudio.play().catch(() => {}); return false; } voiceAudio.pause(); return true; }
+    const speech = window.speechSynthesis;
+    if (!speech?.speaking) return false;
+    if (speech.paused) { speech.resume(); return false; }
+    speech.pause();
+    return true;
+  },
+  setVoicePace(value) { voicePace = value; if (voiceAudio) voiceAudio.playbackRate = value; },
+  components, geometryById, info: () => projectInfo,
+  moving: () => engineMotion, setMotion, explode: setExploded, closePart: closePartView, closeGuide: () => showHowPanel(false),
+  guideSteps: guideStepsForCurrentModel, guideIndex: () => guideStep, showStep: updateGuide,
+  speak: speakVoice, stopSpeaking: stopVoicePlayback, toast: showToast, status: updateStatus,
+  importModel, manifest: createObjectManifest, modelBlob: makeSavedModelBlob, download: downloadBlob, fileName: exportFilename,
+  /** A copy of the model without display effects, and its real size when that is known. */
+  cleanClone() {
+    const resume = upgrades?.pause();
+    const root = modelRoot.clone(true);
+    resume?.();
+    const effects = [];
+    root.traverse((object) => {
+      if (object.userData.isHologramPoint || object.userData.isHologramShell) effects.push(object);
+      else object.visible = true;
+    });
+    for (const object of effects) object.parent?.remove(object);
+    return root;
+  },
+  realScale(root) { restoreRealScale(root); return !!(projectInfo?.assembly && projectInfo.modelScale); },
 });
 
 projectInfo = null;

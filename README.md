@@ -36,7 +36,7 @@ FORM uses Tencent’s [Hunyuan3D-2](https://github.com/Tencent-Hunyuan/Hunyuan3D
 bash tools/setup_hunyuan3d.sh
 ```
 
-Restart FORM after setup. The model weights download on the first Hunyuan3D generation, so that first build needs internet access and can take longer. Later builds use the local cache. The model runs on the device and the reference image is sent to the local FORM backend. Tencent’s Hunyuan3D license is non-commercial; read the upstream license before using it commercially or redistributing its weights.
+Restart FORM after setup. The model weights download on the first Hunyuan3D generation, so that first build needs internet access and can take longer. Later builds use the local cache. The model runs on the device and the reference image is sent to the local FORM backend. Tencent’s [Hunyuan3D license](https://github.com/Tencent-Hunyuan/Hunyuan3D-2/blob/main/LICENSE) does not cover the European Union, the United Kingdom, or South Korea, including use of generated models there. Products with more than 1 million monthly users need Tencent’s approval, and an acceptable use policy applies. Read it before using or redistributing the code or weights.
 
 ## Create and explore
 
@@ -52,13 +52,13 @@ What happens when the library lacks the name:
 | Situation | Result |
 | --- | --- |
 | The object has another common name | FORM searches for that name. |
-| Only the general kind exists, such as a motorcycle for "Hero Splendor" | FORM builds the closest kind and says so in the model's notes. |
-| Nothing suitable exists | FORM researches the object and builds a parts diagram instead. |
+| Only the general kind exists, such as a motorcycle for "Hero Splendor" | FORM builds the closest kind and says so under the title. |
+| Nothing suitable exists | FORM researches the object and builds a parts diagram instead. It then draws the result and uses CLIP to check that the shape looks like the object. If it does not, the title area says "Parts diagram only". |
 | The name is a human organ or the human body | FORM uses the BodyParts3D anatomy meshes. |
 
 **More > Try another version** builds the next best match. Every model shows its creator and licence. Keep that credit when you share it.
 
-**Parts diagram with internals** researches the object and builds simplified CAD parts, including inside parts that artists often leave out. It reads Wikipedia and Wikidata, chooses a layout, and builds each part as a solid at real scale with build123d. Common machines have a hand-written layout in `backend/assembly/blueprints.py`. Other objects are planned by the local model, which takes minutes and gives rougher results. Pages are cached in `.cache/research` for 14 days.
+**Parts diagram with internals** researches the object and builds simplified CAD parts, including inside parts that artists often leave out. It reads Wikipedia and Wikidata, chooses a layout, and builds each part as a solid at real scale with build123d. Common machines have a hand-written layout in `backend/assembly/blueprints.py`. Other objects are planned by the local model, which takes minutes and gives rougher results. Pages are cached in `.cache/research` for 14 days. A checker then looks for parts that overlap, stick out, or float, and repairs them. What it corrected is listed in the model's evidence.
 
 Each part shows what is known about it:
 
@@ -84,6 +84,24 @@ For separate researched components, open a `.glb` together with its `.json` FORM
 
 GLB mesh extents are reported in source model units when a manifest does not provide dimensions. These are not real-world measurements until the source scale and units are documented. Use cited drawings or CAD for engineering dimensions, and domain tools with actual inputs for physical flow or motion.
 
+## Learn, share, and view in your space
+
+- **How it works** — press **How it works**, then **Play all**. FORM narrates the main steps, highlights the part that is acting, and moves it: wheels, shafts, gears, and blades turn, pistons slide, heaters glow, and hearts beat. The movement shows the idea. It is not a physics simulation, and speeds and gear ratios are illustrative.
+  - **Three levels** — **Simple**, **School**, and **Expert** change how each step is explained. **Pause**, **Repeat**, and **Slower** control the voice, and the camera moves to the parts being explained.
+  - **Any object** — the first time you open it, the local model writes a lesson for that object from the articles FORM read, which takes a minute or two. Each step shows the closest sentence FORM found. When there is none, the step says **Not sure**, so check it before relying on it.
+  - **The heart** — a lesson written by hand and checked against the linked articles. Blue beads show blood that is low in oxygen and red beads show blood that is rich in it. They stop at each valve while it is closed. It is a teaching animation, not a simulation or medical advice.
+- **Labels** — press **Labels** or `N` to show or hide part names. Names stay hidden during a quiz.
+- **Inside** — press **Inside** or `I` for a see-through or cut-open view. Slide **Depth** to move the cut and use **Turn cut** to change its direction.
+- **Learn** (or **L**) — a guided tour of the main parts, then a quiz that asks you to point at the right part or pick the right answer. Missed parts are listed at the end for review.
+- **More → Share and AR** — makes a link and QR code for phones and computers on the same Wi-Fi. Nothing is shared until you press the button. Only that one model is reachable, its address is unguessable, and **Stop sharing** or closing FORM ends it. **Save shareable file** makes one HTML file that opens in any modern browser without FORM.
+- **AR at real size** — open the shared link on an iPhone or iPad and tap **View in your space**. Models with a known scale appear at real size, so a car is car-sized. Others are scaled to 30 cm. Android phones open Google Scene Viewer, which may refuse a link that is not on the public internet.
+
+The share link uses port 4180 (set `SHARE_PORT` to change it). A computer firewall may ask to allow Node.js the first time.
+
+### Open a maker's STEP file
+
+**Open 3D model** also accepts `.step` and `.stp` files, which many makers publish for their products. FORM keeps the exact shapes, sizes, names, colours, and positions, and splits the assembly into its parts (up to 400). It needs the separate-part builder. Files stay on this computer.
+
 ## Saved models
 
 Created and imported models are saved automatically to **Saved models** in this browser using IndexedDB. Use **Save to library** after editing to update the saved copy. The library is local to this browser and device; use **Export GLB** to move a model elsewhere. If browser storage is full or unavailable, FORM shows a save error and the GLB export remains available.
@@ -106,13 +124,13 @@ Click **Gesture mode** to start local hand tracking. Choose **Full** for the cam
 
 Click **Voice** or press **V** to start the microphone. Try “make this blue,” “hide this,” “show all,” “undo,” “add a bolt,” “add something to it,” “brighter,” or “explain this part.” Voice-added shapes use Sculta and are illustrative. Speech recognition needs browser microphone permission; research questions use the local Ollama model.
 
-Mouse drag, scroll, and touch work in the viewport. Keyboard controls: **Space** reset, **R** re-center, **E** explode, **H** hologram, **M** mute, **X** X-ray, **G** gesture mode, **V** voice mode, and **Enter** run or pause.
+Mouse drag, scroll, and touch work in the viewport. Keyboard controls: **Space** reset, **R** re-center, **E** explode, **H** hologram, **M** mute, **X** X-ray, **G** gesture mode, **L** learn, **N** part names, **I** see inside, **V** voice mode, and **Enter** run or pause.
 
 ### Display and sound
 
-Normal view uses a monochrome studio look. Hologram view switches to a black field with white scanlines, a radial HUD, an additive Fresnel rim, and a particle shell without reloading the model. Hand landmarks and the gesture cursor use a white glow. **Pepper’s Ghost** arranges four mirrored copies for a physical four-way reflection pyramid; a screen alone does not create a floating image.
+The controls are clear glass panels over soft coloured light, in the style of Apple's Liquid Glass. The theme lives in `src/glass.css`. It uses each system's own font, and becomes solid if you turn on **Reduce transparency** (macOS) or turn off **Transparency effects** (Windows). Hologram view switches to a black field with white scanlines, a radial HUD, an additive Fresnel rim, and a particle shell without reloading the model. Hand landmarks and the gesture cursor use a white glow. **Pepper’s Ghost** arranges four mirrored copies for a physical four-way reflection pyramid; a screen alone does not create a floating image.
 
-Sound is synthesized locally for the current object or selected part, with category-matched profiles. These are soundscapes, not authentic recordings. **Sound level** raises or lowers playback. **Find open sound** searches Wikimedia Commons for reusable recordings and shows the file license/artist; choosing one plays the recording. Internet access is required for that search, and the built-in sound remains available offline. **Add sound file** plays a recording you provide.
+Sound is made on this computer to match the object: a heart goes lub-dub in time with its valves, a drill whines, a clock ticks. These are not recordings. An object that makes no sound of its own, such as a chair, stays silent and says so. The sound gets quieter while the teacher talks. **Sound level** raises or lowers playback. **Find open sound** searches Wikimedia Commons for reusable recordings and shows the file license/artist; choosing one plays the recording. Internet access is required for that search, and the built-in sound remains available offline. **Add sound file** plays a recording you provide.
 
 Human anatomy comes from BodyParts3D reference meshes, so its organs, bones, and vessels are separate real shapes. FORM does not simulate blood flow, nerve signals, or other physiology.
 
@@ -123,6 +141,7 @@ Use **Parts** to search the model inventory and focus a component. X-ray and exp
 Open **More** for:
 
 - **Export GLB** — save the current assembly with hologram effects removed.
+- **3D print** — save a 3MF for Bambu Studio, Orca Slicer, PrusaSlicer, or Cura, or an STL without colours. Choose the longest side in millimetres, the bed, one assembled piece or a kit of flat parts, and how many filament colours to use. FORM makes CAD curves smoother for the chosen size, closes surface faults, leaves out parts under 0.8 mm, and says when something is too big for the bed. Bambu Studio 2.5 and later reads the colours and asks you to confirm them; in older versions, set each part's filament by hand.
 - **Export STEP** — save the real-size CAD solids for FreeCAD, Fusion, or another CAD app. Anatomy has no STEP file because it is mesh data.
 - **Export manifest** — save part names, local anchors, explode vectors, descriptions, material notes, sound keys, research citations, and the selected open sound’s license/artist/source as JSON.
 - **Export research sheet** — save a printable HTML summary; use the browser’s print dialog to save it as PDF.
@@ -154,6 +173,8 @@ python3 tools/validate_asset_contract.py object.glb object.manifest.json
 | [build123d](https://github.com/gumyr/build123d) | CAD solids, STEP and GLB | Apache-2.0 |
 | [BodyParts3D 4.0](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html) through [human-atlas](https://github.com/ashemag/human-atlas) | Segmented human anatomy | Data CC BY 4.0, code MIT |
 | [ambientCG](https://ambientcg.com/license) | Surface textures | CC0 1.0 |
+| [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | QR code for sharing | MIT |
+| [fflate](https://github.com/101arrowz/fflate) | Packs AR files | MIT |
 
 Keep the BodyParts3D credit when you share an anatomy model. FORM writes it into the manifest.
 
@@ -162,3 +183,27 @@ Sculta can build editable, named primitive assemblies for quick previews. It top
 The app’s pipeline check evaluated boxes, spheres, cylinders, cones, pipes, gears, toruses, and the ribbed, perforated, slotted, panelled, spoked, and treaded Sculta details. These all produced watertight solids in the local engine. That confirms the Sculta WASM path runs; its visible limitation is the recipe’s primitive geometry, not the mesh exporter.
 
 Sculta is pinned to [`sculta-3d` 0.4.7](https://github.com/wrong-nebula/sculta) and is licensed [GPL-3.0-or-later](https://github.com/wrong-nebula/sculta/blob/main/LICENSE). Review that license before distributing the app or bundling the Sculta runtime.
+
+## Logo and icons
+
+The FORM logo is an F made of three separate parts. The files are in `brand/`:
+
+- `form-icon.svg` and `form-icon-1024.png`: the app icon
+- `form-mark.svg`: the F alone, with a clear background
+- `form.icns` for macOS, `form.ico` for Windows, and `favicon.svg` and `apple-touch-icon.png` for browsers and phones
+
+To change the logo, edit `tools/build_icons.mjs` and run `node tools/build_icons.mjs` on a Mac with Google Chrome.
+
+## License
+
+Copyright (C) 2026 Venkat Danush Akula.
+
+FORM is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It comes without any warranty. See [LICENSE](LICENSE) for the full terms.
+
+This license covers FORM’s own code. Third-party parts keep their own licenses:
+
+- **Sculta** (GPL-3.0-or-later) is loaded directly by FORM, so FORM uses the same license.
+- **three.js** (MIT) is included in `vendor/three` with [its license](vendor/three/LICENSE).
+- **MediaPipe** (Apache-2.0) runs hand tracking and is downloaded when gesture mode starts.
+- **Hunyuan3D** is an optional separate download under Tencent’s own license. It is not part of FORM and is not covered by the GPL.
+- **BodyParts3D**: “BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International”. Keep this credit with any anatomy model you share.

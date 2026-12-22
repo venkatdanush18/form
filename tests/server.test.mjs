@@ -50,7 +50,7 @@ after(() => {
 });
 
 test('serves the files the app needs', async () => {
-  for (const path of ['/', '/index.html', '/src/main.js', '/src/styles.css?v=1', '/vendor/three/three.module.js', '/docs/asset-sourcing-and-accuracy.md']) {
+  for (const path of ['/', '/index.html', '/src/main.js', '/src/styles.css?v=1', '/vendor/three/three.module.js', '/docs/asset-sourcing-and-accuracy.md', '/brand/form-icon.svg', '/brand/form.ico']) {
     assert.equal((await get(path)).status, 200, path);
   }
 });

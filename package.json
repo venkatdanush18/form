@@ -2,12 +2,13 @@
   "name": "form-3d-studio",
   "version": "0.1.0",
   "private": true,
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "description": "An evidence-aware 3D intelligence studio prototype.",
   "scripts": {
     "dev": "node server.mjs",
     "start": "node server.mjs",
-    "test": "node --test tests/server.test.mjs"
+    "test": "node --test tests/server.test.mjs tests/upgrades.test.mjs tests/teacher.test.mjs tests/making.test.mjs"
   },
   "dependencies": {
     "sculta-3d": "0.4.7"

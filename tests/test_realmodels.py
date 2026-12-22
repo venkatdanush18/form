@@ -38,6 +38,30 @@ class RealModelTests(unittest.TestCase):
         with patch.object(realmodels, "ask_vision", side_effect=OSError), patch.object(realmodels, "is_kind", side_effect=lambda word: word == "car"):
             self.assertEqual(realmodels.other_names("m", "Honda City car", "", lambda: False), ["car"])
 
+    def test_only_foreign_part_names_are_translated(self):
+        for reply, expected in (
+            ({"language": "English", "english": ["Nose"]}, {}),
+            ({"language": "Portuguese", "english": ["front wheel"]}, {"Roda dianteira": "Front wheel"}),
+            ({"language": "Portuguese", "english": ["front wheel", "extra"]}, {}),
+        ):
+            with patch.object(realmodels, "ask_vision", return_value=reply):
+                self.assertEqual(realmodels.in_english("m", "Car", ["Roda dianteira"], lambda: False), expected)
+
+    def test_a_repeated_name_on_a_very_different_size_is_dropped(self):
+        minaret, dome = [2, 20, 2], [18, 22, 18]
+        self.assertEqual(realmodels.odd_ones_out(["Minaret", "Minaret", "Minaret", "Minaret", "Plinth"], [dome, minaret, minaret, minaret, dome]), [0])
+        self.assertEqual(realmodels.odd_ones_out(["Wheel", "Wheel"], [minaret, dome]), [])
+
+    def test_interior_is_only_claimed_when_the_creator_says_so(self):
+        self.assertTrue(realmodels.has_interior({"name": "Church with interior", "tags": ""}))
+        self.assertIsNone(realmodels.has_interior({"name": "Church", "tags": "stone tower"}))
+
+    @unittest.skipUnless(realmodels.ready(), "the model index is not installed")
+    def test_joined_names_find_the_usual_spelling(self):
+        self.assertEqual(realmodels.spelling("tajmahal"), "taj mahal")
+        self.assertEqual(realmodels.spelling("Violin"), "violin")
+        self.assertEqual(realmodels.spelling("xyzzyqq"), "xyzzyqq")
+
     def test_repeated_names_are_numbered(self):
         self.assertEqual(len(set(jobs._unique_names(["Seat", "Seat", "Unidentified part"]))), 3)
 

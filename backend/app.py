@@ -12,6 +12,7 @@ import html
 import hashlib
 import json
 import os
+import subprocess
 import re
 import tempfile
 import urllib.error
@@ -28,6 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from dotenv import load_dotenv
 
 from backend.assembly import jobs as assembly_jobs
+from backend.assembly import step_import, teacher
 
 load_dotenv()
 
@@ -984,6 +986,28 @@ def _assembly_job(job_id: str) -> assembly_jobs.Job:
     return job
 
 
+@app.post("/api/step")
+async def open_step_file(file: UploadFile = File(...)) -> dict[str, object]:
+    """Open a maker's STEP file as separate parts. Poll the returned job like any build."""
+    if not (file.filename or "").lower().endswith((".step", ".stp")):
+        raise HTTPException(status_code=415, detail="Choose a .step or .stp file.")
+    is_ready, message = assembly_jobs.ready()
+    if not is_ready:
+        raise HTTPException(status_code=503, detail=message)
+    handle, name = tempfile.mkstemp(suffix=".step")
+    size = 0
+    with os.fdopen(handle, "wb") as target:
+        while block := await file.read(1 << 20):
+            size += len(block)
+            if size > step_import.MAX_BYTES:
+                break
+            target.write(block)
+    if not size or size > step_import.MAX_BYTES:
+        os.unlink(name)
+        raise HTTPException(status_code=413, detail="Choose a STEP file smaller than 200 MB.")
+    return step_import.start(file.filename or "model.step", Path(name)).view()
+
+
 @app.get("/api/assembly/{job_id}")
 async def assembly_status(job_id: str) -> dict[str, object]:
     return _assembly_job(job_id).view()
@@ -994,6 +1018,17 @@ async def cancel_assembly(job_id: str) -> dict[str, object]:
     job = _assembly_job(job_id)
     assembly_jobs.cancel(job)
     return job.view()
+
+
+@app.post("/api/assembly/{job_id}/print-mesh")
+async def assembly_print_mesh(job_id: str, size: float = Query(default=180, ge=10, le=2000)) -> Response:
+    try:
+        data = await asyncio.to_thread(assembly_jobs.print_mesh, _assembly_job(job_id), size)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except subprocess.SubprocessError as error:
+        raise HTTPException(status_code=502, detail="The finer mesh could not be made.") from error
+    return Response(data, media_type="model/gltf-binary")
 
 
 @app.get("/api/assembly/{job_id}/{file_name}")
@@ -1072,6 +1107,32 @@ async def generate_object_image(request: ImageRequest) -> dict[str, str]:
     while len(IMAGE_CACHE) > IMAGE_CACHE_LIMIT:
         IMAGE_CACHE.popitem(last=False)
     return {"mime_type": "image/png", "data": encoded}
+
+
+class LessonPart(BaseModel):
+    name: str = Field(min_length=1, max_length=90)
+    role: str = Field(default="", max_length=300)
+
+
+class LessonRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=90)
+    parts: list[LessonPart] = Field(min_length=3, max_length=60)
+
+
+@app.post("/api/lesson")
+async def start_lesson(request: LessonRequest) -> dict[str, object]:
+    """Write a checked lesson about an object. Poll the returned id until its state changes."""
+    if not ollama_model_ready():
+        raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
+    return await asyncio.to_thread(teacher.start, request.name, [part.model_dump() for part in request.parts], OLLAMA_MODEL)
+
+
+@app.get("/api/lesson/{lesson_id}")
+async def read_lesson(lesson_id: str) -> dict[str, object]:
+    lesson = teacher.get(lesson_id)
+    if lesson is None:
+        raise HTTPException(status_code=404, detail="That lesson is no longer available. Open How it works again.")
+    return lesson
 
 
 @app.post("/api/ask", response_model=ObjectAnswer)

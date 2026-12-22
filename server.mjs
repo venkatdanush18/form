@@ -3,10 +3,12 @@ import { spawn } from 'node:child_process';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { extname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createSharing } from './share.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const port = Number(process.env.PORT || 4173);
 const backendPort = Number(process.env.BACKEND_PORT || 8000);
+const sharing = createSharing({ root, store: resolve(root, '.cache', 'shares'), port: Number(process.env.SHARE_PORT || 4180) });
 let backendProcess = null;
 let backendReadyPromise = null;
 
@@ -56,7 +58,7 @@ const contentTypes = {
 
 // Only files the browser needs are served. Everything else, such as .env and backend code, is a 404.
 const publicFiles = new Set(['index.html']);
-const publicFolders = ['src', 'vendor', 'docs', 'node_modules/sculta-3d/lib', 'node_modules/sculta-3d/wasm'];
+const publicFolders = ['src', 'brand', 'vendor', 'viewer', 'docs', 'node_modules/sculta-3d/lib', 'node_modules/sculta-3d/wasm'];
 
 function publicFilePath(pathname) {
   const targetPath = resolve(root, `.${pathname === '/' ? '/index.html' : pathname}`);
@@ -76,6 +78,7 @@ async function handleRequest(incoming, response) {
   } catch (error) {
     response.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' }); response.end('Bad request'); return;
   }
+  if (pathname.startsWith('/form/')) { await sharing.control(incoming, response, pathname); return; }
   if (pathname.startsWith('/api/')) {
     if (!backendReadyPromise || !await backendReadyPromise) {
       response.writeHead(503, { 'content-type': 'application/json; charset=utf-8' });
@@ -125,6 +128,7 @@ server.listen(port, '127.0.0.1', () => {
 backendReadyPromise = startBackendIfNeeded();
 function shutdown() {
   stopBackend();
+  sharing.stop();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1500).unref();
 }
