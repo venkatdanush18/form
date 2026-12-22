@@ -88,8 +88,10 @@ export class Views {
       floor.visible = shown;
       this.blur += ((this.calm && !still.matches ? 1 : 0) - this.blur) * Math.min(1, delta * 3);
       this.surfaces.tick();
+      // Close up, shade reaches less far and everything stays sharp, or it turns black and grainy.
+      const far = THREE.MathUtils.smoothstep(this.centre.distanceTo(camera.position) / (this.deep || 1), 1.3, 2.9);
       const level = this.quality;
-      if (this.film && shown && level < 2) this.cinema.render(scene, camera, { part: split, radius: this.deep, blur: level > 0 ? 0 : this.blur, shade: true, focus: { at: this.centre.distanceTo(camera.position) - this.deep * 0.25, deep: this.deep * 0.62 } });
+      if (this.film && shown && level < 2) this.cinema.render(scene, camera, { part: split, radius: this.deep * (0.2 + 0.8 * far), blur: level > 0 ? 0 : this.blur * far, shade: true, focus: { at: this.centre.distanceTo(camera.position) - this.deep * 0.25, deep: this.deep * 0.62 } });
       else renderer.render(scene, camera);
       floor.visible = false;
     }
