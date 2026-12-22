@@ -4,15 +4,21 @@ A dual-mode 3D object explorer with a simple create flow, searchable parts, hand
 
 [About FORM](ABOUT.md) says what it does, who made it, what it is built with, and what it cannot do yet.
 
-## Run locally
 ## Install the app
+
 FORM runs as an app on Apple silicon Macs and 64-bit Windows computers. Download the `.dmg` (Mac) or `.exe` (Windows) from this repository's **Releases** page when one is published there, or [build it yourself](#build-the-desktop-apps).
+
 - **Mac:** open the `.dmg` and drag FORM to Applications. The app has no Apple developer signature, so macOS blocks it the first time. Open **System Settings → Privacy & Security** and press **Open Anyway**.
 - **Windows:** run the `.exe`. It has no paid signature either, so SmartScreen may warn you. Choose **More info → Run anyway**.
+
 The first start downloads the 3D tools, about 2 GB. The local AI models are a separate choice of about 11 GB and need the free app [Ollama](https://ollama.com/download). Without them, FORM can still build models from the open library, common machines, and human anatomy.
+
 The app does everything the browser version does, except voice commands and spoken questions: these need the speech service in Chrome or Edge. Choose **Help → Open in browser** to use them. The app and the browser version keep separate **Saved models**; use **Export GLB** to move one.
+
 Everything FORM downloads or saves is in one folder: `~/Library/Application Support/FORM` on a Mac and `%LOCALAPPDATA%\FORM` on Windows. Removing the app leaves that folder, so delete it too if you want the space back.
+
 ## Run from the source code
+
 You need [Node.js](https://nodejs.org) 22 or later, and [uv](https://docs.astral.sh/uv/) or Python 3.11.
 
 ```sh
