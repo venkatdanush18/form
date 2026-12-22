@@ -56,7 +56,8 @@ class RealModelTests(unittest.TestCase):
     def test_the_article_gives_the_kind_without_asking_the_model(self):
         kinds = realmodels.stated_kinds
         self.assertIn("motorcycle", kinds("Royal enfield classic 350", "Royal Enfield Classic", "The Royal Enfield Classic models are Royal Enfield motorcycles that have been in production."))
-        self.assertIn("motorcycle", kinds("Hero Splendor", "Splendor (motorcycle)", "The Hero Splendor is an entry-level motorcycle manufactured in India."))
+        self.assertEqual(kinds("Hero Splendor", "Splendor (motorcycle)", "The Hero Splendor is an entry-level motorcycle manufactured in India."), ["motorcycle"])
+        self.assertEqual(kinds("Qutub Minar", "Qutb Minar", "")[0], "Qutb Minar")
         self.assertEqual(kinds("Pacemaker", "Pacemaker", "A pacemaker is an implanted medical device that generates pulses."), [])
         self.assertEqual(kinds("Pacemaker", "Football", "Football is a ball game."), [])
 
