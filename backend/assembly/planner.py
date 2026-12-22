@@ -25,7 +25,7 @@ SHAPES = {
     "circuit": "circuit board with components", "bikeframe": "bicycle or motorcycle frame of joined tubes, side view along z",
     "fork": "two-leg wheel fork", "handlebar": "bent handlebar", "carbody": "hollow car, van or cab body with windows",
 }
-MATERIALS = ["steel", "dark-metal", "aluminium", "copper", "brass", "painted-metal", "plastic", "rubber", "glass", "wood", "concrete", "stone", "fabric", "leather", "ceramic", "water", "organic"]
+MATERIALS = ["steel", "dark-metal", "aluminium", "copper", "brass", "painted-metal", "white-paint", "plastic", "rubber", "glass", "wood", "concrete", "stone", "fabric", "leather", "ceramic", "water", "organic"]
 RELATIONS = ["base", "above", "below", "left", "right", "front", "behind", "inside", "around", "through", "at"]
 PATTERNS = ["single", "ring", "row", "corners", "mirror"]
 MIN_PARTS, MAX_PARTS = 10, 22

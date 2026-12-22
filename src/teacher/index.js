@@ -79,6 +79,8 @@ export function installTeacher(app, mechanism) {
 
   app.isCut = (point) => look.inside === 'cut' && look.plane.distanceToPoint(point) < 0;
 
+  labels.seeThrough = () => look.inside === 'glass' || !!app.xray?.();
+
   // ---- Panel controls
   const levelBar = make(`<div class="teach-row" role="group" aria-label="How detailed the explanation is">${LEVELS.map(([key, name]) => `<button type="button" data-level="${key}">${name}</button>`).join('')}</div>`);
   const voiceBar = make('<div class="teach-row" role="group" aria-label="Voice controls"><button type="button" data-voice="pause">Pause</button><button type="button" data-voice="repeat">Repeat</button><button type="button" data-voice="slow" aria-pressed="false">Slower</button></div>');
@@ -243,8 +245,33 @@ export function installTeacher(app, mechanism) {
   }
 
   // ---- Sound
+  let inStep = false;
+  /** Sounds in one turn of the main part, or in one second for a clock. */
+  function rhythm() {
+    const { machine, pistons } = mechanism;
+    if (machine.clock) return mechanism.motions?.some((motion) => motion.period === 2) ? 1 : 2;
+    return machine.engine ? (pistons || machine.engine) / 2 : machine.per || 0; // a four-stroke cylinder fires every second turn
+  }
+  const motionBar = document.createElement('div');
+  motionBar.className = 'motion-note hidden';
+  motionBar.innerHTML = '<p role="status"></p><button type="button" hidden></button>';
+  document.querySelector('#experience').append(motionBar);
+  const stepButton = motionBar.querySelector('button');
+  function writeMotion() {
+    const on = app.moving() && !!app.info() && app.info().sample !== 'standard-v8';
+    motionBar.classList.toggle('hidden', !on);
+    if (!on) return;
+    motionBar.querySelector('p').textContent = mechanism.note();
+    stepButton.hidden = !(sound && rhythm() && mechanism.machine.slower > 1.05);
+    stepButton.textContent = inStep ? 'Sound: in step with the picture' : 'Sound: real speed';
+    stepButton.setAttribute('aria-pressed', String(inStep));
+  }
+  let noteAt = Infinity;
+  app.noteTop = () => noteAt;
+  const measureNote = () => { const box = motionBar.getBoundingClientRect(); noteAt = box.height && getComputedStyle(motionBar).visibility !== 'hidden' ? box.top - stage.getBoundingClientRect().top : Infinity; };
+  stepButton.addEventListener('click', () => { inStep = !inStep; writeMotion(); });
   const describe = () => soundFor(app.info()?.name || '', app.components.map((part) => part.name));
-  function startSound(context, output) { const { recipe } = describe(); if (!recipe) return null; sound = new ObjectSound(context, recipe, output); return sound; }
+  function startSound(context, output) { const { recipe } = describe(); if (!recipe) return null; sound = new ObjectSound(context, recipe, output); mechanism.plan(); writeMotion(); return sound; }
 
   addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.target.closest?.('input, textarea, select, dialog, [role=dialog]') || !app.components.length) return;
@@ -256,7 +283,8 @@ export function installTeacher(app, mechanism) {
     look, labels, flow, steps, guideStep, guideClosed, showLevels, writeLesson, describe, startSound, setInside, fly,
     /** The lesson as written, for quizzes and other tools. */
     lesson: () => lesson,
-    dropSound() { sound = null; },
+    dropSound() { sound = null; writeMotion(); },
+    motionChanged: () => writeMotion(),
     beforeMotion(on) {
       if (!heart()) return;
       if (on && !flow.mesh) flow.build();
@@ -293,8 +321,17 @@ export function installTeacher(app, mechanism) {
     tick(delta, speed) {
       clock += delta * speed;
       const time = mechanism.rigs ? mechanism.time : clock;
+      const { machine } = mechanism;
       if (flow.mesh) { flow.mesh.visible = app.moving() && app.apart() < 0.02 && !app.inPart(); if (flow.mesh.visible) flow.tick(delta * speed, time); }
-      sound?.tick(speed, beatPhase(time), time, app.talking());
+      // Strokes, blades and ticks are heard as they happen on screen. When the picture is slowed down so it
+      // can be seen, the sound stays at its real speed unless the person asks for both in step.
+      const per = rhythm();
+      const ticking = machine.clock;
+      const locked = !!per && (ticking || inStep || machine.slower <= 1.05);
+      sound?.tick(speed, beatPhase(time), time, app.talking(), {
+        count: ticking ? time * per : mechanism.turns * per, rate: ticking ? per : machine.real * per, locked,
+        slowed: inStep && machine.slower > 1.05, level: mechanism.rigs?.length ? mechanism.level : mechanism.motions?.length ? 0 : 1,
+      });
       if (flight) {
         flight.at = Math.min(1, flight.at + delta / 1.1);
         const eased = flight.at * flight.at * (3 - 2 * flight.at);
@@ -302,7 +339,7 @@ export function installTeacher(app, mechanism) {
         app.controls.target.lerpVectors(flight.look, flight.target, eased);
         if (flight.at === 1) flight = null;
       }
-      if (performance.now() - edgesAt > 300) { edgesAt = performance.now(); edges = [edge('left'), edge('right'), headingEdge(), floor()]; }
+      if (performance.now() - edgesAt > 300) { edgesAt = performance.now(); edges = [edge('left'), edge('right'), headingEdge(), floor()]; measureNote(); }
       labels.tick(app.testing?.());
     },
   };
