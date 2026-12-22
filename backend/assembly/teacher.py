@@ -18,7 +18,7 @@ from . import kinds, research
 
 ROOT = Path(__file__).resolve().parents[2]
 STORE = ROOT / ".cache" / "lessons"
-REVISION = "lesson-v4"
+REVISION = "lesson-v5"
 MAX_PARTS = 18
 LEVELS = ("simple", "school", "expert")
 SYSTEM = (
@@ -35,8 +35,32 @@ ENOUGH = 4  # certain part names a lesson can be built on
 
 
 def _same(name: str) -> str:
-    """ "Front wheels" and "Front Wheel 2" are one kind of part."""
-    return " ".join(research.stem(word) for word in re.sub(r"[^a-z ]+", " ", name.casefold()).split()) or name.casefold()
+    """ "Front wheels" and "Front Wheel 2" are one kind of part, and so are "Left lens" and "Right lens"."""
+    words = re.sub(r"[^a-z ]+", " ", name.casefold()).split()
+    return " ".join(research.stem(word) for word in words if word not in {"left", "right"}) or name.casefold()
+
+
+def _kinds_of(parts: list[dict], text: str) -> tuple[list[dict], dict[str, list[str]]]:
+    """One entry for each kind of part, those the articles talk about first, and the real names behind each kind."""
+    groups: dict[str, list[dict]] = {}
+    for part in parts:
+        groups.setdefault(_same(part["name"]), []).append(part)
+    said = " " + " ".join(research.stem(word) for word in re.sub(r"[^a-z ]+", " ", text.casefold()).split()) + " "
+    order = sorted(groups, key=lambda kind: (-min(said.count(f" {kind} "), 6), list(groups).index(kind)))
+    shown, names = [], {}
+    for kind in order[:MAX_PARTS]:
+        first = groups[kind][0]
+        label = re.sub(r"\s+", " ", re.sub(r"\b(?:left|right)\b|\s\d+$", " ", first["name"], flags=re.I)).strip() or first["name"]
+        shown.append({**first, "name": label[:1].upper() + label[1:]})
+        names[shown[-1]["name"]] = [part["name"] for part in groups[kind]][:6]
+    return shown, names
+
+
+def _told(part: str, text: str) -> bool:
+    """Whether a step really talks about a part. A part the text never mentions is not lit up."""
+    words = [research.stem(word) for word in re.findall(r"[a-z]{3,}", part.casefold())]
+    said = {research.stem(word) for word in re.findall(r"[a-z]{3,}", text.casefold())}
+    return any(word in said for word in words)
 
 
 def _schema(names: list[str], complete: bool = True) -> dict:
@@ -121,7 +145,9 @@ def check(raw: dict, names: list[str], sentences: list[tuple[str, object]], name
         missing = [item for item in said if item and _same(item) not in known] if free else []
         texts = {level: _clean(step.get(level)) for level in LEVELS}
         title = re.sub(r"^step\s*\d+\s*[:.\-]\s*", "", _clean(step.get("title"), 60), flags=re.I).rstrip(".")
-        if not (parts or missing) or not title or not texts["school"] or texts["school"].casefold() in seen:
+        about = " ".join([title, *texts.values()])
+        parts, missing = [item for item in parts if _told(item, about)], [item for item in missing if _told(item, about)]
+        if not (parts or missing or free) or not title or not texts["school"] or texts["school"].casefold() in seen:
             continue
         seen.add(texts["school"].casefold())
         texts["simple"], texts["expert"] = texts["simple"] or texts["school"], texts["expert"] or texts["school"]
@@ -138,10 +164,15 @@ def check(raw: dict, names: list[str], sentences: list[tuple[str, object]], name
 def write_lesson(name: str, parts: list[dict], model: str, complete: bool = True) -> dict:
     found = research.collect(name, "")
     sentences = [(sentence, document) for document in found.documents for sentence in research.split_sentences(document.text)]
+    parts, real = _kinds_of(parts, " ".join(document.text for document in found.documents))
     names = [part["name"] for part in parts]
     kind = kinds.understand(name)["kind"]
     aim = kind if kind in {"object", "living"} and not (kind == "living" and len(names) >= ENOUGH) else "works"
     lesson = check(ask(model, SYSTEM, build_prompt(name, parts, research.context_for_planner(found, 5200), aim, complete), _schema(names, complete)), names, sentences, name, complete)
+    for step in lesson["steps"]:
+        step["parts"] = [part for kind in step["parts"] for part in real[kind]]
+    for fault in lesson["faults"]:
+        fault["part"] = real.get(fault["part"], [fault["part"]])[0]
     # Steps an article backs up are worth more than a longer lesson with doubtful ones in it.
     backed = [step for step in lesson["steps"] if step["source"]]
     if len(backed) >= 4 or ((not complete or len(names) < ENOUGH) and len(backed) >= 3):
@@ -156,7 +187,6 @@ def key_for(name: str, parts: list[dict], model: str, complete: bool = True) -> 
 
 
 def start(name: str, parts: list[dict], model: str, complete: bool = True) -> dict:
-    parts = parts[:MAX_PARTS]
     key = key_for(name, parts, model, complete)
     path = STORE / f"{key}.json"
     with _lock:

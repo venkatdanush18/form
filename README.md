@@ -29,7 +29,7 @@ npm run dev
 
 Open `http://127.0.0.1:4173`. The Python backend starts by itself. `npm run setup` installs the Python packages, the 3D builder, the anatomy library, the textures, and the search list of realistic models (about 2 GB). It skips what is already there, so it is safe to run again.
 
-To plan new objects, write lessons, and answer questions, install [Ollama](https://ollama.com/download) and download the models with `npm run setup -- --models`. Text research and part questions use `llama3:latest`; reference-photo analysis uses `qwen3-vl:8b`. Object research adds public reference links from Wikimedia’s open MediaWiki search API. These paths use no cloud API credits. Generated concept images and natural speech still use Gemini when you explicitly request them. To add keys or choose other installed models, copy `.env.example` to `.env` and edit it.
+To plan new objects, write lessons, and answer questions, install [Ollama](https://ollama.com/download) and download the models with `npm run setup -- --models`. One free model, `qwen3-vl:8b`, does all of it on your computer. Object research adds public reference links from Wikimedia’s open MediaWiki search API. These paths use no cloud API credits. Natural speech can use a Gemini key if you add one. Making pictures with Gemini costs money, so it stays off unless you set `FORM_ALLOW_PAID_IMAGES=yes`. To add keys or choose other installed models, copy `.env.example` to `.env` and edit it.
 
 ### Build the desktop apps
 

@@ -267,7 +267,7 @@ def measure(scene: dict, total: int) -> dict | None:
     textured = share(lambda one: "baseColorTexture" in one.get("pbrMetallicRoughness", {}) or "KHR_materials_pbrSpecularGlossiness" in one.get("extensions", {}))
     glossy = share(lambda one: "metallicRoughnessTexture" in one.get("pbrMetallicRoughness", {}))
     bumps = share(lambda one: "normalTexture" in one)
-    quality = 1.5 * textured + 1.3 * glossy + 0.9 * bumps + 0.42 * min(4.0, math.log(pieces)) + (0.6 if len(materials) >= 4 else 0)
+    quality = 2.0 * textured + 1.7 * glossy + 1.2 * bumps + 0.42 * min(4.0, math.log(pieces)) + (0.6 if len(materials) >= 4 else 0)
     if pieces < 3:
         quality -= 1.6
     # Parts the creator named themselves are worth more than any guess made later.
@@ -376,7 +376,7 @@ def rank(found: list[dict], ratings: list[dict]) -> list[dict]:
     nearest = max((rating.get("alike") or 0 for rating in ratings), default=0)
     for item in found:
         rating = next(seen) if item["preview"] else None
-        item["score"] += 0.65 * max(-4.5, min(4, rating["realism"])) + 0.35 * max(-8, min(5, rating["match"])) if rating else -1
+        item["score"] += 0.85 * max(-4.5, min(4, rating["realism"])) + 0.35 * max(-8, min(5, rating["match"])) if rating else -1
         if rating:  # much less like the object than another candidate, so probably something else
             item["score"] -= max(0, min(clearest, 11) - rating["match"] - 3)
             if rating.get("alike"):  # less like a photo of the real thing than another candidate
