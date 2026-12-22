@@ -33,10 +33,10 @@ Badge|Guard|Cap that covers the centre of the front grille.|cylinder|z|56|56|6|a
 WIND_TURBINE = """m
 Foundation|Structure|Buried concrete slab that resists overturning.|cylinder|y|18|2.4|18|concrete|base||1|single|0
 Anchor bolts|Structure|Clamp the tower flange to the foundation.|bolt|y|0.4|0.8|0.4|steel|above|Foundation|12|ring|0
-Tower|Structure|Tapered steel tube that lifts the rotor into faster wind.|cone|y|4.6|80|4.6|painted-metal|above|Foundation|1|single|0
+Tower|Structure|Tapered steel tube that lifts the rotor into faster wind.|cone|y|4.6|80|4.6|white-paint|above|Foundation|1|single|0
 Power cable|Electrical|Carries electricity down the tower.|cable|y|0.8|70|0.3|rubber|inside|Tower|1|single|0
 Yaw drive|Control|Turns the nacelle to face the wind.|gear|y|3.2|0.7|3.2|steel|above|Tower|1|single|40
-Nacelle|Drivetrain|Weather cover around the drivetrain.|box|z|4.2|4.2|11|plastic|above|Yaw drive|1|single|0
+Nacelle|Drivetrain|Weather cover around the drivetrain.|box|z|4.2|4.2|11|white-paint|above|Yaw drive|1|single|0
 Transformer|Electrical|Raises voltage for the grid.|finned|y|1.8|2|1.8|dark-metal|inside|Nacelle|1|single|9
 Generator|Electrical|Turns shaft rotation into electricity.|windings|z|2.2|2.2|2|copper|inside|Nacelle|1|single|18
 High-speed shaft|Drivetrain|Links the gearbox to the generator.|shaft|z|0.4|0.4|0.9|steel|inside|Nacelle|1|single|0
@@ -44,8 +44,8 @@ Brake|Control|Holds the rotor still for service.|cylinder|z|1.2|1.2|0.2|dark-met
 Gearbox|Drivetrain|Raises slow rotor speed to generator speed.|gear|z|2.2|2.2|1.6|steel|inside|Nacelle|1|single|32
 Low-speed shaft|Drivetrain|Carries torque from the hub to the gearbox.|shaft|z|0.9|0.9|1.8|steel|inside|Nacelle|1|single|0
 Main bearing|Drivetrain|Carries the weight and thrust of the rotor.|tube|z|2|2|0.6|steel|front|Nacelle|1|single|0
-Blades|Rotor|Airfoils that turn wind into rotation.|blades|z|80|80|2.6|plastic|front|Main bearing|1|single|3
-Hub|Rotor|Joins the blades to the low-speed shaft.|dome|z|3.2|3.2|2|painted-metal|front|Blades|1|single|0
+Blades|Rotor|Airfoils that turn wind into rotation.|blades|z|80|80|2.6|white-paint|front|Main bearing|1|single|3
+Hub|Rotor|Joins the blades to the low-speed shaft.|dome|z|3.7|3.7|2|white-paint|front|Blades|1|single|0
 Anemometer|Control|Measures wind speed for the controller.|cone|y|0.5|1.2|0.5|dark-metal|above|Nacelle|1|single|0"""
 
 DAM = """m
@@ -96,8 +96,11 @@ Brake levers|Brakes|Pull the cables that close the brakes.|beam|x|90|14|22|alumi
 Seat post|Structure|Slides in the frame to set the seat height.|cylinder|y|27|200|27|aluminium|at|0,930,-200|1|single|0
 Saddle|Structure|Supports the rider's weight.|dome|y|150|60|260|leather|above|Seat post|1|single|0
 Chainring|Drivetrain|Toothed wheel turned by the pedals.|gear|x|6|180|180|steel|at|45,300,-60|1|single|44
-Crank arms|Drivetrain|Carry pedal force to the chainring.|beam|y|16|170|26|aluminium|at|70,300,-60|2|mirror|0
-Pedals|Drivetrain|Platforms for the rider's feet.|box|x|90|22|70|plastic|at|125,215,-60|2|mirror|0
+Right crank arm|Drivetrain|Carries the right foot's force to the chainring.|beam|y|16|190|26|aluminium|at|70,215,-60|1|single|0
+Left crank arm|Drivetrain|Carries the left foot's force across the axle to the chainring.|beam|y|16|190|26|aluminium|at|-70,385,-60|1|single|0
+Crank axle|Drivetrain|Joins both crank arms through the frame.|shaft|x|150|22|22|steel|at|0,300,-60|1|single|0
+Right pedal|Drivetrain|Platform for the right foot.|box|x|90|22|70|plastic|at|125,130,-60|1|single|0
+Left pedal|Drivetrain|Platform for the left foot, half a turn behind the right.|box|x|90|22|70|plastic|at|-125,470,-60|1|single|0
 Rear sprocket|Drivetrain|Receives chain force and turns the rear wheel.|gear|x|24|100|100|steel|at|38,345,-510|1|single|18
 Chain|Drivetrain|Carries force from the chainring to the rear sprocket.|frame|x|6|150|600|dark-metal|at|45,320,-285|1|single|0"""
 

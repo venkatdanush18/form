@@ -25,8 +25,9 @@ CLIP = ROOT / ".third_party" / "clip"
 # Material names that describe a surface, not a part.
 SURFACE = re.compile(r"plastic|metal|steel|chrome|iron|rubber|glass|wood|leather|paint|colou?r|black|white|red|blue|green|yellow|gr[ae]y|silver|gold|shader|surface|emission|gloss|matte|shiny|dark|light|mirror|cloth|fabric", re.I)
 NAMING_SECONDS = 75  # part names are helpful, but never worth a stalled build
-REVISION = "assembly-v17"
-KEEP = 24
+REVISION = "assembly-v18"
+EARLIER_REVISIONS = ("assembly-v11", "assembly-v10")  # their plans are still good, and only the solids are drawn again
+KEEP = 40
 FILES = {"model.glb": "model/gltf-binary", "model.step": "application/step", "manifest.json": "application/json"}
 JOBS: dict[str, "Job"] = {}
 _JOBS_LOCK = threading.Lock()
@@ -70,7 +71,9 @@ def ready() -> tuple[bool, str]:
 
 def start(name: str, description: str, images: list[bytes], model: str, style: str = "schematic", choice: int = 0) -> Job:
     """`style` is "real" for an artist-made model, or "schematic" for CAD parts with internals."""
-    digest = hashlib.sha256(json.dumps([REVISION + anatomy.revision(name), model, style, choice, name.strip().casefold(), description.strip(), [hashlib.sha256(item).hexdigest() for item in images]]).encode()).hexdigest()[:20]
+    request = [name.strip().casefold(), description.strip(), [hashlib.sha256(item).hexdigest() for item in images]]
+    label = lambda *start: hashlib.sha256(json.dumps([*start, *request]).encode()).hexdigest()[:20]
+    digest = label(REVISION + anatomy.revision(name), model, style, choice)
     with _JOBS_LOCK:
         job = JOBS.get(digest)
         if job and job.state in {"queued", "running", "done"} and not job.cancelled.is_set() and (job.state != "done" or (job.folder / "manifest.json").is_file()):
@@ -85,6 +88,8 @@ def start(name: str, description: str, images: list[bytes], model: str, style: s
                 return job
         except (OSError, ValueError, KeyError):
             pass
+        # Older versions kept their plans under names without a style or choice.
+        job.earlier = next((folder for folder in (STORE / label(old + anatomy.revision(name), model) for old in EARLIER_REVISIONS) if (folder / "recipe.json").is_file()), None)
         threading.Thread(target=run, args=(job,), daemon=True, name=f"assembly-{digest[:6]}").start()
         return job
 
@@ -114,7 +119,7 @@ def run(job: Job) -> None:
         if chosen and chosen.get("missing"):
             raise BuildStopped("The open anatomy library is not installed. Run bash tools/setup_assembly.sh.")
         manifest = build_anatomy(job, chosen, work) if chosen else build_real(job, work) if job.style == "real" else None
-        manifest = manifest or build_cad(job, work)
+        manifest = manifest or _check_likeness(job, rebuild(job, work) or build_cad(job, work), work)
         job.report(3, 97, "Saving the model and its source record")
         (work / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
         shutil.rmtree(job.folder, ignore_errors=True)
@@ -246,6 +251,16 @@ def _pick(name: str, found: list[dict], work: Path) -> list[dict]:
         return realmodels.rank(found, json.loads(result.stdout))
     except (subprocess.SubprocessError, ValueError, OSError):
         return found
+
+
+def _check_likeness(job: Job, manifest: dict, work: Path) -> dict:
+    """Say plainly when a parts diagram does not look like the real object."""
+    job.report(3, 96, "Checking that it looks like the real object")
+    about = manifest["object"]
+    about["assembly"]["recognisable"] = _likeness(job, work)
+    if about["assembly"]["recognisable"] is False:
+        about["accuracy_note"] = "This is a parts diagram. Its shape does not look like the real object. " + about["accuracy_note"]
+    return manifest
 
 
 def build_real(job: Job, work: Path) -> dict | None:
@@ -516,6 +531,24 @@ def _plan_with_model(job: Job, research) -> dict:
     raise BuildStopped("The local model could not list enough real parts for this object. Add a description of its main parts and try again.")
 
 
+def rebuild(job: Job, work: Path) -> dict | None:
+    """Draw the solids again from a plan the local model already made, which saves several minutes."""
+    try:
+        recipe, manifest = (json.loads((job.earlier / file).read_text(encoding="utf-8")) for file in ("recipe.json", "manifest.json"))
+        parts, evidence = recipe["parts"], manifest["object"]["assembly"]
+        if evidence["kind"] != "cad-assembly" or evidence["planned_by"] == "FORM blueprint" or len(parts) != len(manifest["parts"]):
+            return None
+    except (AttributeError, TypeError, OSError, ValueError, KeyError):
+        return None
+    job.parts = [part["name"] for part in parts]
+    job.report(2, 58, "Using this computer's saved plan for the parts")
+    report = _run_builder(job, "cad_builder.py", recipe, work, 60, 95)
+    vectors = _explode(report, job.parts)
+    evidence["watertight"] = sum(bool(report[name]["watertight"]) for name in job.parts)
+    manifest["parts"] = [_cad_part(index, part, report[part["name"]], vectors[part["name"]]) for index, part in enumerate(parts)]
+    return manifest
+
+
 def build_cad(job: Job, work: Path) -> dict:
     job.report(1, 5, "Reading public articles and measurements")
     research = collect(job.name, job.description)
@@ -571,10 +604,7 @@ def build_cad(job: Job, work: Path) -> dict:
         "estimated": sum(not part["sourced_dimensions"] for part in parts), "watertight": sum(bool(report[part["name"]]["watertight"]) for part in parts), "planned_by": planned_by,
         "overall": overall, "warnings": research.warnings, "layout_check": layout_check,
     }
-    job.report(3, 96, "Checking that it looks like the real object")
-    evidence["recognisable"] = _likeness(job, work)
     note = (
-        ("This is a parts diagram. Its shape does not look like the real object. " if evidence["recognisable"] is False else "") +
         f"{evidence['named_in_sources']} of {len(parts)} parts are named in the cited sources and {evidence['sized_from_sources']} have at least one sourced size. "
         "All other sizes, and every part's shape and position, are estimates for teaching. Not for manufacture, repair or safety decisions."
     )
