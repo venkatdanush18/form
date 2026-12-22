@@ -1,0 +1,90 @@
+// Real, Hologram and Both. One number says where the line between them is: 1 is all real, 0 is all hologram.
+// Moving that number sweeps the light across the room, and Both simply stops it part of the way.
+import * as THREE from 'three';
+import { Hologram } from './hologram.js';
+
+export const VIEWS = ['real', 'hologram', 'both'];
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+export class Views {
+  constructor({ scene, camera, renderer, root, bounds }) {
+    Object.assign(this, { scene, camera, renderer, root, bounds });
+    this.view = 'real';
+    this.half = 0.5; // where the line stands in Both
+    this.split = 1;
+    this.hologram = new Hologram(root);
+    this.size = new THREE.Vector2();
+
+    this.floor = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.ShadowMaterial({ color: 0x0c2f6b, opacity: 0.34 }));
+    this.floor.rotation.x = -Math.PI / 2;
+    this.floor.receiveShadow = true;
+    this.grid = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
+      vertexShader: 'varying vec2 at; void main(){ at = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `varying vec2 at; void main(){ vec2 g = at * 11., w = fwidth(g), d = abs(fract(g - .5) - .5) / w; float line = 1. - min(min(d.x, d.y), 1.);
+        gl_FragColor = vec4(.45, .75, 1., (line * .42 + .05) * smoothstep(1., .25, length(at))); }`,
+    }));
+    this.grid.rotation.x = -Math.PI / 2;
+    for (const item of [this.floor, this.grid]) { item.userData.formHelper = true; item.raycast = () => {}; item.visible = false; scene.add(item); }
+  }
+
+  /** Put the floor under the object. */
+  ground() {
+    const box = this.bounds();
+    if (box.isEmpty()) { this.radius = 0; return; }
+    const size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
+    this.radius = Math.max(size.x, size.y, size.z) * 1.9;
+    for (const item of [this.floor, this.grid]) {
+      item.position.set(centre.x, box.min.y - size.y * 0.004, centre.z);
+      item.scale.setScalar(this.radius);
+    }
+  }
+
+  forget() { this.hologram.forget(); this.radius = 0; }
+
+  target() { return this.view === 'real' ? 1 : this.view === 'hologram' ? 0 : this.half; }
+
+  set(view) { if (VIEWS.includes(view)) this.view = view; }
+
+  render(delta) {
+    const { renderer, scene, camera, floor, grid } = this, goal = this.target();
+    this.split += (goal - this.split) * (still.matches ? 1 : Math.min(1, delta * 5));
+    if (Math.abs(goal - this.split) < 0.002) this.split = goal;
+    const { split } = this, { x: width, y: height } = renderer.getSize(this.size), line = Math.round(width * split);
+    const both = line > 0 && line < width, shown = this.root.visible && this.radius > 0;
+    if (!both) renderer.setScissorTest(false);
+    if (line > 0) {
+      if (both) { renderer.setScissorTest(true); renderer.setScissor(0, 0, line, height); }
+      floor.visible = shown;
+      renderer.render(scene, camera);
+      floor.visible = false;
+    }
+    if (line < width) {
+      if (both) renderer.setScissor(line, 0, width - line, height);
+      const shadows = renderer.shadowMap.autoUpdate;
+      renderer.shadowMap.autoUpdate = false;
+      grid.visible = shown && !this.plain; // a mirror or a video shows the object alone
+      this.hologram.begin(delta);
+      try { renderer.render(scene, camera); } finally { this.hologram.end(); grid.visible = false; renderer.shadowMap.autoUpdate = shadows; }
+    }
+    if (both) renderer.setScissorTest(false);
+    return split;
+  }
+
+  /** The room behind the object, for pictures and videos, which are made from the canvas alone. */
+  paint(context, width, height) {
+    const line = width * this.split;
+    if (line > 0) {
+      const day = context.createLinearGradient(0, 0, 0, height);
+      for (const [at, colour] of [[0, '#1b62d2'], [0.38, '#5e9df0'], [0.6, '#cfe3fb'], [1, '#dfe9f6']]) day.addColorStop(at, colour);
+      context.fillStyle = day;
+      context.fillRect(0, 0, line, height);
+    }
+    if (line < width) {
+      const night = context.createRadialGradient(width / 2, height * 0.46, 0, width / 2, height * 0.46, width * 0.62);
+      for (const [at, colour] of [[0, '#0d4bb5'], [0.6, '#051c50'], [1, '#020b24']]) night.addColorStop(at, colour);
+      context.fillStyle = night;
+      context.fillRect(line, 0, width - line, height);
+    }
+  }
+}

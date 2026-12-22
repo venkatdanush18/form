@@ -11,6 +11,7 @@ import hashlib
 import json
 import re
 import threading
+import time
 import urllib.request
 from pathlib import Path
 
@@ -106,15 +107,29 @@ def build_prompt(name: str, parts: list[dict], context: str, aim: str = "works",
 
 def ask(model: str, system: str, prompt: str, schema: dict, length: int = 2600) -> dict:
     """One question to the local model, answered in the given form."""
+    for heat in (0.2, 0.5):
+        try:
+            return json.loads(_written(model, system, prompt, schema, length, heat))
+        except ValueError:  # it ran on without end, or broke off, so it starts afresh with other words
+            continue
+    raise ValueError("The local AI gave no usable answer. Try again in a minute.")
+
+
+def _written(model: str, system: str, prompt: str, schema: dict, length: int, heat: float) -> str:
     payload = {
-        "model": model, "stream": False, "think": False, "format": schema, "keep_alive": "5m",
-        "options": {"temperature": 0.2, "num_predict": length, "num_ctx": 8192, "repeat_penalty": 1.05},
+        "model": model, "stream": True, "think": False, "format": schema, "keep_alive": "5m",
+        "options": {"temperature": heat, "num_predict": length, "num_ctx": 8192, "repeat_penalty": 1.05},
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
     }
     request = urllib.request.Request("http://127.0.0.1:11434/api/chat", json.dumps(payload).encode(), {"content-type": "application/json"})
     with urllib.request.urlopen(request, timeout=420) as response:
-        message = json.loads(response.read()).get("message", {})
-    return json.loads(message.get("content") or message.get("thinking") or "{}")
+        text, began = "", time.monotonic()
+        for line in response:
+            message = json.loads(line).get("message", {})
+            text += message.get("content") or message.get("thinking") or ""
+            if (len(text) > 80 and not text[-60:].strip()) or time.monotonic() - began > 60 + length / 12:
+                raise ValueError("The local model ran on.")
+    return text
 
 
 def _clean(text: object, limit: int = 420) -> str:

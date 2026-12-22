@@ -10,7 +10,7 @@ export function installMarks({ info, wrong, toast, renamed }) {
   const button = element('button', { type: 'button', className: 'wrong-object', textContent: 'Wrong object?', title: 'FORM remembers that this one is wrong and shows the others', hidden: true });
   button.addEventListener('click', wrong);
   const slots = [document.querySelector('#formTrust'), document.querySelector('#formWrongObject')];
-  if (slots[0] && slots[1]) { slots[0].append(mark); slots[1].append(button); } else document.querySelector('.scene-heading').append(element('div', { className: 'trust-row' }, mark, button));
+  if (slots[0] && slots[1]) { slots[0].append(mark); if (!slots[1].children.length) slots[1].append(button); } else document.querySelector('.scene-heading').append(element('div', { className: 'trust-row' }, mark, button));
 
   function model(ready) {
     const trust = ready ? trustOf(info()) : null;

@@ -133,7 +133,7 @@ export function installSpace() {
   document.body.prepend(canvas);
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), stage = document.querySelector('#experience'), building = document.querySelector('#projectOverlay');
   let on = true, space = null, last = 0, frame = 0;
-  try { on = localStorage.getItem(KEY) !== 'off'; } catch (error) { /* the setting is optional */ }
+  try { on = localStorage.getItem(KEY) === 'on'; } catch (error) { /* the setting is optional */ }
   const button = document.querySelector('#backgroundButton');
 
   // The local model needs the graphics chip while it plans, and the hologram views have a black background.

@@ -1,0 +1,203 @@
+// The new look: a bright room with the object's name behind it, buttons in a ring on the floor around it,
+// one switch for Real, Hologram and Both, a home screen, and a short guide for new people.
+// It moves FORM's existing buttons and panels to new places, so everything they do stays the same.
+import * as THREE from 'three';
+import { Views } from './views.js';
+import { lines, spoken } from './names.js';
+import { ringLayout } from './ring.js';
+import { installHome } from './home.js';
+import { installGuide } from './guide.js';
+
+const make = (html) => { const holder = document.createElement('template'); holder.innerHTML = html.trim(); return holder.content.firstElementChild; };
+const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+const RING = ['partsButton', 'explodeButton', 'insideButton', 'labelsButton', 'howButton', 'learnButton', 'motionButton', 'voiceModeButton', 'gestureButton'];
+const LEFT = '.parts-drawer', RIGHT = '.how-panel, .lesson-panel, .part-panel, .gesture-hud';
+
+export function installLook(app) {
+  const stage = document.querySelector('#experience'), $ = (id) => document.getElementById(id);
+  document.body.classList.add('look');
+  const views = new Views({ scene: app.scene, camera: app.camera, renderer: app.renderer, root: app.root, bounds: app.bounds });
+
+  // ---- The room
+  const room = make('<div class="look-room" aria-hidden="true"><div class="look-day"></div><div class="look-night"></div><div class="look-name"></div><svg class="look-ellipse"><ellipse/></svg></div>');
+  const line = make('<div class="look-line" role="slider" tabindex="0" aria-label="Where Real ends and Hologram begins" aria-valuemin="10" aria-valuemax="90" hidden><i></i></div>');
+  stage.prepend(room);
+  stage.append(line);
+  const giant = room.querySelector('.look-name'), ellipse = room.querySelector('ellipse');
+
+  // ---- Top: menu, search and the switch
+  const menuButton = make(`<button type="button" class="look-round" id="lookMenuButton" aria-label="Menu" title="Menu" aria-expanded="false">${icon('M4 7h16M4 12h16M4 17h16')}</button>`);
+  const search = make(`<form class="look-search" id="formSearch" role="search">
+    <div class="look-search-box">${icon('M10.8 4a6.8 6.8 0 1 0 0 13.6 6.8 6.8 0 0 0 0-13.6m5 11.8L21 21')}<input id="formSearchInput" type="search" maxlength="90" autocomplete="off" placeholder="Name anything" aria-label="Name anything"><button type="button" class="look-search-more" id="formSearchMore" title="Add a photo or a description">Add details</button><button type="submit" class="look-go" aria-label="Create it">${icon('M5 12h14m-6-6 6 6-6 6')}</button></div>
+    <div id="formSuggestions"></div></form>`);
+  const toggle = make(`<div class="look-switch" id="viewSwitch" role="group" aria-label="How the object is shown">${[['real', 'Real'], ['hologram', 'Hologram'], ['both', 'Both']].map(([key, name]) => `<button type="button" data-view="${key}" aria-pressed="${key === 'real'}">${name}</button>`).join('')}</div>`);
+  const topbar = document.querySelector('.topbar');
+  topbar.prepend(menuButton);
+  topbar.append(search);
+  topbar.querySelector('.top-actions').prepend(toggle);
+
+  // ---- Top left: who made the model, how sure FORM is, and a way to say it is wrong
+  const facts = make('<div class="look-facts"><span id="formTrust"></span><span id="formWrongObject"></span></div>');
+  document.querySelector('.scene-heading').append(facts);
+  facts.after(...[document.querySelector('.motion-note'), document.querySelector('.dock-footer')].filter(Boolean));
+  facts.querySelector('#formWrongObject').append($('anotherModelButton'));
+  $('anotherModelButton').querySelector('span').textContent = 'Wrong object?';
+  document.querySelector('#partPanel .part-system-label').after(make('<div id="formNamePart"></div>'));
+
+  // ---- The ring
+  const ring = make('<div class="look-ring" role="toolbar" aria-label="Tools"></div>');
+  stage.append(ring);
+  const discs = RING.map($).filter(Boolean);
+  for (const button of discs) {
+    button.classList.remove('primary', 'top-button', 'guide-button');
+    button.classList.add('control-button', 'look-disc');
+    ring.append(button);
+  }
+  const hand = $('gestureButton');
+  hand.querySelector('.hand-icon').outerHTML = icon('M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5v-1a1.5 1.5 0 0 1 3 0V11m0-5.5a1.5 1.5 0 0 1 3 0V12m0-3.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-2.7L3.8 14a1.6 1.6 0 0 1 2.6-1.8L8 14');
+  // Short names, so that they fit under a round button.
+  const short = { gestureButton: 'Hands', howButton: 'How it works' };
+  for (const [id, name] of Object.entries(short)) $(id).querySelector('span').textContent = name;
+  const extras = make('<div class="look-extras"></div>');
+  stage.append(extras);
+  extras.append($('explainerVideoButton'), document.querySelector('.control-more'));
+  const video = $('explainerVideoButton').querySelector('span');
+  const shorten = () => { if (video.textContent === 'Make explainer video') video.textContent = 'Make video'; };
+  shorten();
+  new MutationObserver(shorten).observe(video, { childList: true });
+
+  // ---- Menu
+  const sidebar = document.querySelector('.app-sidebar');
+  const setMenu = (open) => { document.body.classList.toggle('menu-open', open); menuButton.setAttribute('aria-expanded', String(open)); };
+  menuButton.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
+  sidebar.addEventListener('click', (event) => { if (event.target.closest('button')) setMenu(false); });
+  document.addEventListener('pointerdown', (event) => { if (!event.target.closest('.app-sidebar, #lookMenuButton')) setMenu(false); });
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && document.body.classList.contains('menu-open')) { event.stopImmediatePropagation(); setMenu(false); menuButton.focus(); } }, true);
+
+  // ---- Search
+  const words = search.querySelector('input');
+  const create = (name, build) => {
+    app.newObject();
+    $('projectNameInput').value = name;
+    if (build) $('generateObjectButton').click(); else $('projectBriefInput').focus();
+  };
+  search.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const name = words.value.trim();
+    if (!name) { words.focus(); return; }
+    words.blur();
+    create(name, true);
+  });
+  $('formSearchMore').addEventListener('click', () => create(words.value.trim(), false));
+
+  // A build that stops says why near the end of a long window, so bring that line into view.
+  const reason = $('referenceStatus');
+  new MutationObserver(() => { if (reason.classList.contains('is-error')) reason.scrollIntoView({ block: 'center' }); }).observe(reason, { attributes: true, attributeFilter: ['class'], childList: true });
+
+  // ---- The name behind the object
+  let open = false;
+  function writeName() {
+    const name = open ? spoken($('sceneTitle').textContent, app.info()?.name) : 'FORM';
+    giant.replaceChildren(...lines(name).map((text) => Object.assign(document.createElement('span'), { textContent: text })));
+    $('anotherModelButton').hidden = !app.info()?.assembly; // nothing was matched for a sample or an opened file
+    if (open) words.value = '';
+    words.placeholder = open ? name : 'Name anything';
+    fitName();
+  }
+  function fitName() {
+    giant.style.fontSize = '100px';
+    const wide = Math.max(1, ...[...giant.children].map((row) => row.offsetWidth)), rows = giant.children.length;
+    const { height } = area, width = plan?.free || area.width;
+    const size = Math.min(open ? 285 : 430, (width * (open ? 0.92 : 0.86)) / wide * 100, height * (rows > 1 ? 0.21 : open ? 0.34 : 0.44));
+    giant.style.fontSize = `${Math.max(44, size)}px`;
+  }
+  new MutationObserver(writeName).observe($('sceneTitle'), { childList: true, characterData: true, subtree: true });
+
+  // ---- Places
+  let area = { width: 1, height: 1 }, plan = null, shift = { x: 0, y: 0 }, wanted = { x: 0, y: 0 }, settle = 0;
+  const taken = (selector) => Math.max(0, ...[...stage.querySelectorAll(selector)].filter((node) => !node.classList.contains('hidden') && getComputedStyle(node).display !== 'none').map((node) => node.offsetWidth + 40));
+  function place() {
+    area = { width: stage.clientWidth || 1, height: stage.clientHeight || 1 };
+    plan = ringLayout({ ...area, left: taken(LEFT), right: taken(RIGHT), count: discs.length });
+    stage.classList.toggle('look-flat', plan.flat);
+    ring.style.left = plan.flat && area.width >= 900 ? `${taken(LEFT)}px` : '';
+    discs.forEach((button, i) => {
+      const spot = plan.discs[i];
+      button.style.cssText = spot ? `left:${spot.x}px;top:${spot.y}px;--disc:${spot.size}px` : '';
+    });
+    for (const [key, value] of Object.entries({ cx: plan.cx, cy: plan.cy, rx: plan.rx, ry: plan.ry })) ellipse.setAttribute(key, value);
+    // Part names stay above the buttons at the back of the ring.
+    stage.dataset.namesEnd = plan.flat ? 150 : Math.round(area.height - Math.min(...plan.discs.map((spot) => spot.y - spot.size / 2)) + 8);
+    giant.style.left = `${plan.cx}px`;
+    fitName();
+    aim();
+  }
+  /** Stand the object on the ring. The person can still turn, zoom and move it from there. */
+  function aim() {
+    const { width, height } = area, { camera } = app;
+    wanted = { x: 0, y: 0 };
+    if (app.centred() || !open || !plan) return;
+    const box = app.bounds();
+    if (box.isEmpty()) return;
+    const view = camera.view;
+    camera.view = null;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    const at = (x, y, z) => (1 - new THREE.Vector3(x, y, z).project(camera).y) / 2 * height;
+    const centre = box.getCenter(new THREE.Vector3()), foot = at(centre.x, box.min.y, centre.z);
+    const top = Math.min(at(box.min.x, box.max.y, box.min.z), at(box.max.x, box.max.y, box.min.z), at(centre.x, box.max.y, centre.z));
+    const low = Math.max(...[box.min.x, box.max.x].flatMap((x) => [box.min.z, box.max.z].map((z) => at(x, box.min.y, z))));
+    const down = app.inPart() ? 0 : Math.min(plan.cy - foot, plan.cy + plan.ry * 0.5 - low);
+    camera.view = view;
+    camera.updateProjectionMatrix();
+    wanted.x = plan.cx - width / 2;
+    wanted.y = Math.min(height * 0.2, Math.max(down, Math.min(0, 104 - top), -height * 0.16));
+  }
+  function follow(delta) {
+    views.plain = app.centred();
+    if (settle > 0 && (settle -= 1) === 0) { if (!app.apart()) views.ground(); aim(); }
+    const goal = app.centred() ? { x: 0, y: 0 } : wanted, speed = Math.min(1, delta * 7);
+    shift = { x: shift.x + (goal.x - shift.x) * speed, y: shift.y + (goal.y - shift.y) * speed };
+    const { camera } = app, x = -shift.x, y = -shift.y, now = camera.view;
+    if (!now || now.fullWidth !== area.width || now.fullHeight !== area.height || Math.abs(now.offsetX - x) > 0.05 || Math.abs(now.offsetY - y) > 0.05) camera.setViewOffset(area.width, area.height, x, y, area.width, area.height);
+  }
+  new ResizeObserver(place).observe(stage);
+  const watch = new MutationObserver(() => requestAnimationFrame(place));
+  for (const node of stage.querySelectorAll(`${LEFT}, ${RIGHT}`)) watch.observe(node, { attributes: true, attributeFilter: ['class'] });
+
+  // ---- Real, Hologram, Both
+  let shownSplit = -1;
+  function drawLine(split) {
+    if (split === shownSplit) return;
+    shownSplit = split;
+    stage.style.setProperty('--split', `${split * 100}%`);
+    const between = split > 0.001 && split < 0.999;
+    line.hidden = !between;
+    line.classList.toggle('is-moving', views.view !== 'both');
+    if (between) line.setAttribute('aria-valuenow', String(Math.round(split * 100)));
+  }
+  const setHalf = (value) => { views.half = Math.min(0.9, Math.max(0.1, value)); };
+  line.addEventListener('pointerdown', (event) => { if (views.view === 'both') { line.setPointerCapture(event.pointerId); event.preventDefault(); } });
+  line.addEventListener('pointermove', (event) => { if (line.hasPointerCapture(event.pointerId)) { const box = stage.getBoundingClientRect(); setHalf((event.clientX - box.left) / box.width); views.split = views.half; } });
+  line.addEventListener('keydown', (event) => { const step = { ArrowLeft: -0.05, ArrowRight: 0.05 }[event.key]; if (step) { event.preventDefault(); setHalf(views.half + step); } });
+  toggle.addEventListener('click', (event) => { const next = event.target.closest('button')?.dataset.view; if (next) app.setView(next); });
+  function setView(view) {
+    views.set(view);
+    stage.dataset.view = views.view;
+    for (const button of toggle.children) button.setAttribute('aria-pressed', String(button.dataset.view === views.view));
+  }
+  setView('real');
+
+  const home = installHome({ stage, create: (name) => create(name, true), sample: app.sample, openFile: () => $('modelFileInput').click(), showGuide: () => guide.start() });
+  const guide = installGuide({ stage, sample: app.sample, isOpen: () => open });
+  sidebar.querySelector('#aboutButton').before(make(`<button type="button" id="guideAgainButton" class="sidebar-nav-button"><span class="sidebar-nav-icon">${icon('M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 17.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18')}</span><span>Show me how</span></button>`));
+  $('guideAgainButton').addEventListener('click', () => guide.start());
+
+  return {
+    setView, view: () => views.view, paint: (...rest) => views.paint(...rest), home,
+    /** The camera was pointed somewhere new. */
+    framed() { settle = 2; },
+    modelChanged(ready) { open = ready; views.forget(); settle = 2; writeName(); home.show(!ready); if (ready) guide.modelReady(); },
+    render(delta) { follow(delta); drawLine(views.render(delta)); },
+  };
+}

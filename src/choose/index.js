@@ -8,9 +8,12 @@ export function installChooser({ input, panel, submit }) {
   document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/src/choose/choose.css' }));
 
   // ---- Suggestions from the library on this computer
-  const list = element('div', { className: 'name-suggestions', id: 'nameSuggestions', role: 'listbox', hidden: true });
+  let lists = 0;
+  /** Suggest names while a person types in this box. slot: where the list goes, or nothing to put it under the box. */
+  function suggest(input, submit, slot = null) {
+  const number = lists += 1;
+  const list = element('div', { className: 'name-suggestions', id: `nameSuggestions${number}`, role: 'listbox', hidden: true });
   list.setAttribute('aria-label', 'Suggested names');
-  const slot = document.querySelector('#formSuggestions'); // the new look has a place of its own for these
   if (slot) slot.append(list); else input.after(list);
   for (const [key, value] of [['role', 'combobox'], ['aria-autocomplete', 'list'], ['aria-controls', list.id], ['aria-expanded', 'false']]) input.setAttribute(key, value);
   input.autocomplete = 'off';
@@ -35,7 +38,7 @@ export function installChooser({ input, panel, submit }) {
       if (!names.length) return close();
       at = -1;
       list.replaceChildren(...names.map((item, index) => {
-        const option = element('button', { type: 'button', id: `nameSuggestion${index}`, tabIndex: -1 }, element('span', { textContent: item.name }), element('small', { textContent: `${item.count} ${item.count === 1 ? 'model' : 'models'}` }));
+        const option = element('button', { type: 'button', id: `nameSuggestion${number}-${index}`, tabIndex: -1 }, element('span', { textContent: item.name }), element('small', { textContent: `${item.count} ${item.count === 1 ? 'model' : 'models'}` }));
         option.setAttribute('role', 'option');
         option.setAttribute('aria-selected', 'false');
         option.addEventListener('pointerdown', (press) => press.preventDefault());
@@ -53,6 +56,8 @@ export function installChooser({ input, panel, submit }) {
     else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); }
     else if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey) { event.preventDefault(); if (at >= 0) take(list.children[at].querySelector('span').textContent); else { close(); submit(); } }
   });
+  }
+  suggest(input, submit);
 
   // ---- Pictures of the matches
   const board = element('div', { className: 'model-choices', hidden: true });
@@ -111,5 +116,5 @@ export function installChooser({ input, panel, submit }) {
       board.addEventListener('keydown', hold, { once: true });
     });
   }
-  return { choose, remember };
+  return { choose, remember, suggest };
 }

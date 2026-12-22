@@ -4,6 +4,7 @@ import { OrbitControls } from '../vendor/three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 import { GLTFExporter } from '../vendor/three/addons/exporters/GLTFExporter.js';
 import { createRealisticView } from './realistic-view.js';
+import { installLook } from './look/index.js';
 import { install as installUpgrades } from './upgrades/index.js';
 import { installChooser } from './choose/index.js';
 import { installMarks } from './choose/marks.js';
@@ -156,8 +157,7 @@ let engineTime = 0;
 let importedFile = null;
 let handTracking = null;
 let hologramEnabled = false;
-let hologramMix = 0;
-let hologramReady = false;
+let look = null; // the room, the ring of buttons and the Real, Hologram and Both views
 let partDetailMode = false;
 let detailVisibility = null;
 let xrayEnabled = false;
@@ -593,9 +593,6 @@ function buildV8() {
   $('#heartFlowLegend').classList.add('hidden');
   pistonSliders.length = 0;
   importedFile = null;
-  hologramEnabled = false;
-  hologramMix = 0;
-  hologramReady = false;
   partDetailMode = false;
   detailVisibility = null;
   xrayEnabled = false;
@@ -1368,9 +1365,6 @@ function clearForNewGeneratedModel() {
   modelActions = [];
   heartFlowPaths = [];
   heartFlowParticles = [];
-  hologramEnabled = false;
-  hologramMix = 0;
-  hologramReady = false;
   partDetailMode = false;
   detailVisibility = null;
   xrayEnabled = false;
@@ -2585,11 +2579,7 @@ function openPartView(id) {
   $('#partPanel').classList.remove('hidden');
   $('#sceneSubtitle').textContent = 'Pinch and move to turn this component · Esc returns to the assembly';
   updateSelection();
-  focusModel(1.32, 4.5);
-  const viewShift = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(-0.88);
-  camera.position.add(viewShift);
-  controls.target.add(viewShift);
-  controls.update();
+  focusModel(1.9, 1.2);
   updateStatus('Inspecting component', part.name);
   playActionCue('lock');
   if (soundEnabled && !objectAudio) {
@@ -2626,25 +2616,6 @@ function selectAt(clientX, clientY, commit = true) {
   const raycaster = new THREE.Raycaster();
   raycaster.params.Points.threshold = Math.max(0.045, camera.position.distanceTo(controls.target) * 0.012);
   raycaster.setFromCamera(cursor, camera);
-  if (hologramMix > 0.3) {
-    let nearest = Infinity;
-    let nearestId = null;
-    for (const component of components) {
-      const group = geometryById.get(component.id);
-      if (!group?.visible || !component.localBounds) continue;
-      group.updateWorldMatrix(true, false);
-      const worldBounds = component.localBounds.clone().applyMatrix4(group.matrixWorld);
-      const point = raycaster.ray.intersectBox(worldBounds, new THREE.Vector3());
-      if (!point) continue;
-      const distance = point.distanceTo(raycaster.ray.origin);
-      if (distance < nearest) { nearest = distance; nearestId = component.id; }
-    }
-    if (nearestId && commit && selectedId !== nearestId) {
-      selectedId = nearestId;
-      updateSelection();
-    }
-    return nearestId;
-  }
   const hit = raycaster.intersectObjects([...geometryById.values()], true).find((entry) => {
     let object = entry.object;
     while (object && object !== modelRoot) {
@@ -2677,8 +2648,14 @@ canvas.addEventListener('pointerup', (event) => {
 $('#closePartButton').addEventListener('click', closePartView);
 $('#backToAssemblyButton').addEventListener('click', closePartView);
 
+/** The space taken by the parts that can be seen. */
+function shownBounds() {
+  const bounds = new THREE.Box3();
+  for (const item of components) { const group = geometryById.get(item.id); if (group?.visible) bounds.expandByObject(group); }
+  return bounds.isEmpty() ? bounds.setFromObject(modelRoot) : bounds;
+}
 function focusModel(fitScale = 1.5, minDistance = 8) {
-  const bounds = new THREE.Box3().setFromObject(modelRoot);
+  const bounds = shownBounds();
   if (bounds.isEmpty()) return;
   const center = bounds.getCenter(new THREE.Vector3());
   const size = bounds.getSize(new THREE.Vector3());
@@ -2688,6 +2665,7 @@ function focusModel(fitScale = 1.5, minDistance = 8) {
   const direction = projectInfo?.anatomy === 'human-heart' ? new THREE.Vector3(0, 0.025, 1) : new THREE.Vector3(5.2, 3.1, 6.2).normalize();
   camera.position.copy(center).addScaledVector(direction, Math.max(minDistance, distance));
   controls.update();
+  look?.framed();
 }
 function updateStatus(text, footer) {
   $('#statusText').textContent = text;
@@ -3196,6 +3174,7 @@ function setModelReady(ready) {
   soundBoard?.forget();
   doubts?.model(ready);
   experience.classList.toggle('no-model', !ready);
+  look?.modelChanged(ready);
   modelRoot.visible = ready;
   controls.enabled = ready;
   $('#emptyProject').classList.toggle('hidden', ready);
@@ -3427,187 +3406,12 @@ function setExploded(next) {
   playActionCue(exploded ? 'open' : 'lock');
 }
 
-function componentTriangles(group) {
-  group.updateWorldMatrix(true, true);
-  const toGroup = group.matrixWorld.clone().invert();
-  const triangles = [];
-  let totalArea = 0;
-  group.traverse((object) => {
-    if (!object.isMesh || !object.geometry?.attributes?.position || object.userData.isHologramPoint || object.userData.isHologramShell) return;
-    object.updateWorldMatrix(true, false);
-    const transform = toGroup.clone().multiply(object.matrixWorld);
-    const geometry = object.geometry;
-    const position = geometry.attributes.position;
-    const index = geometry.index;
-    const count = index ? index.count : position.count;
-    const a = new THREE.Vector3();
-    const b = new THREE.Vector3();
-    const c = new THREE.Vector3();
-    const edgeA = new THREE.Vector3();
-    const edgeB = new THREE.Vector3();
-    for (let offset = 0; offset + 2 < count; offset += 3) {
-      const ia = index ? index.getX(offset) : offset;
-      const ib = index ? index.getX(offset + 1) : offset + 1;
-      const ic = index ? index.getX(offset + 2) : offset + 2;
-      a.fromBufferAttribute(position, ia).applyMatrix4(transform);
-      b.fromBufferAttribute(position, ib).applyMatrix4(transform);
-      c.fromBufferAttribute(position, ic).applyMatrix4(transform);
-      const area = edgeA.subVectors(b, a).cross(edgeB.subVectors(c, a)).length() * 0.5;
-      if (area < 0.0000001) continue;
-      totalArea += area;
-      triangles.push({ a: a.clone(), b: b.clone(), c: c.clone(), area, cumulative: totalArea });
-    }
-  });
-  return { triangles, totalArea };
-}
-
-function createHologramPoints(group, component, count, seedOffset) {
-  const { triangles, totalArea } = componentTriangles(group);
-  if (!triangles.length || !totalArea || !count) return 0;
-  const positions = new Float32Array(count * 3);
-  const colors = new Float32Array(count * 3);
-  let seed = (seedOffset + 1) * 2654435761 >>> 0;
-  const random = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  for (let point = 0; point < count; point++) {
-    const target = random() * totalArea;
-    let low = 0;
-    let high = triangles.length - 1;
-    while (low < high) {
-      const middle = (low + high) >>> 1;
-      if (triangles[middle].cumulative < target) low = middle + 1;
-      else high = middle;
-    }
-    const triangle = triangles[low];
-    const root = Math.sqrt(random());
-    const second = random();
-    const wa = 1 - root;
-    const wb = root * (1 - second);
-    const wc = root * second;
-    const offset = point * 3;
-    positions[offset] = triangle.a.x * wa + triangle.b.x * wb + triangle.c.x * wc;
-    positions[offset + 1] = triangle.a.y * wa + triangle.b.y * wb + triangle.c.y * wc;
-    positions[offset + 2] = triangle.a.z * wa + triangle.b.z * wb + triangle.c.z * wc;
-    const glint = 0.62 + random() * 0.38;
-    colors[offset] = 0.86 * glint;
-    colors[offset + 1] = 0.92 * glint;
-    colors[offset + 2] = glint;
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geometry.computeBoundingSphere();
-  const material = new THREE.PointsMaterial({
-    size: 0.016, sizeAttenuation: true, vertexColors: true, transparent: true, opacity: 0,
-    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
-  });
-  const points = new THREE.Points(geometry, material);
-  points.name = component.name + ' hologram';
-  points.userData.componentId = component.id;
-  points.userData.isHologramPoint = true;
-  points.renderOrder = 3;
-  group.add(points);
-  component.hologramPoints = points;
-  return count;
-}
-
-function buildHologramShells() {
-  const vertexShader = `
-    varying vec3 vNormalView;
-    varying vec3 vViewPosition;
-    varying vec3 vLocalPosition;
-    void main() {
-      vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-      vNormalView = normalize(normalMatrix * normal);
-      vViewPosition = -mvPosition.xyz;
-      vLocalPosition = position;
-      gl_Position = projectionMatrix * mvPosition;
-    }
-  `;
-  const fragmentShader = `
-    uniform float uTime;
-    uniform float uOpacity;
-    varying vec3 vNormalView;
-    varying vec3 vViewPosition;
-    varying vec3 vLocalPosition;
-    void main() {
-      float facing = max(dot(normalize(vNormalView), normalize(vViewPosition)), 0.0);
-      float fresnel = pow(1.0 - facing, 2.1);
-      float scan = 0.82 + 0.18 * sin(vLocalPosition.y * 86.0 - uTime * 2.8);
-      float alpha = smoothstep(0.015, 0.72, fresnel) * scan * uOpacity;
-      vec3 color = vec3(0.92, 0.98, 1.0) * (0.88 + fresnel * 0.62);
-      gl_FragColor = vec4(color, alpha);
-    }
-  `;
+function updateModelVisuals() {
   for (const component of components) {
     const group = geometryById.get(component.id);
     if (!group) continue;
     group.traverse((object) => {
-      if (!object.isMesh || object.userData.isHologramShell || object.userData.isHologramPoint) return;
-      const shell = new THREE.Mesh(object.geometry, new THREE.ShaderMaterial({
-        uniforms: { uTime: { value: engineTime }, uOpacity: { value: 0 } },
-        vertexShader, fragmentShader, transparent: true, blending: THREE.AdditiveBlending,
-        side: THREE.BackSide, depthWrite: false, toneMapped: false,
-      }));
-      shell.name = object.name + ' hologram rim';
-      shell.userData.isHologramShell = true;
-      shell.userData.componentId = component.id;
-      shell.scale.setScalar(1.018);
-      shell.renderOrder = 4;
-      object.add(shell);
-    });
-  }
-}
-
-function buildHologram() {
-  if (hologramReady) return;
-  const distributable = components.map((component) => {
-    const group = geometryById.get(component.id);
-    return { component, group, ...componentTriangles(group) };
-  }).filter((item) => item.group && item.totalArea > 0);
-  const totalArea = distributable.reduce((sum, item) => sum + item.totalArea, 0);
-  if (!distributable.length || totalArea <= 0) throw new Error('This model has no triangle surfaces to turn into a hologram.');
-  const totalPoints = renderQuality === 'high' ? 300_000 : 90_000;
-  const minimumPerPart = Math.min(1400, Math.floor(totalPoints / distributable.length));
-  const areaAllocatedPoints = totalPoints - minimumPerPart * distributable.length;
-  let used = 0;
-  for (let index = 0; index < distributable.length; index++) {
-    const item = distributable[index];
-    item.component.localBounds = new THREE.Box3().setFromObject(item.group).applyMatrix4(item.group.matrixWorld.clone().invert());
-    const count = index === distributable.length - 1
-      ? totalPoints - used
-      : minimumPerPart + Math.floor(areaAllocatedPoints * item.totalArea / totalArea);
-    used += createHologramPoints(item.group, item.component, count, index);
-  }
-  buildHologramShells();
-  hologramReady = true;
-  $('#hologramButton').classList.add('active');
-  $('#hologramButton span').textContent = 'Solid view';
-  showToast(`Hologram ready · ${Math.round(totalPoints / 1000)}k points`);
-}
-
-function updateModelVisuals(delta) {
-  const target = hologramEnabled ? 1 : 0;
-  hologramMix += (target - hologramMix) * Math.min(1, delta * 2.8);
-  if (Math.abs(target - hologramMix) < 0.002) hologramMix = target;
-  for (const component of components) {
-    const group = geometryById.get(component.id);
-    if (!group) continue;
-    group.traverse((object) => {
-      if (object.isPoints && object.userData.isHologramPoint) {
-        object.visible = hologramMix > 0.001;
-        object.material.opacity = hologramMix * (0.9 + Math.sin(engineTime * 1.3) * 0.035);
-        return;
-      }
-      if (object.userData.isHologramShell) {
-        object.visible = hologramMix > 0.001;
-        object.material.uniforms.uTime.value = engineTime;
-        object.material.uniforms.uOpacity.value = hologramMix * 1.15;
-        return;
-      }
-      if (!object.isMesh || object.userData.isHologramPoint) return;
+      if (!object.isMesh || object.userData.formHelper) return;
       const list = Array.isArray(object.material) ? object.material : [object.material];
       for (const material of list) {
         if (!material) continue;
@@ -3615,51 +3419,32 @@ function updateModelVisuals(delta) {
           materialDefaults.set(material, { opacity: material.opacity == null ? 1 : material.opacity, transparent: !!material.transparent, depthWrite: material.depthWrite !== false });
         }
         const base = materialDefaults.get(material);
-        const faded = hologramMix > 0.001;
-        const transparent = base.transparent || faded || xrayEnabled;
+        const transparent = base.transparent || xrayEnabled;
         if (material.transparent !== transparent) material.needsUpdate = true;
         material.transparent = transparent;
-        material.opacity = base.opacity * (1 - hologramMix) * (xrayEnabled ? 0.22 : 1);
-        material.depthWrite = base.depthWrite && !xrayEnabled && hologramMix < 0.001;
+        material.opacity = base.opacity * (xrayEnabled ? 0.22 : 1);
+        material.depthWrite = base.depthWrite && !xrayEnabled;
       }
-      object.visible = hologramMix < 0.985;
     });
   }
 }
 
-function setHologram(value) {
-  if (projectAwaitingModel) return false;
-  const next = value == null ? !hologramEnabled : value;
-  if (next) {
-    try { buildHologram(); }
-    catch (error) { showToast(error.message || 'Hologram generation failed.', true); return false; }
-  }
-  hologramEnabled = next;
-  experience.classList.toggle('hologram-view', next);
-  if (!next) togglePepperGhost(false);
-  $('#hologramButton').classList.toggle('active', next);
-  $('#hologramButton span').textContent = next ? 'Solid view' : 'Hologram';
-  updateStatus(next ? 'Hologram view' : 'Model ready', next ? 'Black field · scanlines · fresnel edge glow' : 'Ready to explore');
-  playActionCue(next ? 'power' : 'lock');
+/** Show the object as 'real', 'hologram' or 'both'. The Hologram button, gesture, key and voice command use this too. */
+function setView(view) {
+  if (projectAwaitingModel || !look) return false;
+  if (pepperGhostEnabled && view !== 'hologram') togglePepperGhost(false);
+  look.setView(view);
+  hologramEnabled = view === 'hologram';
+  experience.classList.toggle('hologram-view', hologramEnabled);
+  $('#hologramButton').classList.toggle('active', hologramEnabled);
+  $('#hologramButton span').textContent = hologramEnabled ? 'Solid view' : 'Hologram';
+  updateStatus({ real: 'Real view', hologram: 'Hologram view', both: 'Real and hologram' }[view], view === 'both' ? 'Drag the line to move it' : 'Ready to explore');
+  playActionCue(view === 'real' ? 'lock' : 'power');
   return true;
 }
-
-function clearHologramPoints() {
-  for (const component of components) {
-    const group = geometryById.get(component.id);
-    if (!group) continue;
-    const hologramObjects = [];
-    group.traverse((object) => {
-      if (object.userData.isHologramPoint || object.userData.isHologramShell) hologramObjects.push(object);
-    });
-    for (const object of hologramObjects) {
-      if (object.userData.isHologramPoint) object.geometry.dispose();
-      object.material?.dispose?.();
-      object.parent?.remove(object);
-    }
-    component.hologramPoints = null;
-  }
-  hologramReady = false;
+function setHologram(value) {
+  const next = value == null ? !hologramEnabled : value;
+  return next === hologramEnabled && look?.view() !== 'both' ? true : setView(next ? 'hologram' : 'real');
 }
 
 function setQuality() {
@@ -3669,11 +3454,7 @@ function setQuality() {
   fitRenderer();
   $('#qualityButton span').textContent = `Quality: ${renderQuality}`;
   $('#qualityButton').title = renderQuality === 'high' ? 'High quality · richer hologram and sharper edges' : 'Fast quality · lighter rendering for slower devices';
-  if (hologramReady) {
-    clearHologramPoints();
-    try { buildHologram(); }
-    catch (error) { showToast(error.message || 'Could not rebuild hologram.', true); }
-  } else showToast(renderQuality === 'high' ? 'High render quality' : 'Fast render quality');
+  showToast(renderQuality === 'high' ? 'High render quality' : 'Fast render quality');
 }
 
 function togglePepperGhost(value) {
@@ -3727,7 +3508,7 @@ function animate() {
   const delta = Math.min((now - lastFrame) / 1000, 0.05);
   lastFrame = now;
   controls.update();
-  realisticView.set(!!projectInfo?.assembly && !hologramEnabled);
+  realisticView.set(true);
   if (engineMotion) {
     engineTime += delta * (2.8 + throttle * 5.2);
     if (modelMixer) modelMixer.update(delta * (1 + throttle * 1.85));
@@ -3764,8 +3545,8 @@ function animate() {
   if (objectAudio && openSoundAttribution) objectAudio.playbackRate = engineMotion ? 1 + throttle * 0.6 : 1; // running faster sounds faster
   soundBoard?.tick(delta);
   updateThrownParts(now);
-  updateModelVisuals(delta);
-  renderer.render(scene, camera);
+  updateModelVisuals();
+  if (look) look.render(delta); else renderer.render(scene, camera);
   renderPepperGhost();
   updateExplainerPresentation(now);
   renderClipFrame(now);
@@ -3969,10 +3750,7 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
     partDetailMode = false;
     detailVisibility = null;
     $('#partPanel').classList.add('hidden');
-    hologramEnabled = false;
-    hologramMix = 0;
-    hologramReady = false;
-    experience.classList.remove('hologram-view', 'pepper-ghost');
+    experience.classList.remove('pepper-ghost');
     pepperGhostEnabled = false;
     pepperCanvas.classList.add('hidden');
     $('#hologramButton').classList.remove('active');
@@ -4123,7 +3901,7 @@ function setGestureMode(active, message) {
   gestureHud.classList.toggle('hidden', !active);
   gestureBrightness.classList.toggle('hidden', !active);
   $('#gestureButton').classList.toggle('active', active);
-  $('#gestureButton span:nth-child(2)').textContent = active ? 'Gesture active' : 'Gesture mode';
+  $('#gestureButton span:nth-child(2)').textContent = active ? 'Hands on' : 'Hands';
   if (active) setGestureCameraLayout(gestureCameraLayout);
   if (!active) setGestureCue('', '');
   if (message) $('#gestureText').textContent = message;
@@ -4932,7 +4710,7 @@ function stopHandTracking(announce) {
 function recenterView() {
   modelRoot.rotation.set(0, 0, 0);
   if (partDetailMode) {
-    focusModel(1.32, 4.5);
+    focusModel(1.9, 1.2);
     const shift = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(-0.88);
     camera.position.add(shift);
     controls.target.add(shift);
@@ -5166,7 +4944,6 @@ function drawGestureOverlay(context, width, height) {
 
 function drawViewportCanvas(context, source, width, height) {
   context.save();
-  context.filter = hologramEnabled ? 'none' : experience.classList.contains('colored-model') ? 'contrast(1.08)' : 'grayscale(1) contrast(1.08)';
   context.drawImage(source, 0, 0, width, height);
   context.restore();
 }
@@ -5183,8 +4960,7 @@ function renderClipFrame(now) {
     drawMediaCover(clipContext, video, clipCanvas.width, clipCanvas.height, true);
     drawGestureOverlay(clipContext, clipCanvas.width, clipCanvas.height);
   } else {
-    clipContext.fillStyle = hologramEnabled ? '#000' : '#080d10';
-    clipContext.fillRect(0, 0, clipCanvas.width, clipCanvas.height);
+    look.paint(clipContext, clipCanvas.width, clipCanvas.height);
   }
   drawViewportCanvas(clipContext, source, clipCanvas.width, clipCanvas.height);
   if (explainerVideoState?.caption) {
@@ -5369,8 +5145,7 @@ function captureScreenshot() {
     drawMediaCover(context, video, output.width, output.height, true);
     drawGestureOverlay(context, output.width, output.height);
   } else {
-    context.fillStyle = hologramEnabled ? '#000' : '#080d10';
-    context.fillRect(0, 0, output.width, output.height);
+    look.paint(context, output.width, output.height);
   }
   drawViewportCanvas(context, source, output.width, output.height);
   output.toBlob((blob) => {
@@ -6053,10 +5828,6 @@ $('#generateObjectButton').addEventListener('click', () => createAssemblyFromFor
 $('#imageShapeButton').addEventListener('click', createObjectFromForm);
 $('#exportStepButton').addEventListener('click', exportStep);
 $('#anotherModelButton').addEventListener('click', tryAnotherModel);
-modelMarks = installMarks({
-  info: () => projectInfo, wrong: wrongObject, toast: showToast,
-  renamed(part) { const group = geometryById.get(part.id); if (group) { group.name = part.name; if (group.userData.voirManifest) Object.assign(group.userData.voirManifest, { name: part.name, role: part.description }); } setMotion(false); upgrades.modelChanged(true); updatePartPanel(part); renderPartsDrawer(); },
-});
 const modelChooser = installChooser({ input: $('#projectNameInput'), panel: $('#liveBuildPanel'), submit: () => createAssemblyFromForm() });
 $('#schematicButton').addEventListener('click', () => createAssemblyFromForm('schematic'));
 $('#stopBuildButton').addEventListener('click', () => {
@@ -6164,7 +5935,7 @@ document.addEventListener('visibilitychange', () => {
 upgrades = installUpgrades({
   scene, camera, renderer, controls, modelRoot,
   openPart: (id) => openPartView(id),
-  busy: () => partDetailMode || projectAwaitingModel || hologramMix > 0.3 || pepperGhostEnabled || !$('#projectOverlay').classList.contains('hidden'),
+  busy: () => partDetailMode || projectAwaitingModel || pepperGhostEnabled || !$('#projectOverlay').classList.contains('hidden'),
   apart: () => explosionAmount, inPart: () => partDetailMode,
   talking: () => !!(voiceAudio && !voiceAudio.paused) || !!(window.speechSynthesis?.speaking && !window.speechSynthesis.paused),
   /** Pause or carry on. Returns true when the voice is now paused. */
@@ -6197,6 +5968,19 @@ upgrades = installUpgrades({
   },
   realScale(root) { restoreRealScale(root); return !!(projectInfo?.assembly && projectInfo.modelScale); },
 });
+
+look = installLook({
+  scene, camera, renderer, root: modelRoot, bounds: shownBounds, info: () => projectInfo, setView,
+  apart: () => exploded || explosionAmount > 0.001, inPart: () => partDetailMode, newObject: openProjectDialog, sample: loadV8Sample,
+  // Pictures for a mirror and for videos have the object in the middle.
+  centred: () => pepperGhostEnabled || clipRecorder?.state === 'recording',
+});
+
+modelMarks = installMarks({
+  info: () => projectInfo, wrong: wrongObject, toast: showToast,
+  renamed(part) { const group = geometryById.get(part.id); if (group) { group.name = part.name; if (group.userData.voirManifest) Object.assign(group.userData.voirManifest, { name: part.name, role: part.description }); } setMotion(false); upgrades.modelChanged(true); updatePartPanel(part); renderPartsDrawer(); },
+});
+modelChooser.suggest($('#formSearchInput'), () => $('#formSearch').requestSubmit(), $('#formSuggestions'));
 
 doubts = installDoubts({
   stage: experience, components, info: () => projectInfo, speak: speakVoice, pauseLesson: stopVoicePlayback,
