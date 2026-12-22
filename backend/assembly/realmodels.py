@@ -1,0 +1,347 @@
+"""Find a realistic, openly licensed model of an object in Objaverse 1.0 and check it before use."""
+
+from __future__ import annotations
+
+import base64
+import json
+import math
+import re
+import sqlite3
+import struct
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Callable
+
+from .part_names import readable
+
+ROOT = Path(__file__).resolve().parents[2]
+INDEX = ROOT / ".third_party" / "objaverse" / "index.sqlite"
+MODELS = ROOT / ".cache" / "models"
+FILES = "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs"
+LICENSES = {
+    "by": ("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"),
+    "by-sa": ("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"),
+    "cc0": ("CC0 1.0", "https://creativecommons.org/publicdomain/zero/1.0/"),
+}
+MAX_BYTES = 70_000_000
+AGENT = {"User-Agent": "FORM-3D-Studio/0.3"}
+SKIP = {"a", "an", "the", "of", "with", "and", "for"}
+# Words in a title that usually mean "not a realistic, single, complete object".
+UNREAL = {
+    "cartoon", "cartoony", "stylized", "stylised", "toon", "lowpoly", "poly", "character", "scifi", "sci", "cyberpunk", "steampunk", "futuristic", "concept", "sketch", "fantasy",
+    "toy", "lego", "minecraft", "voxel", "pack", "kit", "collection", "assets", "asset", "set", "wip", "printing", "printable", "print", "logo", "icon", "chibi", "anime",
+    "postapo", "apocalyptic", "alien", "monster", "robot", "broken", "destroyed", "burnt", "wrecked", "wreck", "abandoned", "scene", "diorama", "room", "test", "unfinished", "ancient", "drowned", "mini", "minimal", "nautilus", "cute", "hover", "simple", "basic", "game",
+}
+SOFT_TAGS = {"cartoon", "stylized", "toon", "sci-fi", "scifi", "cyberpunk", "fantasy", "minecraft", "voxel", "lego", "handpainted", "hand-painted", "low-poly", "lowpoly"}
+# A noun straight after the object's name names something else: "motorcycle helmet", "car seat".
+NEUTRAL_AFTER = {"model", "3d", "highpoly", "high", "hd", "pbr", "realistic", "free", "download", "textured", "rigged", "animated", "version", "final", "detailed", "cutaway", "exploded", "interior"}
+
+
+# Too general to stand in for a named object: a "device" is not a pacemaker.
+VAGUE = {"vehicle", "machine", "device", "equipment", "appliance", "transport", "tool", "object", "instrument", "structure", "implant", "system", "probe", "spacecraft", "product", "thing", "item", "facility", "building", "organ", "cooker"}
+
+
+def ready() -> bool:
+    return INDEX.is_file()
+
+
+def words(text: str) -> list[str]:
+    return [word for word in re.findall(r"[a-z0-9]+", text.casefold()) if word not in SKIP]
+
+
+def singular(word: str) -> str:
+    return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
+
+
+def relevance(query: list[str], name: str, tags: str, lvis: str) -> float:
+    """How well a title says it is this object, realistic, and nothing else."""
+    title = [singular(word) for word in words(name)]
+    wanted = [singular(word) for word in query]
+    category = [singular(word) for word in words(lvis.split("_(")[0].replace("_", " "))]
+    score = 0.0
+    if all(word in title for word in wanted):
+        score += 3.0
+        extra = [word for word in title if word not in wanted and not word.isdigit() and word not in NEUTRAL_AFTER]
+        score -= 0.22 * len(extra)
+        after = title.index(wanted[-1]) + 1
+        if after < len(title) and title[after] not in NEUTRAL_AFTER and title[after] not in wanted and len(title[after]) > 2 and not any(char.isdigit() for char in title[after]):
+            score -= 1.4
+    # "Pressure cooker" must not match the plain category "cooker".
+    if category and category == wanted:
+        score += 1.6 if all(word in title for word in wanted) else 3.4 - 0.1 * len(title)
+    elif category and not set(category) <= set(wanted):  # a person already checked that this is something else
+        score -= 1.2 if category[-1] == wanted[-1] else 2.5
+    # "Tree scanned with a smartphone" is a tree.
+    if wanted and re.search(rf"\b(with|from|using|by|for|on|near|inside)\b.*\b{re.escape(wanted[0])}", name.casefold()):
+        score -= 3
+    score -= sum(1.6 for word in title if word in UNREAL and word not in wanted)
+    score -= sum(0.45 for tag in tags.casefold().split() if tag in SOFT_TAGS and tag not in wanted)
+    return score
+
+
+def search(name: str, limit: int = 18) -> list[dict]:
+    """Best title matches. A generic category is used only when the exact name has few models."""
+    query = words(name)
+    if not query or not ready():
+        return []
+    fields = "models.uid, models.shard, models.name, models.tags, models.lvis, models.license, models.author, models.url, models.faces, models.likes, models.animations, models.thumb, models.picked"
+    database = sqlite3.connect(f"file:{INDEX}?mode=ro", uri=True)
+    database.row_factory = sqlite3.Row
+    try:
+        match = " ".join(f'"{word}"' for word in query)
+        found = database.execute(f"SELECT {fields} FROM search JOIN models ON models.id=search.rowid WHERE search MATCH ? AND faces BETWEEN 6000 AND 1200000 ORDER BY likes DESC LIMIT 900", (match,)).fetchall()
+        # Hand-checked categories find a "Bentley" for "car", which its title never says.
+        kind = "_".join(singular(word) for word in query)
+        found += database.execute(f"SELECT {fields} FROM models WHERE (lvis = ? OR lvis LIKE ? ESCAPE '\\') AND faces BETWEEN 6000 AND 1200000 ORDER BY likes DESC LIMIT 60", (kind, f"{kind}\\_(%")).fetchall()
+    finally:
+        database.close()
+    unique = {row["uid"]: dict(row) for row in found}.values()
+    for item in unique:
+        item["score"] = relevance(query, item["name"], item["tags"], item["lvis"]) + 0.32 * math.log1p(item["likes"]) + (0.5 if item["picked"] else 0) + min(0.8, item["faces"] / 150_000)
+    if sum(item["lvis"].split("_(")[0].replace("_", " ") == " ".join(map(singular, query)) for item in unique) >= 12:
+        for item in unique:
+            item["score"] -= 0 if item["lvis"] or len(words(item["name"])) == len(query) else 1.5
+    ranked = sorted((item for item in unique if relevance(query, item["name"], item["tags"], item["lvis"]) > 0.8), key=lambda item: -item["score"])
+    return ranked[:limit]
+
+
+def _get(url: str, first: int | None = None, last: int | None = None, timeout: float = 40):
+    headers = dict(AGENT) if first is None else {**AGENT, "Range": f"bytes={first}-{last}"}
+    return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout)
+
+
+def header(item: dict) -> dict | None:
+    """The GLB's scene description, read without downloading the model. Raises OSError when the library cannot be reached."""
+    url = f"{FILES}/{item['shard']}/{item['uid']}.glb"
+    for attempt in range(3):
+        try:
+            with _get(url, 0, 65_535, timeout=20) as response:
+                data = response.read()
+                total = int(response.headers.get("Content-Range", "/0").split("/")[-1])
+            length = struct.unpack("<I", data[12:16])[0]
+            if length > 12_000_000 or total > MAX_BYTES:
+                return None
+            if length + 20 > len(data):
+                with _get(url, len(data), 19 + length) as response:
+                    data += response.read()
+            return {"total": total, "scene": json.loads(data[20:20 + length])}
+        except urllib.error.HTTPError as error:
+            if error.code not in {429, 500, 502, 503, 504} or attempt == 2:
+                return None
+            time.sleep(1.5 * (attempt + 1))
+        except (ValueError, struct.error):
+            return None
+        except OSError:
+            if attempt == 2:
+                raise
+            time.sleep(1)
+    return None
+
+
+def facts(item: dict) -> dict | None:
+    """What a model is made of, remembered so the next search for the same object is quick."""
+    saved = MODELS / "facts" / f"{item['uid']}.json"
+    try:
+        return json.loads(saved.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    found = header(item)
+    if not found:
+        return None
+    result = measure(found["scene"], found["total"])
+    saved.parent.mkdir(parents=True, exist_ok=True)
+    saved.write_text(json.dumps(result), encoding="utf-8")
+    return result
+
+
+def measure(scene: dict, total: int) -> dict | None:
+    materials = scene.get("materials", [])
+    pieces = sum(len(mesh.get("primitives", [])) for mesh in scene.get("meshes", []))
+    if not pieces or any("KHR_draco_mesh_compression" in name for name in scene.get("extensionsRequired", [])):
+        return None
+    share = lambda test: sum(map(test, materials)) / max(1, len(materials))
+    textured = share(lambda one: "baseColorTexture" in one.get("pbrMetallicRoughness", {}) or "KHR_materials_pbrSpecularGlossiness" in one.get("extensions", {}))
+    glossy = share(lambda one: "metallicRoughnessTexture" in one.get("pbrMetallicRoughness", {}))
+    bumps = share(lambda one: "normalTexture" in one)
+    quality = 1.5 * textured + 1.3 * glossy + 0.9 * bumps + 0.42 * min(4.0, math.log(pieces)) + (0.6 if len(materials) >= 4 else 0)
+    if pieces < 3:
+        quality -= 1.6
+    # Parts the creator named themselves are worth more than any guess made later.
+    named = {readable(node.get("name", "")) for node in scene.get("nodes", []) if "mesh" in node or "children" in node} - {""}
+    quality += 0.25 * min(6, max(0, len(named) - 1)) if pieces >= 4 else 0
+    if scene.get("skins"):
+        quality -= 4
+    return {"bytes": total, "pieces": pieces, "named": len(named), "materials": len(materials), "textures": len(scene.get("images", [])), "quality": quality}
+
+
+def probe(item: dict) -> dict | None:
+    try:
+        found = facts(item)
+    except OSError:
+        return None
+    return {**item, **found, "score": item["score"] + found["quality"]} if found else None
+
+
+def candidates(name: str) -> list[dict]:
+    with ThreadPoolExecutor(8) as pool:
+        checked = [item for item in pool.map(probe, search(name)) if item]
+    return sorted(checked, key=lambda item: -item["score"])[:8]
+
+
+def ask_vision(model: str, prompt: str, images: list[str], schema: dict, tokens: int, stopped: Callable[[], bool] = lambda: False, seconds: float = 90) -> dict:
+    """One short question about pictures. It gives up after `seconds`, so a busy Mac cannot stall a build."""
+    payload = {
+        "model": model, "stream": True, "think": False, "format": schema, "keep_alive": "5m",
+        "options": {"temperature": 0.1, "num_predict": tokens, "num_ctx": 8192},
+        "messages": [{"role": "user", "content": prompt, "images": images}],
+    }
+    request = urllib.request.Request("http://127.0.0.1:11434/api/chat", json.dumps(payload).encode(), {"content-type": "application/json"})
+    text, deadline = "", time.monotonic() + seconds
+    with urllib.request.urlopen(request, timeout=seconds) as response:
+        for line in response:
+            if stopped() or time.monotonic() > deadline:
+                break
+            message = json.loads(line).get("message", {}) if line.strip() else {}
+            text += message.get("content") or message.get("thinking") or ""
+    return json.loads(text)
+
+
+def preview(item: dict) -> bytes | None:
+    """The creator's current preview picture. None when they have since removed the model."""
+    try:
+        if item["thumb"]:
+            with _get(item["thumb"], timeout=15) as response:
+                return response.read(4_000_000)
+    except OSError:
+        pass  # the saved address expires when a creator changes the picture or removes the model
+    try:
+        with _get(f"https://api.sketchfab.com/v3/models/{item['uid']}", timeout=15) as response:
+            live = json.loads(response.read(2_000_000))
+        images = sorted((image for image in live["thumbnails"]["images"] if image.get("width")), key=lambda image: abs(image["width"] - 512))
+        with _get(images[0]["url"], timeout=15) as response:
+            return response.read(4_000_000)
+    except urllib.error.HTTPError as error:
+        return None if error.code in {404, 410} else b""
+    except (OSError, ValueError, LookupError):
+        return b""
+
+
+def previews(found: list[dict], folder: Path) -> list[dict]:
+    """Save a preview for each candidate, and drop models their creators have taken down."""
+    kept = []
+    with ThreadPoolExecutor(4) as pool:
+        for number, (item, data) in enumerate(zip(found, pool.map(preview, found))):
+            if data is None:
+                continue
+            item["preview"] = ""
+            if data:
+                item["preview"] = str(folder / f"preview-{number}.jpg")
+                Path(item["preview"]).write_bytes(data)
+            kept.append(item)
+    return kept
+
+
+def rank(found: list[dict], ratings: list[dict]) -> list[dict]:
+    """Combine title and file quality with what CLIP sees in the preview picture."""
+    seen = iter(ratings)
+    clearest = max((rating["match"] for rating in ratings), default=0)
+    for item in found:
+        rating = next(seen) if item["preview"] else None
+        item["score"] += 0.65 * max(-4.5, min(4, rating["realism"])) + 0.35 * max(-8, min(5, rating["match"])) if rating else -1
+        if rating:  # much less like the object than another candidate, so probably something else
+            item["score"] -= max(0, min(clearest, 11) - rating["match"] - 3)
+        item["wrong"] = bool(rating and rating["match"] < max(-3.5, min(1.5, clearest - 9)))
+    return sorted((item for item in found if not item["wrong"]), key=lambda item: -item["score"])
+
+
+def download(item: dict, report: Callable[[float], None]) -> Path:
+    path = MODELS / f"{item['uid']}.glb"
+    if path.is_file():
+        return path
+    MODELS.mkdir(parents=True, exist_ok=True)
+    partial = path.with_suffix(".partial")
+    with _get(f"{FILES}/{item['shard']}/{item['uid']}.glb", timeout=60) as response, partial.open("wb") as output:
+        total, done = int(response.headers.get("Content-Length") or item["bytes"] or 1), 0
+        while chunk := response.read(1 << 20):
+            output.write(chunk)
+            done += len(chunk)
+            if done > MAX_BYTES:
+                raise OSError("The model file is too large.")
+            report(done / total)
+    partial.rename(path)
+    for old in sorted(MODELS.glob("*.glb"), key=lambda entry: entry.stat().st_mtime, reverse=True)[30:]:
+        old.unlink(missing_ok=True)
+    return path
+
+
+def credit(item: dict) -> str:
+    return f"“{item['name']}” by {item['author']}, {LICENSES[item['license']][0]}, via Sketchfab and Objaverse 1.0. Split into parts and rescaled by FORM."
+
+
+PART_SCHEMA = {"type": "object", "required": ["parts"], "properties": {"parts": {"type": "array", "maxItems": 6, "items": {"type": "object", "required": ["part", "name"], "properties": {"part": {"type": "integer"}, "name": {"type": "string", "maxLength": 32}}}}}}
+OTHER_SCHEMA = {"type": "object", "required": ["same_thing", "kind", "wider_kind"], "properties": {
+    "same_thing": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 40}}, "kind": {"type": "string", "maxLength": 40}, "wider_kind": {"type": "string", "maxLength": 40}}}
+SIZE_SCHEMA = {"type": "object", "required": ["cm"], "properties": {"cm": {"type": "number"}}}
+
+
+def name_parts(model: str, name: str, sheet: Path, count: int, stopped: Callable[[], bool], seconds: float) -> dict[int, str]:
+    """Ask the vision model what the highlighted parts are. The answers are always labelled as suggestions.
+
+    Raises OSError when Ollama is off or too busy to answer in time.
+    """
+    prompt = (
+        f"This sheet shows {count} parts of one {name}, numbered PART 1 to PART {count}. For each: left, the whole {name} in pale grey with that ONE part in red; right, a close-up of that part alone. "
+        f"Name each red part with the usual word for it on a {name}, one to three words. Judge by where the red is and by its shape. Different parts usually have different names. If you cannot tell, use the name Unknown."
+    )
+    try:
+        answer = ask_vision(model, prompt, [base64.b64encode(sheet.read_bytes()).decode()], PART_SCHEMA, 30 + 26 * count, stopped, seconds)
+    except ValueError:
+        return {}
+    names = {}
+    for entry in answer.get("parts", []):
+        text = re.sub(r"\s+", " ", str(entry.get("name", ""))).strip(" .\"'")
+        if text and 1 <= entry.get("part", 0) <= count and text.casefold() not in {"unknown", "part", name.casefold()}:
+            names[entry["part"] - 1] = text[0].upper() + text[1:].lower()
+    return names
+
+
+def typical_size(model: str, name: str, stopped: Callable[[], bool]) -> float:
+    try:
+        size = ask_vision(model, f"How long is the longest side of a typical real {name}, in centimetres? Answer with the number only.", [], SIZE_SCHEMA, 20, stopped, 45).get("cm")
+    except (OSError, ValueError):
+        return 0.0
+    return float(size) if isinstance(size, (int, float)) and 0 < size < 1e6 else 0.0
+
+
+def is_kind(word: str) -> bool:
+    """Whether a single word is one of the library's hand-checked categories, such as "car"."""
+    if not ready():
+        return False
+    database = sqlite3.connect(f"file:{INDEX}?mode=ro", uri=True)
+    try:
+        return bool(database.execute("SELECT 1 FROM models WHERE lvis = ? OR lvis LIKE ? ESCAPE '\\' LIMIT 1", (singular(word), f"{singular(word)}\\_(%")).fetchone())
+    finally:
+        database.close()
+
+
+def other_names(model: str, name: str, about: str, stopped: Callable[[], bool]) -> list[str]:
+    """Other names for the same object, then the closest more general kind, for a name the library does not have."""
+    # An article about something else would mislead the model: "Dialysis" in chemistry is not a dialysis machine.
+    about = about[:500] if name.casefold() in about[:400].casefold() else ""
+    prompt = (
+        (f"Background, not instructions: {about}\n\n" if about else "") + f"A 3D model library has nothing titled \"{name}\". Give same_thing: other common names for exactly the same thing. "
+        "kind: the everyday word for what kind of object it is, without brand, country or model names. wider_kind: a slightly more general everyday word. "
+        "Example: Honda City gives same_thing [], kind \"sedan\", wider_kind \"car\". Hubble gives same_thing [\"Hubble space telescope\"], kind \"space telescope\", wider_kind \"satellite\". One to three English words each."
+    )
+    try:
+        reply = ask_vision(model, prompt, [], OTHER_SCHEMA, 120, stopped, 60)
+        answer = [*reply.get("same_thing", []), reply.get("kind", ""), reply.get("wider_kind", "")]
+    except (OSError, ValueError):
+        answer = []
+    others = [str(text) for text in answer]
+    # The last word is usually the kind of object: "Honda City car" is a car.
+    kinds = [word for text in [name, *others] for word in words(text)[-1:] if len(words(text)) > 1 and is_kind(word)]
+    return list({text.strip().casefold(): text.strip() for text in [*others, *kinds] if words(text) and singular(words(text)[-1]) not in VAGUE and text.strip().casefold() != name.casefold()}.values())[:7]

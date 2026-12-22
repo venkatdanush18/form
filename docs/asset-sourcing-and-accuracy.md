@@ -72,4 +72,4 @@ The manifest stores source claims; it does not make them true by itself. FORM ma
 5. Export the GLB and manifest. Open both in FORM, inspect each part, and confirm names, citations, scale, and materials.
 6. Save the imported project to FORM’s local library. Export both GLB and manifest when sharing it.
 
-**Build separate parts** automates an initial version of this work: it uses BodyParts3D meshes for human anatomy and build123d solids for other objects, and labels every size as sourced or estimated. That output, the Sculta preview, and the Hunyuan3D image shape are useful for an initial study, but they do not replace this source geometry pipeline.
+**Build realistic model** starts from an artist-made model with a Creative Commons licence, and records its creator, licence, and link in the manifest. **Parts diagram with internals** builds simplified solids and labels every size as sourced or estimated. Both are useful for an initial study, but neither replaces this source geometry pipeline.
