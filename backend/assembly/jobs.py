@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -118,6 +119,17 @@ def run(job: Job) -> None:
         shutil.rmtree(work, ignore_errors=True)
         job.error = str(error) if isinstance(error, BuildStopped) else f"The build stopped unexpectedly ({type(error).__name__}: {str(error)[:160]})."
         job.state = "cancelled" if job.cancelled.is_set() else "error"
+
+
+def print_mesh(job: Job, size: float) -> bytes:
+    """A finer mesh of a finished CAD build, for a print whose longest side is size millimetres."""
+    source = job.folder / "model.step"
+    if not source.is_file():
+        raise FileNotFoundError("This build has no CAD solids.")
+    with tempfile.TemporaryDirectory() as folder, _BUILD_LOCK:
+        target = Path(folder) / "print.glb"
+        subprocess.run([str(CAD_PYTHON), str(ROOT / "tools" / "print_mesher.py"), str(source), str(target), str(size)], check=True, capture_output=True, timeout=90)
+        return target.read_bytes()
 
 
 def _trim() -> None:

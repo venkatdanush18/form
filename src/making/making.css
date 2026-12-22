@@ -1,0 +1,14 @@
+.print-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; margin: 4px 0 12px; }
+.print-grid label > span { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; }
+.print-grid select, .print-size { width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid var(--fill-line); border-radius: 13px; background: rgb(4 12 24 / .42); color: inherit; font: inherit; }
+.print-grid select option { background: #14202f; color: #f4f8fd; }
+.print-size { display: flex; align-items: center; }
+.print-size input { flex: 1; min-width: 0; height: 40px; border: 0; background: none; color: inherit; font: inherit; outline: none; }
+.print-size:focus-within { outline: 2px solid #9fd0ff; outline-offset: 2px; }
+.print-check { display: flex; align-items: center; gap: 9px; margin-bottom: 14px; }
+.print-check input { width: 18px; height: 18px; accent-color: #9fd0ff; }
+.print-colours { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.print-colours span { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px 5px 6px; border: 1px solid var(--fill-line); border-radius: 999px; background: var(--fill); font-size: 12.5px; }
+.print-colours i { width: 20px; height: 20px; border: 1px solid rgb(255 255 255 / .5); border-radius: 50%; }
+.share-dialog .print-report { min-height: 3em; }
+@media (max-width: 480px) { .print-grid { grid-template-columns: 1fr; } }

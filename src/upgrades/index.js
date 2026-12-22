@@ -1,6 +1,7 @@
 // Lessons, quizzes, working animations, STEP import and sharing. main.js calls the hooks returned
 // by install(); everything else, including the panels, lives in this folder.
 import { installTeacher } from '../teacher/index.js';
+import { installPrint } from '../making/print.js';
 import { Mechanism } from './mechanisms.js';
 import { buildQuiz, buildStory, lessonParts, firstSentences } from './story.js';
 import { isStepFile, openStepFile } from './step-file.js';
@@ -20,6 +21,7 @@ export function install(app) {
 
   const teacher = installTeacher(app, mechanism);
   const { look } = teacher;
+  const printing = installPrint(app);
   app.testing = () => !!quiz;
   const emphasise = (ids = [], tint = 0x1f6f9c) => look.emphasise(ids, { tint });
   function setMoving(on) {
@@ -131,9 +133,10 @@ export function install(app) {
     show({ kicker: 'LESSON', title: `Learn the ${app.info()?.name?.toLowerCase() || 'model'}`, text: `Go through ${parts.length} parts one at a time, then point at the right ones in a quiz.${best ? ` Your best quiz score is ${best}%.` : ''}`, actions: [['Start lesson', () => startLesson(parts), true], ['Skip to quiz', () => startQuiz(parts)]] });
     $('lessonTitle').focus({ preventScroll: true });
   }
-  function startLesson(parts) {
+  /** A review covers only the missed parts, so its score is not saved as a best score. */
+  function startLesson(parts, review = false) {
     app.explode(true);
-    lesson = { parts, at: 0, voice: true };
+    lesson = { parts, at: 0, voice: true, review };
     lessonStep();
   }
   function lessonStep() {
@@ -144,18 +147,18 @@ export function install(app) {
     show({
       kicker: 'LESSON', count: `${at + 1} / ${parts.length}`, progress: (at + 1) / parts.length, title: part.name, text,
       actions: [
-        [at + 1 < parts.length ? 'Next part' : 'Start quiz', () => { if (at + 1 < parts.length) { lesson.at += 1; lessonStep(); } else startQuiz(parts); }, true],
+        [at + 1 < parts.length ? 'Next part' : 'Start quiz', () => { if (at + 1 < parts.length) { lesson.at += 1; lessonStep(); } else startQuiz(parts, lesson.review); }, true],
         ...(at ? [['Back', () => { lesson.at -= 1; lessonStep(); }]] : []),
         [voice ? 'Voice on' : 'Voice off', () => { lesson.voice = !voice; app.stopSpeaking(); lessonStep(); }],
       ],
     });
     if (voice) app.speak(text.toLowerCase().includes(part.name.toLowerCase()) ? text : `${part.name}. ${text}`); else app.stopSpeaking();
   }
-  function startQuiz(parts) {
+  function startQuiz(parts, review = false) {
     lesson = null;
     app.closePart();
     app.explode(true);
-    quiz = { parts, questions: buildQuiz(parts), at: 0, tries: 0, right: 0, missed: [], open: true };
+    quiz = { parts, questions: buildQuiz(parts), at: 0, tries: 0, right: 0, missed: [], open: true, review };
     ask();
   }
   function ask() {
@@ -190,16 +193,16 @@ export function install(app) {
     app.speak(correct ? 'Correct.' : `This is the ${question.name}.`);
   }
   function finish() {
-    const { questions, right, missed, parts } = quiz;
+    const { questions, right, missed, parts, review: partial } = quiz;
     const percent = Math.round(right / questions.length * 100);
-    try { if (percent > bestScore()) localStorage.setItem(scoreKey(), String(percent)); } catch (error) { /* the score is optional */ }
+    try { if (!partial && percent > bestScore()) localStorage.setItem(scoreKey(), String(percent)); } catch (error) { /* the score is optional */ }
     const review = parts.filter((part) => missed.some((question) => question.id === part.id));
     quiz = null;
     emphasise();
     show({
       kicker: 'RESULT', count: `${percent}%`, progress: right / questions.length, title: `${right} of ${questions.length} right first time`,
       text: missed.length ? 'Look at these again:' : 'You know every part in this quiz.', list: missed.map((question) => question.name),
-      actions: [...(review.length ? [['Review these', () => startLesson(review), true]] : []), ['Try again', () => startQuiz(parts), !review.length], ['Close', closeLesson]],
+      actions: [...(review.length ? [['Review these', () => startLesson(review, true), true]] : []), ['Try again', () => startQuiz(parts, partial), !review.length], ['Close', closeLesson]],
     });
   }
   /** Every way of opening a part comes through here first, so a quiz can take the answer. */
@@ -264,6 +267,7 @@ export function install(app) {
     modelChanged(ready) {
       mechanism.forget();
       teacher.modelChanged(ready);
+      printing.modelChanged(ready);
       story = null;
       if (playing) setPlaying(false);
       closeLesson();

@@ -12,6 +12,7 @@ import html
 import hashlib
 import json
 import os
+import subprocess
 import re
 import tempfile
 import urllib.error
@@ -1015,6 +1016,17 @@ async def cancel_assembly(job_id: str) -> dict[str, object]:
     job = _assembly_job(job_id)
     assembly_jobs.cancel(job)
     return job.view()
+
+
+@app.post("/api/assembly/{job_id}/print-mesh")
+async def assembly_print_mesh(job_id: str, size: float = Query(default=180, ge=10, le=2000)) -> Response:
+    try:
+        data = await asyncio.to_thread(assembly_jobs.print_mesh, _assembly_job(job_id), size)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except subprocess.SubprocessError as error:
+        raise HTTPException(status_code=502, detail="The finer mesh could not be made.") from error
+    return Response(data, media_type="model/gltf-binary")
 
 
 @app.get("/api/assembly/{job_id}/{file_name}")
