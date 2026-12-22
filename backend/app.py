@@ -28,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from dotenv import load_dotenv
 
 from backend.assembly import jobs as assembly_jobs
-from backend.assembly import step_import
+from backend.assembly import step_import, teacher
 
 load_dotenv()
 
@@ -1093,6 +1093,32 @@ async def generate_object_image(request: ImageRequest) -> dict[str, str]:
     while len(IMAGE_CACHE) > IMAGE_CACHE_LIMIT:
         IMAGE_CACHE.popitem(last=False)
     return {"mime_type": "image/png", "data": encoded}
+
+
+class LessonPart(BaseModel):
+    name: str = Field(min_length=1, max_length=90)
+    role: str = Field(default="", max_length=300)
+
+
+class LessonRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=90)
+    parts: list[LessonPart] = Field(min_length=3, max_length=60)
+
+
+@app.post("/api/lesson")
+async def start_lesson(request: LessonRequest) -> dict[str, object]:
+    """Write a checked lesson about an object. Poll the returned id until its state changes."""
+    if not ollama_model_ready():
+        raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
+    return await asyncio.to_thread(teacher.start, request.name, [part.model_dump() for part in request.parts], OLLAMA_MODEL)
+
+
+@app.get("/api/lesson/{lesson_id}")
+async def read_lesson(lesson_id: str) -> dict[str, object]:
+    lesson = teacher.get(lesson_id)
+    if lesson is None:
+        raise HTTPException(status_code=404, detail="That lesson is no longer available. Open How it works again.")
+    return lesson
 
 
 @app.post("/api/ask", response_model=ObjectAnswer)
