@@ -108,17 +108,25 @@ def shape_guide() -> str:
     return "; ".join(f"{name} = {meaning}" for name, meaning in SHAPES.items())
 
 
+DATA_SHEET = re.compile(r"(?:overall |total )?(?:height|length|width)\b\W*\d", re.IGNORECASE)  # "Height 1090 mm (without mirrors)"
+
+
 def overall_measurements(research: Research, name: str) -> list[Measurement]:
-    """Measurements of the whole object: its own Wikidata record, or a size the user typed."""
+    """Measurements of the whole object: its own Wikidata record, a line of its article's data sheet, or a size the user typed."""
     head = stem(terms(name)[-1]) if terms(name) else ""
-    result = []
+    result, sheet = [], []
+    own = research.documents and next((document.title for document in research.documents if document.kind != "user"), "")
     for item in research.measurements:
-        whole = item.about == "object" or (head and terms(item.about)[-1:] == [head])
+        about = terms(item.about)
+        # "statue" is the whole of "statue of liberty", and "pedestal" is not.
+        whole = item.about == "object" or (head and about[-1:] == [head]) or (about and set(about) <= set(terms(name)))
         if item.title.startswith("Wikidata:") and whole:
             result.append(item)
         elif item.title == "Your description":
             result.append(item)
-    return result
+        elif research.exact_article and item.title == own and len(item.sentence) < 90 and DATA_SHEET.match(item.sentence):
+            sheet.append(item)
+    return result + sheet
 
 
 def build_prompt(name: str, description: str, research: Research, visual_notes: str = "") -> str:

@@ -68,13 +68,16 @@ export function installCompare(app) {
     view.scene.add(holder);
   }
 
+  /** A size the local AI only guessed is never used to say which one is larger. */
+  const sure = (model) => !!model.metres && !/suggested by the local model/.test(model.source.info.assembly.overall || '');
+
   function arrange() {
-    const [a, b] = models, known = a.metres && b.metres;
+    const known = models.every(sure);
     const longest = (size) => Math.max(size.x, size.y, size.z);
     for (const model of models) model.scale = known && trueSize ? longest(model.metres) / longest(model.size) : 1 / longest(model.size);
     const whole = Math.max(...models.map((model) => longest(model.size) * model.scale));
     for (const model of models) model.holder.scale.setScalar(model.scale / whole);
-    const wide = (model) => model.size.x * model.scale / whole, gap = 0.14, total = wide(a) + wide(b) + gap;
+    const [a, b] = models, wide = (model) => model.size.x * model.scale / whole, gap = 0.14, total = wide(a) + wide(b) + gap;
     a.holder.position.x = -total / 2 + wide(a) / 2;
     b.holder.position.x = total / 2 - wide(b) / 2;
     fit();
@@ -197,7 +200,7 @@ export function installCompare(app) {
       await add({ blob: await app.blob(), info: app.info(), manifest: app.manifest() }, 0);
       await add(other, 1);
       if (!dialog.open) { drop(); return; }
-      trueSize = !!(models[0].metres && models[1].metres);
+      trueSize = models.every(sure);
       arrange();
       report();
     } catch (error) { if (dialog.open) choose(error.message || 'These two could not be opened together.'); }
@@ -205,12 +208,12 @@ export function installCompare(app) {
 
   // ---- What sets them apart
   function report() {
-    const [a, b] = models, known = a.metres && b.metres, { both: shared, onlyA, onlyB } = matchParts(a.parts, b.parts);
+    const [a, b] = models, known = models.every(sure), { both: shared, onlyA, onlyB } = matchParts(a.parts, b.parts);
     names.replaceChildren(...models.map((model) => element('span', { textContent: model.name })));
     const table = element('table'), row = (kind, cells) => element('tr', {}, ...cells.map((cell) => element(kind, { textContent: cell })));
     table.append(row('th', ['', a.name, b.name]));
-    for (const [what, axis] of [['Width', 'x'], ['Height', 'y'], ['Depth', 'z']]) table.append(row('td', [what, ...models.map((model) => (model.metres ? length(model.metres[axis]) : 'not known'))]));
-    table.append(row('td', ['How the size is known', ...models.map(({ metres, source }) => (metres ? source.info.assembly.overall || (source.info.assembly.kind === 'reference-anatomy' ? 'measured on real anatomy' : 'from its CAD plan') : 'this file does not say'))]));
+    for (const [what, axis] of [['Width', 'x'], ['Height', 'y'], ['Depth', 'z']]) table.append(row('td', [what, ...models.map((model) => (sure(model) ? length(model.metres[axis]) : 'not known'))]));
+    table.append(row('td', ['How the size is known', ...models.map(({ metres, source }) => (!metres ? 'this file does not say' : !sure({ metres, source }) ? 'only guessed by the AI, so not shown' : source.info.assembly.overall || (source.info.assembly.kind === 'reference-anatomy' ? 'measured on real anatomy' : 'from its CAD plan')))]));
     table.append(row('td', ['Separate parts in the model', a.parts.length, b.parts.length]));
     const larger = known && timesBigger(Math.max(...a.metres), Math.max(...b.metres));
     const rows = [element('h2', { textContent: `${a.name} and ${b.name}` })];
@@ -218,7 +221,7 @@ export function installCompare(app) {
       const swap = button('', () => { trueSize = !trueSize; name(); arrange(); }), name = () => { swap.textContent = trueSize ? 'Show them equally large' : 'Show their true sizes'; };
       name();
       rows.push(element('p', { textContent: larger ? `The ${(larger.first ? a : b).name.toLowerCase()} is about ${larger.times} times as large.` : 'They are about the same size.' }), swap);
-    } else rows.push(small('FORM does not know the real size of both, so they are shown equally large.'));
+    } else rows.push(small('FORM has no source for the real size of both, so they are shown equally large.'));
     rows.push(table);
     const chips = (list, colour) => {
       const set = element('div', { className: 'compare-chips' });
