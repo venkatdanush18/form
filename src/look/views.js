@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Hologram } from './hologram.js';
 import { Cinema } from './cinema.js';
 import { Surfaces } from './surface.js';
-import { Pace } from './pace.js';
+import { Forming } from './scenes.js';
 
 export const VIEWS = ['real', 'hologram', 'both'];
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -23,8 +23,8 @@ export class Views {
     this.blur = 0;
     this.calm = true; // false while a person studies parts, so that nothing they look at is out of focus
     this.film = true;
-    this.pace = new Pace();
-    this.waiting = false; // true while a build runs, when frames are slow on purpose
+    this.quality = 0; // 0 is the full film look, 1 leaves out blur, soft shade and glass, 2 is a plain picture
+    this.forming = new Forming(scene);
 
     this.floor = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.ShadowMaterial({ color: 0x0a2550, opacity: 0.4 }));
     this.floor.rotation.x = -Math.PI / 2;
@@ -47,21 +47,38 @@ export class Views {
     this.radius = Math.max(size.x, size.y, size.z) * 1.9;
     this.centre.copy(centre);
     this.deep = size.length() / 2;
+    this.low = box.min.y - size.y * 0.01;
+    this.high = box.max.y + size.y * 0.02;
     for (const item of [this.floor, this.grid]) {
       item.position.set(centre.x, box.min.y - size.y * 0.004, centre.z);
       item.scale.setScalar(this.radius);
     }
   }
 
-  forget() { this.hologram.forget(); this.pace.forget(); this.radius = 0; }
+  forget() { this.hologram.forget(); this.radius = 0; }
 
-  target() { return this.view === 'real' ? 1 : this.view === 'hologram' ? 0 : this.half; }
+  /** The object forms out of light in the dark room, and then the chosen room lights up. */
+  reveal() {
+    this.ground();
+    if (this.radius && this.forming.start(this.root, this.centre, this.deep, this.renderer.getPixelRatio())) this.split = 0;
+  }
+
+  /** Is anything in the picture still changing by itself? */
+  get busy() { return this.forming.busy || this.split !== this.target() || Math.abs(this.blur - (this.calm && !still.matches ? 1 : 0)) > 0.01; }
+
+  /** Someone wants to use FORM now. */
+  hurry() { if (this.forming.busy) { this.forming.stop(); this.hologram.rise.x = 1e9; this.split = this.target(); } }
+
+  target() { return this.forming.busy ? 0 : this.view === 'real' ? 1 : this.view === 'hologram' ? 0 : this.half; }
 
   set(view) { if (VIEWS.includes(view)) this.view = view; }
 
   render(delta) {
     const { renderer, scene, camera, floor, grid } = this, goal = this.target();
-    this.split += (goal - this.split) * (still.matches ? 1 : Math.min(1, delta * 5));
+    this.forming.tick(delta);
+    const formed = Math.min(1, Math.max(0, (this.forming.time - 0.3) / 0.6));
+    this.hologram.rise.set(this.forming.busy ? this.low + (this.high - this.low) * formed : 1e9, this.deep * 0.12 || 1);
+    this.split += (goal - this.split) * (still.matches ? 1 : Math.min(1, delta * (this.view === 'real' ? 3.4 : 5)));
     if (Math.abs(goal - this.split) < 0.002) this.split = goal;
     const { split } = this, { x: width, y: height } = renderer.getSize(this.size), line = Math.round(width * split);
     const both = line > 0 && line < width, shown = this.root.visible && this.radius > 0;
@@ -71,7 +88,7 @@ export class Views {
       floor.visible = shown;
       this.blur += ((this.calm && !still.matches ? 1 : 0) - this.blur) * Math.min(1, delta * 3);
       this.surfaces.tick();
-      const level = this.waiting ? this.pace.level : this.pace.tick(delta);
+      const level = this.quality;
       if (this.film && shown && level < 2) this.cinema.render(scene, camera, { part: split, radius: this.deep, blur: level > 0 ? 0 : this.blur, shade: level < 1, focus: { at: this.centre.distanceTo(camera.position) - this.deep * 0.25, deep: this.deep * 0.62 } });
       else renderer.render(scene, camera);
       floor.visible = false;

@@ -12,7 +12,7 @@ export function ringLayout({ width, height, left = 0, right = 0, count }) {
   const free = width - left - right;
   if (width < 900 || height < 560 || free < 760) return { flat: true, free, cx: left + free / 2, cy: height - 190, rx: 0, ry: 0, discs: [] };
   const rx = Math.min(640, free * 0.415), ry = Math.min(185, rx * 0.29, height * 0.17), scale = Math.max(0.62, Math.min(1, rx / 600));
-  const cx = left + free / 2, cy = height - ry - 92 * scale - 14;
+  const cx = left + free / 2, cy = height - ry - 92 * scale - (width < 1500 ? 58 : 14); // Sound and More stand below the ring in a smaller window
   const discs = ringAngles(count).map((angle) => {
     const a = angle * Math.PI / 180;
     return { x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a), size: (76 + 24 * Math.sin(a)) * scale };

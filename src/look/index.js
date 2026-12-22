@@ -7,6 +7,7 @@ import { lines, spoken } from './names.js';
 import { ringLayout } from './ring.js';
 import { installHome } from './home.js';
 import { installGuide } from './guide.js';
+import { installForge, playTitles } from './scenes.js';
 
 const make = (html) => { const holder = document.createElement('template'); holder.innerHTML = html.trim(); return holder.content.firstElementChild; };
 const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -19,10 +20,10 @@ export function installLook(app) {
   const views = new Views({ scene: app.scene, camera: app.camera, renderer: app.renderer, root: app.root, bounds: app.bounds });
 
   // ---- The room
-  const room = make('<div class="look-room" aria-hidden="true"><div class="look-day"></div><div class="look-night"></div><div class="look-name"></div><svg class="look-ellipse"><ellipse/></svg></div>');
+  const room = make('<div class="look-room" aria-hidden="true"><div class="look-day"></div><div class="look-night"></div><div class="look-sun"></div><div class="look-dark"></div><div class="look-name"></div><svg class="look-ellipse"><ellipse/></svg></div>');
   const line = make('<div class="look-line" role="slider" tabindex="0" aria-label="Where Real ends and Hologram begins" aria-valuemin="10" aria-valuemax="90" hidden><i></i></div>');
   stage.prepend(room);
-  stage.append(line);
+  stage.append(line, make('<div class="look-film" aria-hidden="true"></div>'));
   const giant = room.querySelector('.look-name'), ellipse = room.querySelector('ellipse');
 
   // ---- Top: menu, search and the switch
@@ -181,16 +182,42 @@ export function installLook(app) {
     opening.last.copy(camera.position);
     if (opening.time === 1) opening = null;
   }
-  for (const kind of ['pointerdown', 'wheel', 'keydown']) stage.addEventListener(kind, () => { opening = null; }, { capture: true, passive: true });
+  for (const kind of ['pointerdown', 'wheel', 'keydown']) stage.addEventListener(kind, () => { opening = null; glide = null; views.hurry(); }, { capture: true, passive: true });
+
+  // When FORM points the camera somewhere new, it travels there in one smooth move.
+  let glide = null;
+  const lastEye = new THREE.Vector3(), lastTarget = new THREE.Vector3();
+  function startGlide() {
+    const { camera, controls } = app;
+    if (slow.matches || fresh || !open || camera.position.distanceTo(lastEye) < 0.01) { glide = null; return; }
+    const from = new THREE.Spherical().setFromVector3(lastEye.clone().sub(lastTarget)), to = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+    if (from.theta - to.theta > Math.PI) from.theta -= 2 * Math.PI;
+    if (to.theta - from.theta > Math.PI) from.theta += 2 * Math.PI;
+    glide = { time: 0, from, to, start: lastTarget.clone(), end: controls.target.clone(), eye: camera.position.clone() };
+  }
+  function moveGlide(delta) {
+    const { camera, controls } = app;
+    if (glide.last && camera.position.distanceTo(glide.last) > 0.002) { glide = null; return; }
+    glide.time = Math.min(1, glide.time + delta / 0.95);
+    const k = glide.time * glide.time * (3 - 2 * glide.time), { from, to } = glide, mix = (a, b) => a + (b - a) * k;
+    controls.target.lerpVectors(glide.start, glide.end, k);
+    camera.position.setFromSpherical(new THREE.Spherical(mix(from.radius, to.radius), mix(from.phi, to.phi), mix(from.theta, to.theta))).add(controls.target);
+    camera.lookAt(controls.target);
+    glide.last = camera.position.clone();
+    if (glide.time === 1) glide = null;
+  }
+  /** The object's name arrives like a film title. */
+  function showTitle() { stage.classList.remove('is-revealed'); void giant.offsetWidth; stage.classList.add('is-revealed'); }
 
   let fresh = false;
   function follow(delta) {
     views.plain = app.centred();
-    views.waiting = app.building();
     views.calm = !app.apart() && !app.inPart() && !app.studying();
     if (fresh) settle = 1;
-    if (settle > 0 && (settle -= 1) === 0) { if (!app.apart()) views.ground(); aim(); if (fresh) { fresh = false; startOpening(); } }
-    if (opening) moveOpening(delta);
+    if (settle > 0 && (settle -= 1) === 0) { if (!app.apart()) views.ground(); aim(); if (!fresh) startGlide(); if (fresh) { fresh = false; glide = null; startOpening(); views.reveal(); showTitle(); } }
+    if (opening) moveOpening(delta); else if (glide) moveGlide(delta);
+    lastEye.copy(app.camera.position);
+    lastTarget.copy(app.controls.target);
     const goal = app.centred() ? { x: 0, y: 0 } : wanted, speed = Math.min(1, delta * 7);
     shift = { x: shift.x + (goal.x - shift.x) * speed, y: shift.y + (goal.y - shift.y) * speed };
     const { camera } = app, x = -shift.x, y = -shift.y, now = camera.view;
@@ -227,6 +254,8 @@ export function installLook(app) {
   const guide = installGuide({ stage, sample: app.sample, isOpen: () => open });
   sidebar.querySelector('#aboutButton').before(make(`<button type="button" id="guideAgainButton" class="sidebar-nav-button"><span class="sidebar-nav-icon">${icon('M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 17.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18')}</span><span>Show me how</span></button>`));
   $('guideAgainButton').addEventListener('click', () => guide.start());
+  installForge(stage);
+  requestAnimationFrame(() => { if (!open) playTitles(stage); });
 
   return {
     /** A panel on the right was opened or closed. */
@@ -237,6 +266,8 @@ export function installLook(app) {
     /** The camera was pointed somewhere new. */
     framed() { settle = 2; },
     modelChanged(ready) { open = fresh = ready; views.surfaces.living = !!app.info()?.anatomy; views.forget(); settle = 2; writeName(); $('exportStepButton').hidden = !app.info()?.assembly?.step; home.show(!ready); if (ready) guide.modelReady(); },
+    /** How much the look may cost: 0 and 1 are the full film look, 2 is a light one, 3 is the lightest. */
+    setQuality(level) { views.quality = level; },
     render(delta) { follow(delta); drawLine(views.render(delta)); },
   };
 }

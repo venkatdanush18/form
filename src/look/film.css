@@ -1,0 +1,68 @@
+/* FORM as a film: the room's light, glass that catches it, film titles, and soft moves between screens. */
+
+/* The room: a studio with sun from the upper left, a soft horizon and darker corners. */
+.look-day { background:
+  radial-gradient(58% 30% at 50% 74%, #fffffff2, #ffffff00 72%),
+  linear-gradient(#0c3f9f, #2f78dc 34%, #9cc6f5 55%, #dcebfb 64%, #c3d7ef 82%, #9dbbe0); }
+.look-sun { opacity: 0; transition: opacity 1.2s; mix-blend-mode: soft-light; clip-path: inset(0 calc(100% - var(--split)) 0 0);
+  background: conic-gradient(from 118deg at 4% -14%, #fff0 0deg, #ffe3b0d9 7deg, #fff0 13deg, #ffe9c4b3 19deg, #fff0 27deg, #fff6e08c 33deg, #fff0 41deg); }
+.experience:not(.no-model) .look-sun, .experience.no-model:not(.is-titles) .look-sun { opacity: 1; }
+.look-film { position: absolute; z-index: 3; inset: 0; pointer-events: none; background: radial-gradient(76% 78% at 50% 48%, #0000 58%, #020b2473); }
+.look-dark { opacity: 0; background: radial-gradient(54% 58% at 50% 44%, #0b2f74, #04102e 58%, #01050f); transition: opacity 1.1s; }
+.is-titles .look-dark { opacity: 1; transition: none; }
+.is-forging .look-dark { opacity: 1; transition: opacity .7s; }
+
+/* Opening titles: a line of light crosses the dark and leaves the word behind it. */
+.look-room .look-name { background: none; }
+.is-titles .look-name { z-index: 2; opacity: 1 !important; color: #f4f9ff; -webkit-mask: linear-gradient(100deg, #000 40%, #0000 56%) 100% 0 / 280% 100% no-repeat; mask: linear-gradient(100deg, #000 40%, #0000 56%) 100% 0 / 280% 100% no-repeat;
+  animation: title-light calc(var(--titles) * .62) cubic-bezier(.45, 0, .25, 1) calc(var(--titles) * .06) both, title-settle var(--titles) cubic-bezier(.2, .7, .2, 1) both; }
+.is-titles .look-room::after { content: ''; position: absolute; z-index: 3; left: -40%; top: 0; width: 34%; height: 78%; transform: skewX(-12deg); background: linear-gradient(90deg, #6fb4ff00, #8cc4ff40 44%, #f6fbff 50%, #8cc4ff40 56%, #6fb4ff00); filter: blur(7px); mix-blend-mode: screen; animation: title-beam calc(var(--titles) * .62) cubic-bezier(.45, 0, .25, 1) calc(var(--titles) * .06) both; }
+@keyframes title-light { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+@keyframes title-settle { from { letter-spacing: .02em; filter: drop-shadow(0 0 46px #5fa8ff); } to { letter-spacing: -.055em; filter: drop-shadow(0 0 14px #5fa8ff66); } }
+@keyframes title-beam { from { left: -40%; opacity: 0; } 14%, 84% { opacity: 1; } to { left: 106%; opacity: 0; } }
+.is-titles :is(.look-home, .look-search, .look-top, .look-round, .look-brand, .topbar) { opacity: 0 !important; pointer-events: none; }
+.look-skip { position: absolute; z-index: 40; right: 28px; bottom: 24px; padding: 10px 20px; border: 1px solid #ffffff59; border-radius: 99px; background: #ffffff1a; color: #fff; font: 600 14px var(--display-font); cursor: pointer; }
+.is-arriving .look-float { animation: arrive 1.1s cubic-bezier(.16, .8, .24, 1) both; }
+.is-arriving .look-float:nth-child(2n) { animation-delay: .1s; }
+.is-arriving .look-float:nth-child(3n) { animation-delay: .22s; }
+.is-arriving :is(.look-hello, .look-search, .look-credit) { animation: fade-up .8s .3s both; }
+@keyframes arrive { from { opacity: 0; filter: blur(14px); scale: .72; } }
+@keyframes fade-up { from { opacity: 0; translate: 0 18px; } }
+
+/* A new object: its name comes out of the dark as the lights go up. */
+.is-revealed .look-name span { animation: film-title 1.9s 1.1s cubic-bezier(.16, .8, .24, 1) both; }
+@keyframes film-title { from { opacity: 0; letter-spacing: .12em; filter: blur(16px); } }
+.is-revealed :is(.look-ring, .look-ellipse, .scene-heading) { animation: fade-in .9s 1.7s both; }
+@keyframes fade-in { from { opacity: 0; } }
+
+/* While an object is made */
+.look-forge { position: absolute; z-index: 4; inset: 0; pointer-events: none; animation: fade-in .8s both; }
+.look-forge[hidden] { display: none; }
+.look-forge canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.look-forge-text { position: absolute; left: 50%; bottom: 11%; display: grid; gap: 8px; justify-items: center; transform: translateX(-50%); color: #fff; text-align: center; }
+.look-forge-text strong { font: 700 clamp(30px, 4vw, 58px)/1 var(--display-font); letter-spacing: -.03em; }
+.look-forge-text strong::first-letter { text-transform: uppercase; }
+.look-forge-text span { color: #b9d6ff; font: 500 16px/1.4 var(--display-font); }
+.is-forging :is(#sceneCanvas, .look-name, .look-ellipse, .look-ring, .look-extras, .scene-heading, .part-labels) { opacity: 0 !important; transition: opacity .5s; pointer-events: none; }
+@media (min-width: 900px) { .is-forging .look-forge { right: 380px; } }
+#sceneCanvas { transition: opacity .5s; }
+
+/* Glass: clear enough to belong to the room, with a bright edge where the sun meets it. */
+.look :is(.part-panel, .how-panel, .lesson-panel, .parts-drawer, .gesture-hud, .doubt-board, .sound-board, .app-sidebar, .more-controls, .project-dialog, .share-dialog) {
+  border: 1px solid #ffffffb3; background: linear-gradient(128deg, #fffffff0, #edf4ffdb 46%, #dbe8fbd9);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: inset 1.5px 1.5px 0 #fff, inset -1px -1px 0 #7fb0f04d, inset 0 34px 44px -34px #ffe9c2cc, 0 34px 70px #03102e59, 0 6px 16px #03102e2e; }
+.look :is(.part-panel, .how-panel, .lesson-panel, .doubt-board, .sound-board, .gesture-hud):not(.hidden, [hidden]) { animation: panel-right .55s cubic-bezier(.16, .8, .24, 1); }
+.look .parts-drawer:not(.hidden) { animation: panel-left .55s cubic-bezier(.16, .8, .24, 1); }
+.look .project-dialog, .look .share-dialog { animation: panel-up .55s cubic-bezier(.16, .8, .24, 1); }
+@keyframes panel-right { from { opacity: 0; translate: 46px 0; } }
+@keyframes panel-left { from { opacity: 0; translate: -46px 0; } }
+@keyframes panel-up { from { opacity: 0; translate: 0 34px; scale: .97; } }
+.look .look-disc::before { background: linear-gradient(150deg, #fff 30%, #d7e6fb); box-shadow: inset 0 2px 0 #fff, 0 9px 0 #8fb2e2, 0 10px 1px #5d86c2, 0 26px 30px #03102e73; }
+.look .look-disc.active::before { background: linear-gradient(150deg, #4c92ff, #0f57d0 70%); box-shadow: inset 0 2px 0 #a9cdff, 0 9px 0 #0a3f9c, 0 10px 1px #06296a, 0 22px 44px #1463e0b3; }
+
+/* A slower computer gets still, plain glass. */
+.look.is-light * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.look.is-light .look-sun { display: none; }
+@media (prefers-reduced-transparency: reduce) { .look :is(.part-panel, .how-panel, .lesson-panel, .parts-drawer, .gesture-hud, .app-sidebar, .more-controls, .project-dialog, .share-dialog) { background: #f3f8ff; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (prefers-reduced-motion: reduce) { .look-room::after { display: none; } }

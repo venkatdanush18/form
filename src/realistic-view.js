@@ -24,7 +24,7 @@ export function createRealisticView(scene, renderer) {
   key.shadow.radius = 7;
   const rim = new THREE.DirectionalLight(0xb9d4ff, 1.5);
   rim.position.set(3.2, 2.6, -6.5);
-  const fill = new THREE.HemisphereLight(0xdcebff, 0x8a8f96, 0.12); // keeps black rubber and engine parts readable
+  const fill = new THREE.HemisphereLight(0xdcebff, 0xcfd8e6, 0.2); // keeps black rubber and engine parts readable
   lights.add(key, rim, fill);
   lights.visible = false;
   scene.add(lights);
