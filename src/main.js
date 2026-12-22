@@ -141,6 +141,7 @@ scene.add(modelRoot);
 const geometryById = new Map();
 const components = [];
 const pistonSliders = [];
+let crankTurns = 0;
 let selectedId = 'full-engine';
 let exploded = false;
 let explosionAmount = 0;
@@ -663,7 +664,7 @@ function buildV8() {
         addCylinder(slider, 0.155, 0.045, [0, 0.25, 0], materials.glow, [0, 1, 0], 24);
         addCylinder(slider, 0.032, 0.44, [0, -0.23, 0], materials.copper, [0, 1, 0], 18);
         addCylinder(slider, 0.06, 0.06, [0, -0.43, 0], materials.bright, [0, 1, 0], 18);
-        pistonSliders.push({ slider, homeY: slider.position.y, phase: index * Math.PI * 0.55 + (side < 0 ? 0 : Math.PI) });
+        pistonSliders.push({ slider, homeY: slider.position.y, phase: [0, 0.25, 0.75, 0.5][index] + (side < 0 ? 0 : 0.25) });
       }
     }
   }, 'Eight pistons and connecting rods.');
@@ -3639,8 +3640,9 @@ function animate() {
     if (modelMixer) modelMixer.update(delta * (1 + throttle * 1.85));
     if (!importedFile && !projectInfo?.generator) {
       const crank = geometryById.get('crank');
-      if (crank) crank.rotation.x += delta * (1.2 + throttle * 2.2);
-      for (const item of pistonSliders) item.slider.position.y = item.homeY + Math.sin(engineTime + item.phase) * (0.105 + throttle * 0.035);
+      crankTurns += delta * (0.6 + throttle * 1.2);
+      if (crank) crank.rotation.x = (crankTurns % 1) * Math.PI * 2;
+      for (const item of pistonSliders) item.slider.position.y = item.homeY + 0.105 * Math.cos((crankTurns + item.phase) * Math.PI * 2);
     } else if (projectInfo?.anatomy === 'human-heart') {
       for (const particle of heartFlowParticles) {
         particle.userData.flowT = (particle.userData.flowT + delta * particle.userData.flowSpeed) % 1;
@@ -3685,7 +3687,16 @@ new ResizeObserver(fitRenderer).observe(experience);
 fitRenderer();
 
 function setMotion(value) {
-  if (projectAwaitingModel || !components.length) return;
+  if (projectAwaitingModel || !components.length) {
+    if (value) return;
+    // The model that was running is gone, so the next one starts from rest.
+    engineMotion = false;
+    upgrades?.setMotion(false);
+    $('#motionButton').classList.remove('active');
+    $('#motionButton span').textContent = 'Run model';
+    syncObjectSound();
+    return;
+  }
   engineMotion = value;
   upgrades?.setMotion(value);
   throttle = 0;
@@ -3696,7 +3707,7 @@ function setMotion(value) {
   }
   $('#motionButton').classList.toggle('active', value);
   $('#motionButton span').textContent = value ? 'Pause' : 'Run model';
-  const runningDetail = projectInfo?.anatomy === 'human-heart' ? 'Animated teaching path · blue to lungs, red to body' : modelActions.length ? 'Playing animation from the GLB' : upgrades?.moves() ? 'Teaching animation · not a physics simulation' : projectInfo?.generator ? 'Local preview turntable · visual motion only' : importedFile ? 'Showcase turntable · visual motion only' : 'Mechanism animation · not a physics simulation';
+  const runningDetail = projectInfo?.anatomy === 'human-heart' ? 'Animated teaching path · blue to lungs, red to body' : modelActions.length ? 'Playing animation from the GLB' : upgrades?.moves() ? 'Teaching animation · not a physics simulation' : projectInfo?.assembly ? 'Turning round so you can see every side' : projectInfo?.generator ? 'Local preview turntable · visual motion only' : importedFile ? 'Showcase turntable · visual motion only' : 'Mechanism animation · not a physics simulation';
   updateStatus(value ? (projectInfo?.anatomy === 'human-heart' ? 'Blood flow in motion' : 'Motion playing') : (exploded ? 'Assembly exploded' : 'Model ready'), value ? runningDetail : 'Ready to explore');
   syncObjectSound();
   if (value && !importedFile && !projectInfo?.generator && $('#howPanel').classList.contains('hidden') === false) guideAuto = true;
@@ -3961,8 +3972,8 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
     explosionAmount = 0;
     $('#explodeButton').classList.remove('active');
     $('#explodeButton span').textContent = 'Explode';
-    updateStatus('Model ready', 'Ready to explore');
     setModelReady(true);
+    setMotion(false); // a model opened over a running one starts from rest
     $('#emptyProject').classList.add('hidden');
     $('#sceneTitle').textContent = (projectInfo?.name || file.name.replace(/.glb$/i, '').replace(/[_-]+/g, ' ')).toUpperCase();
     $('#sceneTitle').dataset.imported = 'true';
@@ -4859,6 +4870,8 @@ function setSoundEnabled(value, feedback = '') {
   }
   soundEnabled = value;
   if (!value) throttle = 0;
+  // A sound without its movement would not match, so the model starts with it.
+  if (value && !objectAudio && !engineMotion && upgrades?.canMove()) setMotion(true);
   syncObjectSound();
   if (feedback) showToast(feedback);
   else if (value) showToast(`Sound: ${soundProfileForObject().label || 'your recording'} · made on this computer, not a recording`);
@@ -6040,7 +6053,7 @@ upgrades = installUpgrades({
     return true;
   },
   setVoicePace(value) { voicePace = value; if (voiceAudio) voiceAudio.playbackRate = value; },
-  components, geometryById, info: () => projectInfo,
+  components, geometryById, info: () => projectInfo, selected: () => selectedId, xray: () => xrayEnabled,
   moving: () => engineMotion, setMotion, explode: setExploded, closePart: closePartView, closeGuide: () => showHowPanel(false),
   guideSteps: guideStepsForCurrentModel, guideIndex: () => guideStep, showStep: updateGuide,
   speak: speakVoice, stopSpeaking: stopVoicePlayback, toast: showToast, status: updateStatus,

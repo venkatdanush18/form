@@ -19,17 +19,21 @@ from build123d import (
     Align, Axis, Box, BuildLine, BuildPart, BuildSketch, Circle, Color, Compound, Cone, Cylinder, Helix, Location, Locations, Plane, PolarLocations, Polygon,
     Pos, Rectangle, RegularPolygon, Rot, Solid, Sphere, Spline, Torus, chamfer, export_step, extrude, fillet, loft, scale, sweep,
 )
+from OCP.BRepTools import BRepTools
 from PIL import Image
 from trimesh.visual.material import PBRMaterial
 
 FALLBACK = {  # base colour, metallic, roughness, texture tile in metres
     "steel": ((190, 196, 200), 1.0, 0.35, 0.25), "dark-metal": ((62, 66, 70), 0.9, 0.5, 0.25), "aluminium": ((214, 217, 220), 1.0, 0.3, 0.25),
-    "copper": ((196, 112, 66), 1.0, 0.32, 0.25), "brass": ((206, 168, 82), 1.0, 0.3, 0.25), "painted-metal": ((168, 48, 40), 0.1, 0.38, 0.5),
+    "copper": ((196, 112, 66), 1.0, 0.32, 0.25), "brass": ((206, 168, 82), 1.0, 0.3, 0.25), "painted-metal": ((168, 48, 40), 0.1, 0.38, 0.5), "white-paint": ((232, 235, 236), 0.0, 0.42, 0.5),
     "plastic": ((62, 72, 80), 0.0, 0.5, 0.15), "rubber": ((26, 27, 29), 0.0, 0.85, 0.15), "glass": ((170, 210, 220), 0.0, 0.08, 1.0),
     "wood": ((150, 104, 66), 0.0, 0.65, 0.6), "concrete": ((150, 150, 146), 0.0, 0.9, 1.5), "stone": ((130, 124, 116), 0.0, 0.9, 1.5),
     "fabric": ((92, 100, 112), 0.0, 0.95, 0.2), "leather": ((104, 68, 46), 0.0, 0.7, 0.3), "ceramic": ((236, 236, 230), 0.0, 0.2, 0.4),
     "water": ((54, 128, 176), 0.0, 0.08, 1.0), "organic": ((112, 140, 92), 0.0, 0.8, 0.3),
 }
+ROUND = {"sphere", "dome", "torus", "gear", "blades", "cage", "coil", "windings", "wheel", "tire", "bolt", "cone", "tube", "cylinder", "shaft", "finned"}
+PADDED = {"sphere", "dome", "torus", "blades"}
+TAPERED = {"cone", "sphere", "dome"}  # a straight bore would break through their walls
 TEXTURE_ALIAS = {"copper": "steel", "brass": "steel"}
 
 
@@ -40,7 +44,7 @@ def unit_shape(part: dict):
     u, v, l = {"x": (depth, height, width), "y": (width, depth, height), "z": (width, height, depth)}[part["axis"]]
     r, small = min(u, v) / 2, min(u, v, l)
     hollow = bool(part.get("hollow"))
-    if shape in {"sphere", "dome", "torus", "gear", "blades", "cage", "coil", "windings", "wheel", "tire", "bolt", "cone", "tube", "cylinder", "shaft", "finned"}:
+    if shape in ROUND:
         u = v = 2 * r
 
     if shape == "sphere":
@@ -88,7 +92,7 @@ def unit_shape(part: dict):
             plane = Plane(origin=(distance, 0, 0), x_dir=(0, math.cos(twist), math.sin(twist)), z_dir=(1, 0, 0))
             stations.append(plane * Rectangle(chord, max(chord * 0.07, r * 0.004)))
         blade = loft(stations) & Cylinder(r, l * 1.2)
-        return hub + [Rot(0, 0, 360 / count * index) * blade for index in range(count)]
+        return hub + [Rot(0, 0, (-90 if part["axis"] == "y" else 90) + 360 / count * index) * blade for index in range(count)]  # the first blade points up, or forwards
     if shape == "cage":
         wire = max(r * 0.011, 0.4)
         wires = max(16, min(detail or 28, 40))
@@ -240,17 +244,43 @@ def _rod(start, end, radius: float):
     return Plane(origin=tuple(start), z_dir=tuple(direction / length)) * Cylinder(radius, length, align=(Align.CENTER, Align.CENTER, Align.MIN))
 
 
-def fit_to_size(shape, size):
-    """Make the solid's real bounding box equal the planned size, whatever the shape code did."""
+def _box(shape, exact: bool) -> tuple[np.ndarray, np.ndarray]:
+    """The box around a solid. OpenCascade pads the box of some curved solids, so those are measured on a mesh."""
+    if not exact:
+        box = shape.bounding_box()
+        return np.array([*box.min]), np.array([*box.max])
+    points = np.array([[p.X, p.Y, p.Z] for p in shape.tessellate(max(shape.bounding_box().size) * 0.002, 0.3)[0]])
+    BRepTools.Clean_s(shape.wrapped)  # scaling a solid that still carries this mesh crashes OpenCascade
+    return points.min(axis=0), points.max(axis=0)
+
+
+def fit_to_size(shape, part: dict):
+    """Make the solid fill the planned size, whatever the shape code did."""
+    size, exact = part["size"], part["shape"] in PADDED
     if isinstance(shape, (list, tuple)):
         shape = Compound(children=list(shape))
-    box = shape.bounding_box()
-    centre = box.center()
-    shape = Pos(-centre.X, -centre.Y, -centre.Z) * shape
-    factors = [target / max(actual, 1e-9) for target, actual in zip(size, (box.size.X, box.size.Y, box.size.Z))]
-    if max(abs(factor - 1) for factor in factors) < 1e-4:
-        return shape
-    return scale(shape, by=tuple(factors))
+    low, high = _box(shape, exact)
+    axis = "xyz".index(part["axis"]) if part["shape"] in ROUND else None
+    factors = [target / max(b - a, 1e-9) for target, a, b in zip(size, low, high)]
+    if axis is not None:
+        # Round parts keep their centre line and stay round. Three blades fill less of the box than their circle does.
+        radial = [index for index in range(3) if index != axis]
+        reach = max(max(abs(low[index]), abs(high[index])) for index in radial)
+        if part["shape"] == "blades":
+            reach = max(reach, min(size[index] for index in radial) / 2)
+        factors = [factor if index == axis else size[index] / 2 / max(reach, 1e-9) for index, factor in enumerate(factors)]
+    if max(abs(factor - 1) for factor in factors) > 1e-4:
+        shape = scale(shape, by=tuple(factors))
+        low, high = _box(shape, exact)
+    # Centred last: a scaled solid does not keep the place it was moved to before.
+    return Pos(*[-(a + b) / 2 if axis is None or index == axis else 0.0 for index, (a, b) in enumerate(zip(low, high))]) * shape
+
+
+def shrunk(shape, factor: float):
+    """A smaller copy with the same middle."""
+    small = scale(shape, by=factor)
+    (low, high), (inner_low, inner_high) = _box(shape, True), _box(small, True)
+    return Pos(*((low + high - inner_low - inner_high) / 2)) * small
 
 
 def cutter(cut: dict):
@@ -265,7 +295,7 @@ def cutter(cut: dict):
 def build_part(part: dict):
     notes = []
     try:
-        shape = fit_to_size(world_shape(part), part["size"])
+        shape = fit_to_size(world_shape(part), part)
         if not shape.volume or shape.volume <= 0:
             raise ValueError("empty solid")
     except Exception as error:
@@ -273,7 +303,12 @@ def build_part(part: dict):
         shape = Box(*part["size"])
     for cut in part.get("cuts", []):
         try:
-            result = shape - cutter(cut)
+            along = "xyz".index(cut["axis"])
+            if part["shape"] in TAPERED and cut["round"] and not any(cut["center"]) and cut["size"][along] < part["size"][along]:
+                # Room for the parts inside follows the wall, so a tapered tower stays closed to the top.
+                result = shape - shrunk(shape, 0.9)
+            else:
+                result = shape - cutter(cut)
             if result.volume > shape.volume * 0.02:
                 shape = result
             else:

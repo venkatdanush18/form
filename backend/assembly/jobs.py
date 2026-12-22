@@ -20,8 +20,9 @@ ROOT = Path(__file__).resolve().parents[2]
 STORE = ROOT / ".cache" / "assemblies"
 CAD_PYTHON = ROOT / ".third_party" / "cad" / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 TEXTURES = ROOT / ".third_party" / "textures"
-REVISION = "assembly-v10"
-KEEP = 24
+REVISION = "assembly-v11"
+LAST_REVISION = "assembly-v10"  # its plans are still good, and only the solids are drawn again
+KEEP = 40
 FILES = {"model.glb": "model/gltf-binary", "model.step": "application/step", "manifest.json": "application/json"}
 JOBS: dict[str, "Job"] = {}
 _JOBS_LOCK = threading.Lock()
@@ -62,7 +63,7 @@ def ready() -> tuple[bool, str]:
 
 
 def start(name: str, description: str, images: list[bytes], model: str) -> Job:
-    digest = hashlib.sha256(json.dumps([REVISION + anatomy.revision(name), model, name.strip().casefold(), description.strip(), [hashlib.sha256(item).hexdigest() for item in images]]).encode()).hexdigest()[:20]
+    digest, last = (hashlib.sha256(json.dumps([revision + anatomy.revision(name), model, name.strip().casefold(), description.strip(), [hashlib.sha256(item).hexdigest() for item in images]]).encode()).hexdigest()[:20] for revision in (REVISION, LAST_REVISION))
     with _JOBS_LOCK:
         job = JOBS.get(digest)
         if job and job.state in {"queued", "running", "done"} and not job.cancelled.is_set() and (job.state != "done" or (job.folder / "manifest.json").is_file()):
@@ -77,6 +78,7 @@ def start(name: str, description: str, images: list[bytes], model: str) -> Job:
                 return job
         except (OSError, ValueError, KeyError):
             pass
+        job.earlier = STORE / last
         threading.Thread(target=run, args=(job,), daemon=True, name=f"assembly-{digest[:6]}").start()
         return job
 
@@ -105,7 +107,7 @@ def run(job: Job) -> None:
         chosen = anatomy.select(job.name)
         if chosen and chosen.get("missing"):
             raise BuildStopped("The open anatomy library is not installed. Run npm run setup.")
-        manifest = build_anatomy(job, chosen, work) if chosen else build_cad(job, work)
+        manifest = build_anatomy(job, chosen, work) if chosen else rebuild(job, work) or build_cad(job, work)
         job.report(3, 97, "Saving the model and its source record")
         (work / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
         shutil.rmtree(job.folder, ignore_errors=True)
@@ -288,6 +290,24 @@ def _plan_with_model(job: Job, research) -> dict:
         if len(planner.clean_plan(raw, job.name)) >= 4:
             return raw
     raise BuildStopped("The local model could not list enough real parts for this object. Add a description of its main parts and try again.")
+
+
+def rebuild(job: Job, work: Path) -> dict | None:
+    """Draw the solids again from a plan the local model already made, which saves several minutes."""
+    try:
+        recipe, manifest = (json.loads((job.earlier / file).read_text(encoding="utf-8")) for file in ("recipe.json", "manifest.json"))
+        parts, evidence = recipe["parts"], manifest["object"]["assembly"]
+        if evidence["kind"] != "cad-assembly" or evidence["planned_by"] == "FORM blueprint" or len(parts) != len(manifest["parts"]):
+            return None
+    except (AttributeError, OSError, ValueError, KeyError):
+        return None
+    job.parts = [part["name"] for part in parts]
+    job.report(2, 58, "Using this computer's saved plan for the parts")
+    report = _run_builder(job, "cad_builder.py", recipe, work, 60, 95)
+    vectors = _explode(report, job.parts)
+    evidence["watertight"] = sum(bool(report[name]["watertight"]) for name in job.parts)
+    manifest["parts"] = [_cad_part(index, part, report[part["name"]], vectors[part["name"]]) for index, part in enumerate(parts)]
+    return manifest
 
 
 def build_cad(job: Job, work: Path) -> dict:

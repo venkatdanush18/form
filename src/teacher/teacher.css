@@ -23,3 +23,16 @@
 .teach-row[hidden] { display: none; }
 .control-button { white-space: nowrap; }
 .note-retry { padding: 0; border: 0; background: none; color: #a9d4ff; font: inherit; text-decoration: underline; cursor: pointer; }
+/* A part hidden inside another: the line shows where it is, not that you can see it. */
+.part-labels path.is-inside { stroke-dasharray: 3 4; opacity: .7; }
+.part-labels circle.is-inside { fill: none; stroke: #dbe9fb; stroke-dasharray: 2 2; }
+.part-label.is-inside { font-weight: 500; color: #c9d8ea; border-style: dashed; }
+.focus-label { transform: translate(14px, -50%); }
+.focus-label-dot { margin-left: -2px; }
+.focus-label.is-inside { border-style: dashed; }
+.motion-note { position: absolute; z-index: 6; right: 26px; bottom: 134px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: 330px; text-align: right; pointer-events: none; }
+.motion-note.hidden, .motion-note [hidden] { display: none; }
+.motion-note p { margin: 0; color: #c9d8ea; font-size: 12.5px; line-height: 1.45; text-shadow: 0 1px 8px rgb(4 10 22 / .9); }
+.motion-note button { min-height: 32px; padding: 0 13px; border: 1px solid var(--glass-line); border-radius: 999px; background: var(--glass-strong); color: #f3f8ff; font: inherit; font-size: 12.5px; font-weight: 600; pointer-events: auto; cursor: pointer; }
+.is-learning .motion-note, .experience:has(.part-panel:not(.hidden)) .motion-note { visibility: hidden; }
+@media (max-width: 760px) { .motion-note { left: 16px; right: 16px; bottom: 190px; max-width: none; } .experience:has(.how-panel:not(.hidden)) .motion-note { visibility: hidden; } }

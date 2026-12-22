@@ -1,11 +1,13 @@
 // Sounds made on the computer to match what an object really does. Nothing here is a recording.
+// Rhythms follow the moving parts: see machines.js for how often each object strokes, chops or ticks.
 // An object that makes no sound says so, and one FORM has no sound for says that too.
 // Longer names are tried first, so "jet engine" is not read as only "jet".
+import { lungs } from '../upgrades/breath.js';
 const W = (words) => new RegExp(`\\b(?:${words.split('|').sort((a, b) => b.length - a.length).join('|')})s?\\b`, 'i');
 const SILENT = 'silent';
 
 const motor = (pitch, air = 0.05, whine = 0.03) => ({ tones: [[pitch, 'sawtooth', 0.05], [pitch * 2.02, 'sawtooth', 0.03], [pitch * 6.1, 'triangle', whine]], low: 2600, noise: [['bandpass', pitch * 9, 0.7, air]] });
-const engine = (rate, body, rough = 0.5) => ({ beats: { every: 1 / rate, play: (sound, at, i) => sound.thump(at, body * (i % 2 ? 1 : 1.12), body * 0.6, 0.07, rough) }, noise: [['lowpass', 420, 0.6, 0.05]] });
+const engine = (rate, body, rough = 0.5) => ({ strokes: true, beats: { every: 1 / rate, play: (sound, at, i) => sound.thump(at, body * (i % 2 ? 1 : 1.12), body * 0.6, 0.07, rough) }, noise: [['lowpass', 420, 0.6, 0.05]] });
 const blades = (rate, hum = 0) => ({ noise: [['bandpass', 420, 0.5, 0.2]], chop: [rate, 0.45], tones: hum ? [[hum, 'sine', 0.03], [hum * 2, 'sine', 0.02]] : [] });
 const ticks = (every, pitch) => ({ beats: { every, play: (sound, at, i) => sound.click(at, i % 2 ? pitch * 0.82 : pitch, 0.4) } });
 
@@ -26,10 +28,10 @@ export const RECIPES = [
   ['fridge', 'compressor hum', W('fridge|refrigerator|freezer|air conditioner|transformer|power supply'), { tones: [[100, 'sine', 0.12], [200, 'sine', 0.05], [50, 'triangle', 0.05]], low: 500, noise: [['lowpass', 300, 0.4, 0.04]] }],
   ['drone', 'four spinning propellers', W('drone|quadcopter|multirotor'), { tones: [[178, 'sawtooth', 0.05], [184, 'sawtooth', 0.05], [189, 'sawtooth', 0.04], [360, 'sawtooth', 0.03]], low: 3000, noise: [['bandpass', 1300, 0.5, 0.09]] }],
   ['helicopter', 'rotor blades', W('helicopter'), { beats: { every: 0.075, play: (sound, at) => sound.thump(at, 82, 48, 0.06, 0.9) }, tones: [[620, 'sawtooth', 0.012]], low: 1800, noise: [['lowpass', 700, 0.5, 0.1]] }],
-  ['jet', 'jet engine', W('jet|jet engine|turbofan|airliner|rocket|aeroplane|airplane|aircraft|gas turbine'), { tones: [[1240, 'sine', 0.018], [2480, 'sine', 0.007]], low: 5000, noise: [['lowpass', 900, 0.4, 0.42], ['bandpass', 2600, 0.7, 0.05]] }],
+  ['jet', 'jet engine', W('jet|jet engine|turbojet|turbofan|airliner|rocket|aeroplane|airplane|aircraft|gas turbine'), { tones: [[1240, 'sine', 0.018], [2480, 'sine', 0.007]], low: 5000, noise: [['lowpass', 900, 0.4, 0.42], ['bandpass', 2600, 0.7, 0.05]] }],
   ['motorcycle', 'motorcycle engine', W('motorcycle|motorbike|moped|scooter|lawn ?mower'), engine(15, 92, 0.7)],
   ['electric-car', 'electric motor whine', W('electric car|electric vehicle|tesla|tram|electric motor|servo'), { tones: [[320, 'sine', 0.05], [960, 'sine', 0.025], [80, 'triangle', 0.04]], low: 2600, noise: [['lowpass', 500, 0.5, 0.06]] }],
-  ['bicycle', 'freewheel clicks and chain', W('bicycle|bike'), { beats: { every: 0.085, play: (sound, at) => sound.click(at, 3200, 0.3) }, noise: [['bandpass', 900, 0.5, 0.025]] }],
+  ['bicycle', 'chain and tires while pedalling', W('bicycle|bike'), { noise: [['lowpass', 520, 0.5, 0.09], ['bandpass', 2300, 1.2, 0.05]], tones: [[55, 'triangle', 0.02]], chop: [2.5, 0.55] }],
   ['engine', 'engine running', W('car|engine|truck|lorry|bus|tractor|van|jeep|vehicle|v8|excavator|bulldozer|diesel generator|boat|ship|tank'), engine(24, 74, 0.5)],
   ['train', 'wheels over rail joints', W('train|locomotive|railway'), { beats: { every: 0.42, play: (sound, at, i) => { sound.thump(at, 130, 70, 0.07, 0.8); if (i % 2) sound.thump(at + 0.11, 118, 64, 0.07, 0.7); } }, noise: [['lowpass', 520, 0.5, 0.14]] }],
   ['wind-turbine', 'blades passing', W('wind turbine|windmill'), { noise: [['bandpass', 380, 0.5, 0.26]], chop: [0.75, 0.85], tones: [[110, 'sine', 0.02]] }],
@@ -107,12 +109,11 @@ export class ObjectSound {
       const [rate, depth] = recipe.chop;
       this.body.gain.value = 1 - depth / 2;
       this.chopper = context.createOscillator();
-      const amount = context.createGain();
+      this.chopping = context.createGain();
       this.chopper.frequency.value = rate;
-      amount.gain.value = depth / 2;
-      this.chopper.connect(amount).connect(this.body.gain);
+      this.chopping.gain.value = depth / 2;
+      this.chopper.connect(this.chopping).connect(this.body.gain);
       this.chopper.start();
-      this.tones.push([this.chopper, rate]);
     }
   }
 
@@ -178,24 +179,48 @@ export class ObjectSound {
   lub() { this.thump(this.context.currentTime, 96, 52, 0.13, 1); }
   dub() { this.thump(this.context.currentTime, 128, 74, 0.08, 0.75); }
 
-  /** phase is the heart's place in the beat, so the sound and the moving valves agree. */
-  tick(speed, phase, time, talking) {
+  /**
+   * phase is the heart's place in the beat, so the sound and the moving valves agree. beat says how the
+   * machine is running: { count, rate, locked, level }. count goes up by one with each stroke or blade that
+   * passes on screen. When locked, the sound follows it; otherwise it plays at the real rate.
+   */
+  tick(speed, phase, time, talking, beat = {}) {
     const { context, recipe } = this;
+    const { count = null, rate = 0, locked = false, level = 1, slowed = false } = beat;
+    const now = context.currentTime;
     this.speed = speed;
-    this.duck.gain.setTargetAtTime(talking ? 0.22 : 1, context.currentTime, 0.18);
-    for (const [tone, frequency] of this.tones) tone.frequency.setTargetAtTime(frequency * speed, context.currentTime, 0.1);
+    this.duck.gain.setTargetAtTime((talking ? 0.22 : 1) * level, now, level ? 0.18 : 0.06);
+    // A machine starts low and rises to its speed, as the picture does.
+    for (const [tone, frequency] of this.tones) tone.frequency.setTargetAtTime(frequency * speed * (0.45 + 0.55 * level), now, 0.1);
     if (recipe.heart) {
       const passed = (mark) => this.phase != null && (this.phase <= phase ? this.phase < mark && phase >= mark : this.phase < mark || phase >= mark);
-      if (passed(0.16)) this.lub();
-      if (passed(0.48)) this.dub();
+      if (level && passed(0.16)) this.lub();
+      if (level && passed(0.48)) this.dub();
       this.phase = phase;
     }
-    if (this.lungs) { const cycle = (time / 4) % 1; this.lungs.gain.setTargetAtTime(cycle < 0.4 ? Math.sin(cycle / 0.4 * Math.PI) * 0.5 : cycle < 0.85 ? Math.sin((cycle - 0.4) / 0.45 * Math.PI) * 0.3 : 0, context.currentTime, 0.08); }
-    if (recipe.drift) this.body.gain.setTargetAtTime(1 + Math.sin(time * 1.3) * Math.sin(time * 0.47) * recipe.drift, context.currentTime, 0.2);
-    if (recipe.beats) {
-      if (this.next < context.currentTime) this.next = context.currentTime + 0.02;
-      while (this.next < context.currentTime + 0.12) { recipe.beats.play(this, this.next, this.count); this.count += 1; this.next += recipe.beats.every / speed; }
+    if (this.lungs) {
+      // Air is heard while it moves: loudest in the middle of a breath and quiet when the lungs are full or empty.
+      const flow = Math.abs(lungs(time + 0.05) - lungs(time - 0.05)) * 10;
+      this.lungs.gain.setTargetAtTime(flow * (lungs(time + 0.05) > lungs(time) ? 0.51 : 0.34), now, 0.05);
     }
+    if (recipe.chop) {
+      const [usual, depth] = recipe.chop;
+      this.chopping.gain.setTargetAtTime(locked ? 0 : depth / 2, now, 0.03);
+      if (!locked) { this.chopper.frequency.setTargetAtTime((rate || usual) * speed, now, 0.1); this.body.gain.setTargetAtTime(1 - depth / 2, now, 0.05); }
+      else this.body.gain.setTargetAtTime(1 - depth / 2 + depth / 2 * Math.cos(count * Math.PI * 2), now, 0.015);
+    } else if (recipe.drift) this.body.gain.setTargetAtTime(1 + Math.sin(time * 1.3) * Math.sin(time * 0.47) * recipe.drift, now, 0.2);
+    else this.body.gain.setTargetAtTime(slowed ? 0.45 : 1, now, 0.2);
+    if (!recipe.beats) return;
+    if (locked) {
+      const stroke = Math.floor(count);
+      if (level && this.stroke != null && stroke > this.stroke) recipe.beats.play(this, now, stroke);
+      this.stroke = stroke;
+      this.next = now + 0.02;
+      return;
+    }
+    this.stroke = null;
+    if (this.next < now) this.next = now + 0.02;
+    while (this.next < now + 0.12) { if (level) recipe.beats.play(this, this.next, this.count); this.count += 1; this.next += (rate ? 1 / rate : recipe.beats.every) / speed; }
   }
 
   volume(value) { this.master.gain.setTargetAtTime(value, this.context.currentTime, 0.15); }

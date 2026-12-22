@@ -12,7 +12,9 @@ import { createSharing, lanAddress } from '../share.mjs';
 const vendor = new URL('../vendor/three/three.module.js', import.meta.url).href;
 registerHooks({ resolve: (name, context, next) => (name === 'three' ? { url: vendor, shortCircuit: true } : next(name, context)) });
 const THREE = await import('three');
-const { planMotions, spinAxis, splitCopies, surfaceCentre } = await import('../src/upgrades/mechanisms.js');
+const { splitCopies, surfaceCentre } = await import('../src/upgrades/mechanisms.js');
+const { planMotions, spinAxis, motionNote, machineFor, pistonPhases, pistonDrop } = await import('../src/upgrades/machines.js');
+const { lungs } = await import('../src/upgrades/breath.js');
 const { buildQuiz, buildStory, clue, lessonParts } = await import('../src/upgrades/story.js');
 
 const part = (id, size, center = [0, 0, 0], description = '') => ({ id, name: id, size, center, description });
@@ -26,11 +28,58 @@ test('wheels, shafts and blades turn around the right axis', () => {
 test('only parts that should move do, and one shaft line shares a speed', () => {
   const motions = planMotions([
     part('Fan case', [1, 1, 1]), part('Rotor', [0.3, 0.3, 0.8]), part('Shaft', [0.1, 0.1, 2]), part('Stator', [0.6, 0.6, 0.7]), part('Steering wheel', [0.4, 0.4, 0.1]),
-    part('Pistons', [0.1, 0.3, 0.1]), part('Small gear', [0.1, 0.1, 0.05], [1, 0, 0]), part('Heating element', [1, 0.1, 0.1]), part('Shaft bearing', [0.2, 0.2, 0.1]),
+    part('Rotor gear', [0.3, 0.3, 0.05]), part('Small gear', [0.1, 0.1, 0.05], [0.2, 0, 0]), part('Heating element', [1, 0.1, 0.1]), part('Shaft bearing', [0.2, 0.2, 0.1]), part('Fan motor', [0.2, 0.2, 0.3]), part('Chuck key', [0.1, 0.1, 0.3]),
   ]);
-  assert.deepEqual(motions.map((motion) => [motion.id, motion.kind]), [['Rotor', 'spin'], ['Shaft', 'spin'], ['Pistons', 'slide'], ['Small gear', 'spin'], ['Heating element', 'glow']]);
-  assert.equal(motions[0].speed, motions[1].speed);
-  assert.notEqual(motions[3].speed, motions[0].speed);
+  assert.deepEqual(motions.map((motion) => [motion.id, motion.kind]), [['Rotor', 'spin'], ['Shaft', 'spin'], ['Rotor gear', 'spin'], ['Small gear', 'spin'], ['Heating element', 'glow']]);
+  assert.equal(motions[0].turns, motions[1].turns);
+  assert.ok(Math.abs(motions[3].turns + 3) < 1e-9, 'a gear a third of the size turns three times as fast, the other way');
+});
+
+test('a bicycle works from the pedals to the wheels', () => {
+  const parts = [part('Chainring', [0.01, 0.18, 0.18], [0, 0.3, 0]), part('Right crank arm', [0.02, 0.19, 0.03], [0.07, 0.215, 0]), part('Left pedal', [0.09, 0.02, 0.07], [-0.12, 0.47, 0]), part('Rear sprocket', [0.02, 0.09, 0.09], [0, 0.34, -0.5]), part('Rear wheel', [0.03, 0.6, 0.6], [0, 0.34, -0.5]), part('Front wheel', [0.03, 0.6, 0.6], [0, 0.34, 0.5]), part('Chain', [0.01, 0.1, 0.6]), part('Frame', [0.1, 0.6, 1])];
+  const by = Object.fromEntries(planMotions(parts, false, 'Bicycle').map((motion) => [motion.id, motion]));
+  assert.deepEqual(by['Right crank arm'].pivot, [0, 0.3, 0]);
+  assert.ok(by['Left pedal'].level && by['Left pedal'].pivot);
+  assert.ok(Math.abs(by['Rear sprocket'].turns - 2) < 1e-9);
+  assert.equal(by['Rear wheel'].turns, by['Rear sprocket'].turns);
+  assert.equal(by['Front wheel'].turns, by['Rear wheel'].turns);
+  assert.ok(!by.Frame && !by.Chain);
+});
+
+test('a wind turbine turns slowly up to its gearbox and fast after it', () => {
+  const inside = (item, parent) => ({ ...item, parent });
+  const parts = [inside(part('High-speed shaft', [0.3, 0.3, 2], [0, 82, -2]), 'Low-speed shaft'), inside(part('Low-speed shaft', [0.8, 0.8, 3], [0, 82, 2]), 'Hub'), part('Blades', [80, 80, 2.6], [0, 82, 6]), inside(part('Hub', [3.7, 3.7, 2], [0, 82, 6.5]), 'Low-speed shaft'), part('Tower', [4.6, 80, 4.6], [0, 40, 0])];
+  const turns = Object.fromEntries(planMotions(parts, false, 'Wind turbine').map((motion) => [motion.id, motion.turns]));
+  assert.deepEqual([turns.Blades, turns.Hub, turns['Low-speed shaft']], [1, 1, 1]);
+  assert.ok(turns['High-speed shaft'] >= 10);
+});
+
+test('pistons follow the crankshaft, in firing order, inside their block', () => {
+  const parts = [part('Engine block', [0.5, 0.44, 0.56]), { ...part('Pistons', [0.08, 0.08, 0.5]), piece: [0.08, 0.08, 0.08], copies: 4, parent: 'Engine block' }, { ...part('Crankshaft', [0.09, 0.09, 0.48]), parent: 'Engine block' }, part('Front wheels', [1.8, 0.44, 0.44], [0, 0, 2]), part('Rear wheels', [1.8, 0.44, 0.44], [0, 0, -2])];
+  const [pistons, crank, front] = planMotions(parts, false, 'Car');
+  assert.equal(pistons.axis, 1);
+  assert.deepEqual(pistons.phases, [0, 0.5, 0.5, 0]);
+  assert.ok(pistons.reach > 0.03 && pistons.reach <= 0.18);
+  assert.equal(crank.turns, 1);
+  assert.equal(front.turns, 0.25);
+  assert.ok(pistonDrop(0) < 1e-9 && Math.abs(pistonDrop(0.5) - 1) < 1e-9);
+  // One cylinder reaches the top for every firing stroke, which is when the engine is heard.
+  for (const count of [1, 2, 3, 4, 6]) for (let fire = 0; fire < count; fire += 1) assert.ok(pistonPhases(count).some((phase) => pistonDrop(phase + fire * 2 / count) < 1e-6), `${count} cylinders, stroke ${fire}`);
+});
+
+test('things that do not run by themselves keep still, and FORM says what it does not know', () => {
+  assert.deepEqual(planMotions([part('Blades', [1, 0.1, 0.2]), part('Pivot', [0.1, 0.1, 0.1])], false, 'Scissors'), []);
+  assert.deepEqual(planMotions([part('Casters', [1, 0.1, 1]), part('Piston rod', [0.1, 0.4, 0.1])], false, 'Office chair'), []);
+  assert.match(motionNote('Office chair', []), /no parts that run by themselves/);
+  assert.match(motionNote('Flux gadget', []), /does not know/);
+  assert.match(motionNote('Flux gadget', [{ kind: 'spin' }]), /does not know the real speed/);
+  assert.match(motionNote('Desk fan', [{ kind: 'spin' }]), /1,250 turns a minute/);
+  assert.equal(machineFor('Wind turbine').slower, 1);
+});
+
+test('lungs fill and empty smoothly once a breath', () => {
+  assert.ok(lungs(0) < 1e-9 && Math.abs(lungs(1.6) - 1) < 1e-9 && lungs(3.6) === 0);
+  for (let t = 0; t < 8; t += 0.01) assert.ok(Math.abs(lungs(t + 0.01) - lungs(t)) < 0.011);
 });
 
 test('hearts beat, with the upper chambers first', () => {
