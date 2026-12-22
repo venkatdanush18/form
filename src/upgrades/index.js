@@ -1,6 +1,6 @@
 // Lessons, quizzes, working animations, STEP import and sharing. main.js calls the hooks returned
 // by install(); everything else, including the panels, lives in this folder.
-import * as THREE from 'three';
+import { installTeacher } from '../teacher/index.js';
 import { Mechanism } from './mechanisms.js';
 import { buildQuiz, buildStory, lessonParts, firstSentences } from './story.js';
 import { isStepFile, openStepFile } from './step-file.js';
@@ -12,60 +12,35 @@ export function install(app) {
   const stage = document.querySelector('#experience');
   const mechanism = new Mechanism(app);
   let story = null;
-  let focus = null; // { ids, tint }
   let playing = false; // the narrated walk-through is running
   let playTimer = 0;
   let lesson = null;
   let quiz = null;
   let sharing = '';
 
-  // ---- Emphasis: fade everything except the parts being talked about.
-  const plain = new Map();
-  const ghosts = new Map();
-  function clearFocus() {
-    for (const [mesh, material] of plain) mesh.material = material;
-    plain.clear();
-    for (const material of ghosts.values()) material.dispose();
-    ghosts.clear();
-  }
-  function applyFocus() {
-    clearFocus();
-    if (!focus?.ids.length) return;
-    const wanted = new Set(focus.ids);
-    const variant = (material, bright) => {
-      const key = `${material.uuid}${bright}`;
-      if (!ghosts.has(key)) {
-        const next = material.clone();
-        if (bright) { if (next.emissive) { next.emissive.setHex(focus.tint); next.emissiveIntensity = 0.35; } }
-        else { next.transparent = true; next.opacity = (material.opacity ?? 1) * 0.12; next.depthWrite = false; }
-        ghosts.set(key, next);
-      }
-      return ghosts.get(key);
-    };
-    for (const part of app.components) app.geometryById.get(part.id)?.traverse((mesh) => {
-      if (!mesh.isMesh || mesh.userData.isHologramShell) return;
-      plain.set(mesh, mesh.material);
-      const bright = wanted.has(part.id);
-      mesh.material = Array.isArray(mesh.material) ? mesh.material.map((item) => variant(item, bright)) : variant(mesh.material, bright);
-    });
-  }
-  function emphasise(ids = [], tint = 0x1f6f9c) { focus = ids.length ? { ids, tint } : null; applyFocus(); }
+  const teacher = installTeacher(app, mechanism);
+  const { look } = teacher;
+  app.testing = () => !!quiz;
+  const emphasise = (ids = [], tint = 0x1f6f9c) => look.emphasise(ids, { tint });
   function setMoving(on) {
-    clearFocus();
+    look.clear();
+    teacher.beforeMotion(on);
     if (on) mechanism.start(); else mechanism.rest();
-    applyFocus();
+    look.apply();
   }
   /** Put the untouched model back for a moment, for saving and exporting. */
   function pause() {
     const moving = !!mechanism.rigs;
-    clearFocus();
+    const resume = teacher.pause();
     mechanism.rest();
-    return () => { if (moving) mechanism.start(); applyFocus(); };
+    return () => { if (moving) mechanism.start(); resume(); };
   }
 
   // ---- "How it works"
   const isSpecial = () => { const info = app.info(); return !!(info?.sample === 'standard-v8' || info?.anatomy === 'human-heart'); };
   function getStory() {
+    const written = isSpecial() ? null : teacher.steps();
+    if (written) return written;
     if (story) return story;
     if (isSpecial() || !app.components.length || (!app.info()?.assembly && app.info()?.generator !== 'source-assembly')) return story = [];
     return story = buildStory(app.info().name, app.components, mechanism.plan(), app.info().assembly?.kind === 'reference-anatomy');
@@ -80,8 +55,9 @@ export function install(app) {
   }
   function narrate() {
     const step = app.guideSteps()[app.guideIndex()];
-    if (playing && step) app.speak(`${step.title}. ${step.text}`);
+    if (step) app.speak(`${step.title}. ${step.text}`);
   }
+  app.narrate = narrate;
   playButton.addEventListener('click', () => {
     if (playing) { setPlaying(false); return; }
     setPlaying(true);
@@ -91,13 +67,12 @@ export function install(app) {
   });
   function guideStep(step) {
     playButton.hidden = app.guideSteps().length < 2;
+    teacher.showLevels(step);
     if (!getStory().length) return;
-    document.querySelector('#howNote').textContent = app.info()?.assembly?.kind === 'reference-anatomy'
-      ? 'Real anatomy shapes. The movement is a simple teaching animation, not a simulation.'
-      : 'The order and movement are worked out from part names and shapes. They are illustrative, not a simulation.';
-    emphasise(step?.parts || []);
+    teacher.guideStep(step);
+    teacher.writeLesson();
   }
-  function guideClosed() { if (playing) setPlaying(false); if (!lesson && !quiz) emphasise(); }
+  function guideClosed() { if (playing) setPlaying(false); if (!lesson && !quiz) emphasise(); teacher.guideClosed(); }
   function voiceEnded() {
     if (!playing) return;
     clearTimeout(playTimer);
@@ -287,10 +262,9 @@ export function install(app) {
   return {
     /** A new model has replaced the old one, whose meshes are already gone. */
     modelChanged(ready) {
-      plain.clear();
-      clearFocus();
       mechanism.forget();
-      story = focus = null;
+      teacher.modelChanged(ready);
+      story = null;
       if (playing) setPlaying(false);
       closeLesson();
       learnButton.disabled = shareButton.disabled = !ready;
@@ -300,7 +274,9 @@ export function install(app) {
     learning: () => !panel.classList.contains('hidden'),
     setMotion: (on) => { if (!isSpecial()) setMoving(on && mechanism.plan().length > 0); },
     moves: () => !!mechanism.rigs?.length,
-    tick: (delta, speed) => mechanism.tick(delta, speed),
+    teacher,
+    teaching: () => !document.querySelector('#howPanel').classList.contains('hidden') && getStory().length > 0,
+    tick: (delta, speed) => { mechanism.tick(delta, speed); teacher.tick(delta, speed); },
     /** Returns true when the chosen files include a STEP file, which this handles from start to finish. */
     openFiles(files) {
       const file = files.find(isStepFile);

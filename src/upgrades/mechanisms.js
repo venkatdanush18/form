@@ -161,7 +161,7 @@ export class Mechanism {
       group.updateWorldMatrix(true, true);
       const inverse = group.matrixWorld.clone().invert();
       const meshes = [];
-      group.traverse((object) => { if (object.isMesh && !object.userData.isHologramShell && !object.userData.formRig) meshes.push(object); });
+      group.traverse((object) => { if (object.isMesh && !object.userData.isHologramShell && !object.userData.formRig && !object.userData.formHelper) meshes.push(object); });
       for (const mesh of meshes) {
         if (motion.kind === 'glow') {
           rig.removed.push({ mesh, material: mesh.material });
@@ -232,7 +232,7 @@ function localBox(group) {
   group.updateWorldMatrix(true, true);
   const inverse = group.matrixWorld.clone().invert();
   group.traverse((object) => {
-    if (!object.isMesh || object.userData.isHologramShell) return;
+    if (!object.isMesh || object.userData.isHologramShell || object.userData.formHelper) return;
     object.geometry.computeBoundingBox();
     box.union(object.geometry.boundingBox.clone().applyMatrix4(inverse.clone().multiply(object.matrixWorld)));
   });

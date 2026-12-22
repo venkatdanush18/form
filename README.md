@@ -75,6 +75,11 @@ GLB mesh extents are reported in source model units when a manifest does not pro
 ## Learn, share, and view in your space
 
 - **How it works** — press **How it works**, then **Play all**. FORM narrates the main steps, highlights the part that is acting, and moves it: wheels, shafts, gears, and blades turn, pistons slide, heaters glow, and hearts beat. The movement shows the idea. It is not a physics simulation, and speeds and gear ratios are illustrative.
+  - **Three levels** — **Simple**, **School**, and **Expert** change how each step is explained. **Pause**, **Repeat**, and **Slower** control the voice, and the camera moves to the parts being explained.
+  - **Any object** — the first time you open it, the local model writes a lesson for that object from the articles FORM read, which takes a minute or two. Each step shows the closest sentence FORM found. When there is none, the step says **Not sure**, so check it before relying on it.
+  - **The heart** — a lesson written by hand and checked against the linked articles. Blue beads show blood that is low in oxygen and red beads show blood that is rich in it. They stop at each valve while it is closed. It is a teaching animation, not a simulation or medical advice.
+- **Labels** — press **Labels** or `N` to show or hide part names. Names stay hidden during a quiz.
+- **Inside** — press **Inside** or `I` for a see-through or cut-open view. Slide **Depth** to move the cut and use **Turn cut** to change its direction.
 - **Learn** (or **L**) — a guided tour of the main parts, then a quiz that asks you to point at the right part or pick the right answer. Missed parts are listed at the end for review.
 - **More → Share and AR** — makes a link and QR code for phones and computers on the same Wi-Fi. Nothing is shared until you press the button. Only that one model is reachable, its address is unguessable, and **Stop sharing** or closing FORM ends it. **Save shareable file** makes one HTML file that opens in any modern browser without FORM.
 - **AR at real size** — open the shared link on an iPhone or iPad and tap **View in your space**. Models with a known scale appear at real size, so a car is car-sized. Others are scaled to 30 cm. Android phones open Google Scene Viewer, which may refuse a link that is not on the public internet.
@@ -107,13 +112,13 @@ Click **Gesture mode** to start local hand tracking. Choose **Full** for the cam
 
 Click **Voice** or press **V** to start the microphone. Try “make this blue,” “hide this,” “show all,” “undo,” “add a bolt,” “add something to it,” “brighter,” or “explain this part.” Voice-added shapes use Sculta and are illustrative. Speech recognition needs browser microphone permission; research questions use the local Ollama model.
 
-Mouse drag, scroll, and touch work in the viewport. Keyboard controls: **Space** reset, **R** re-center, **E** explode, **H** hologram, **M** mute, **X** X-ray, **G** gesture mode, **L** learn, **V** voice mode, and **Enter** run or pause.
+Mouse drag, scroll, and touch work in the viewport. Keyboard controls: **Space** reset, **R** re-center, **E** explode, **H** hologram, **M** mute, **X** X-ray, **G** gesture mode, **L** learn, **N** part names, **I** see inside, **V** voice mode, and **Enter** run or pause.
 
 ### Display and sound
 
 The controls are clear glass panels over soft coloured light, in the style of Apple's Liquid Glass. The theme lives in `src/glass.css`. It uses each system's own font, and becomes solid if you turn on **Reduce transparency** (macOS) or turn off **Transparency effects** (Windows). Hologram view switches to a black field with white scanlines, a radial HUD, an additive Fresnel rim, and a particle shell without reloading the model. Hand landmarks and the gesture cursor use a white glow. **Pepper’s Ghost** arranges four mirrored copies for a physical four-way reflection pyramid; a screen alone does not create a floating image.
 
-Sound is synthesized locally for the current object or selected part, with category-matched profiles. These are soundscapes, not authentic recordings. **Sound level** raises or lowers playback. **Find open sound** searches Wikimedia Commons for reusable recordings and shows the file license/artist; choosing one plays the recording. Internet access is required for that search, and the built-in sound remains available offline. **Add sound file** plays a recording you provide.
+Sound is made on this computer to match the object: a heart goes lub-dub in time with its valves, a drill whines, a clock ticks. These are not recordings. An object that makes no sound of its own, such as a chair, stays silent and says so. The sound gets quieter while the teacher talks. **Sound level** raises or lowers playback. **Find open sound** searches Wikimedia Commons for reusable recordings and shows the file license/artist; choosing one plays the recording. Internet access is required for that search, and the built-in sound remains available offline. **Add sound file** plays a recording you provide.
 
 Human anatomy comes from BodyParts3D reference meshes, so its organs, bones, and vessels are separate real shapes. FORM does not simulate blood flow, nerve signals, or other physiology.
 
