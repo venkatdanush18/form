@@ -8,3 +8,7 @@ __pycache__/
 .DS_Store
 .cache/
 public/assets/sounds/freesound/
+desktop/staged/
+desktop/dist/
+desktop/.cache/
+desktop/smoke-results/

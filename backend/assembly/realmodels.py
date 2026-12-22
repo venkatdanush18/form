@@ -95,7 +95,7 @@ def _search(name: str, limit: int, fewest: int, most: int) -> list[dict]:
     if not query or not ready():
         return []
     fields = "models.uid, models.shard, models.name, models.tags, models.lvis, models.license, models.author, models.url, models.faces, models.likes, models.animations, models.thumb, models.picked"
-    database = sqlite3.connect(f"file:{INDEX}?mode=ro", uri=True)
+    database = sqlite3.connect(f"{INDEX.as_uri()}?mode=ro", uri=True)
     database.row_factory = sqlite3.Row
     try:
         match = " ".join(f'"{word}"' for word in query)
@@ -120,7 +120,7 @@ def spelling(name: str) -> str:
     joined = re.sub(r"[\W_]+", "", name.casefold())
     if len(joined) < 6 or len(words(name)) != 1 or not ready():
         return name
-    database = sqlite3.connect(f"file:{INDEX}?mode=ro", uri=True)
+    database = sqlite3.connect(f"{INDEX.as_uri()}?mode=ro", uri=True)
     try:
         titles = database.execute("SELECT name FROM models WHERE replace(replace(replace(lower(name), ' ', ''), '-', ''), '_', '') = ?", (joined,)).fetchall()
     finally:
@@ -362,7 +362,7 @@ def is_kind(word: str) -> bool:
     """Whether a single word is one of the library's hand-checked categories, such as "car"."""
     if not ready():
         return False
-    database = sqlite3.connect(f"file:{INDEX}?mode=ro", uri=True)
+    database = sqlite3.connect(f"{INDEX.as_uri()}?mode=ro", uri=True)
     try:
         return bool(database.execute("SELECT 1 FROM models WHERE lvis = ? OR lvis LIKE ? ESCAPE '\\' LIMIT 1", (singular(word), f"{singular(word)}\\_(%")).fetchone())
     finally:

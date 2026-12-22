@@ -19,7 +19,7 @@ from .research import collect, format_length, stem, terms
 
 ROOT = Path(__file__).resolve().parents[2]
 STORE = ROOT / ".cache" / "assemblies"
-CAD_PYTHON = ROOT / ".third_party" / "cad" / ".venv" / "bin" / "python"
+CAD_PYTHON = ROOT / ".third_party" / "cad" / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 TEXTURES = ROOT / ".third_party" / "textures"
 CLIP = ROOT / ".third_party" / "clip"
 # Material names that describe a surface, not a part.
@@ -66,9 +66,9 @@ class Job:
 
 def ready() -> tuple[bool, str]:
     if not CAD_PYTHON.is_file():
-        return False, "The separate-part builder is not installed. Run bash tools/setup_assembly.sh."
+        return False, "The separate-part builder is not installed. Run npm run setup."
     extras = [label for label, path in (("anatomy", anatomy.ATLAS / "atlas.json"), ("textures", TEXTURES / "steel" / "color.jpg")) if not path.is_file()]
-    note = f" Missing {' and '.join(extras)}: run bash tools/setup_assembly.sh." if extras else ""
+    note = f" Missing {' and '.join(extras)}: run npm run setup." if extras else ""
     return True, f"Builds separate CAD parts, or real anatomy meshes for the human body, on this computer.{note}"
 
 
@@ -120,7 +120,7 @@ def run(job: Job) -> None:
         work.mkdir(parents=True)
         chosen = anatomy.select(job.name)
         if chosen and chosen.get("missing"):
-            raise BuildStopped("The open anatomy library is not installed. Run bash tools/setup_assembly.sh.")
+            raise BuildStopped("The open anatomy library is not installed. Run npm run setup.")
         manifest = build_anatomy(job, chosen, work) if chosen else build_real(job, work) if job.style == "real" else None
         manifest = manifest or _check_likeness(job, rebuild(job, work) or build_cad(job, work), work)
         job.report(3, 97, "Saving the model and its source record")

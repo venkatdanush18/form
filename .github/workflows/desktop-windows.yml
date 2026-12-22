@@ -1,0 +1,61 @@
+# Builds the Windows installer on a real Windows machine, installs it, and uses it.
+# Private repositories pay for Windows minutes at twice the normal rate from the free monthly
+# allowance, so this runs only when the desktop app itself changes, or when started by hand.
+# The Mac app is built on a Mac with `npm run build` in desktop/, because Mac minutes cost ten times as much.
+name: Windows app
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['desktop/**', 'tools/setup.mjs', 'tools/requirements-cad.txt', 'backend/requirements.txt', '.github/workflows/desktop-windows.yml']
+permissions:
+  contents: read
+concurrency:
+  group: desktop-windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: '**/package-lock.json' }
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm ci --no-audit --no-fund
+        working-directory: desktop
+      - run: npm run build
+        working-directory: desktop
+      - name: Install FORM the way a person would, without the questions
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem desktop/dist/FORM-*.exe | Select-Object -First 1
+          Start-Process $installer.FullName -ArgumentList '/S' -Wait
+          $program = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter FORM.exe | Select-Object -First 1
+          if (-not $program) { throw 'FORM was not installed.' }
+          "FORM_PROGRAM=$($program.FullName)" >> $env:GITHUB_ENV
+          "FORM_DATA_DIR=$env:RUNNER_TEMP\form data" >> $env:GITHUB_ENV
+      - name: Set up FORM and build models with it
+        run: node smoke.mjs "$env:FORM_PROGRAM" smoke-results
+        shell: pwsh
+        working-directory: desktop
+      - name: Check the Python code on Windows
+        shell: pwsh
+        run: |
+          # Run inside the installed copy, so the CAD and anatomy tests have their tools.
+          Copy-Item tests "$env:FORM_DATA_DIR\studio\tests" -Recurse
+          Set-Location "$env:FORM_DATA_DIR\studio"
+          & "$env:FORM_DATA_DIR\studio\.venv\Scripts\python.exe" -m unittest discover tests
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-results
+          path: desktop/smoke-results
+          retention-days: 3
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FORM-windows
+          path: desktop/dist/FORM-*.exe
+          retention-days: 3
+          compression-level: 0

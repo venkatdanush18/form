@@ -180,7 +180,7 @@ class Checker(unittest.TestCase):
         self.assertEqual(vent["shape"], "box")
 
 
-@unittest.skipUnless(jobs.CAD_PYTHON.is_file(), "run tools/setup_assembly.sh for the CAD tools")
+@unittest.skipUnless(jobs.CAD_PYTHON.is_file(), "run npm run setup for the CAD tools")
 class StepFiles(unittest.TestCase):
     MAKE = """
 import sys
@@ -240,7 +240,7 @@ class Anatomy(unittest.TestCase):
         for name in ("Desk fan", "Robot arm", "Model aircraft", "Eye of a needle machine"):
             self.assertIsNone(anatomy.select(name), name)
 
-    @unittest.skipUnless(anatomy.load_atlas(), "run tools/setup_assembly.sh for the anatomy library")
+    @unittest.skipUnless(anatomy.load_atlas(), "run npm run setup for the anatomy library")
     def test_heart_and_body_have_unique_named_parts(self):
         for name, least in (("Human heart", 30), ("Human body", 200), ("Skeleton", 150)):
             names = [item["name"] for item in anatomy.select(name)["parts"]]
@@ -290,7 +290,7 @@ class Teacher(unittest.TestCase):
 
     def test_the_heart_has_its_great_vessels_in_blood_colours(self):
         chosen = anatomy.select("Human heart")
-        if chosen is None:
+        if chosen is None or chosen.get("missing"):
             self.skipTest("the anatomy library is not installed")
         colours = {part["name"]: part["material"] for part in chosen["parts"]}
         self.assertEqual((colours["Pulmonary trunk"], colours["Superior vena cava"], colours["Arch of aorta"], colours["Left superior pulmonary vein"]), ("venous", "venous", "arterial", "arterial"))
