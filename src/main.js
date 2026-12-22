@@ -5943,6 +5943,8 @@ soundBoard = installSounds({
   },
 });
 
+// The lesson, the part card and these boards share one place, so opening one closes the other.
+for (const id of ['#howButton', '#learnButton', '#sidebarGuideButton', '#sidebarLearningButton', '#partsButton']) $(id)?.addEventListener('click', () => { doubts.hide(); soundBoard.hide(); }, true);
 document.querySelector('.look-extras')?.prepend($('#soundButton')); // sound is used too often to hide in More
 
 projectInfo = null;

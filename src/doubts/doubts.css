@@ -51,3 +51,5 @@
 .look .name-part-form button { background: #1463e0; color: #fff; }
 .look #formTrust .trust-mark { min-height: 0; padding: 0; border: 0; background: none; color: inherit; }
 @media (max-width: 900px) { .look :is(.doubt-board, .sound-board) { top: auto; right: 12px; bottom: 68px; left: 12px; width: auto; max-height: 60%; } }
+/* One panel at a time on the right: the lesson waits behind the board. */
+.look .experience:has(:is(.doubt-board, .sound-board):not([hidden])) :is(.how-panel, .lesson-panel, .part-panel) { visibility: hidden; }
