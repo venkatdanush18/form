@@ -274,6 +274,27 @@ def gather(scene: dict, blob: bytearray) -> tuple[list[Unit], int, bool]:
     return sorted(units, key=lambda unit: -unit.extent), dropped, loose
 
 
+def count_objects(units: list[Unit]) -> int:
+    """How many separate things stand side by side, such as three turbines in one scene."""
+    tallest = max(unit.size[1] for unit in units)
+    boxes = [(unit.low, unit.high) for unit in units if unit.size[1] > 0.1 * tallest]  # ground and paths join everything
+    merged = True
+    while merged:
+        merged = False
+        for a in range(len(boxes)):
+            for b in range(a + 1, len(boxes)):
+                (low, high), (low2, high2) = boxes[a], boxes[b]
+                if all(low[axis] <= high2[axis] and low2[axis] <= high[axis] for axis in (0, 2)):
+                    boxes[a] = (np.minimum(low, low2), np.maximum(high, high2))
+                    boxes.pop(b)
+                    merged = True
+                    break
+            if merged:
+                break
+    top = max(high[1] - low[1] for low, high in boxes)
+    return int(sum(high[1] - low[1] > 0.6 * top for low, high in boxes))
+
+
 SAME_SHAPE = np.array([0.15, 0.03, 0.08, 0.08])  # triangles, height, and the two sideways sizes
 
 
@@ -481,7 +502,7 @@ def main() -> int:
         low, high = np.min([unit.low for unit in units], 0), np.max([unit.high for unit in units], 0)
         (folder / "parts.json").write_text(json.dumps({
             "labels": [unit.label for unit in units], "pictures": pictures, "size": (high - low).tolist(), "dropped": dropped, "split_by_body": loose,
-            "twins": twins, "sizes": [unit.size.tolist() for unit in units],
+            "objects": count_objects(units), "twins": twins, "sizes": [unit.size.tolist() for unit in units],
             "materials": [next((text for text in (readable(piece["material"]) for piece in unit.pieces) if text), "") for unit in units],
         }), encoding="utf-8")
     else:

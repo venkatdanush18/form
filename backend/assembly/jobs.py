@@ -24,8 +24,11 @@ TEXTURES = ROOT / ".third_party" / "textures"
 CLIP = ROOT / ".third_party" / "clip"
 # Material names that describe a surface, not a part.
 SURFACE = re.compile(r"plastic|metal|steel|chrome|iron|rubber|glass|wood|leather|paint|colou?r|black|white|red|blue|green|yellow|gr[ae]y|silver|gold|shader|surface|emission|gloss|matte|shiny|dark|light|mirror|cloth|fabric", re.I)
+# For these, seeing the blades turn is the point, so the blades must be a part of their own.
+SPINS = re.compile(r"\bwind ?(?:turbine|mill|generator)|\bfan\b", re.I)
+BLADES = re.compile(r"blade|rotor|propell|impeller", re.I)
 NAMING_SECONDS = 75  # part names are helpful, but never worth a stalled build
-REVISION = "assembly-v20"
+REVISION = "assembly-v23"
 EARLIER_REVISIONS = ("assembly-v11", "assembly-v10")  # their plans are still good, and only the solids are drawn again
 KEEP = 40
 FILES = {"model.glb": "model/gltf-binary", "model.step": "application/step", "manifest.json": "application/json"}
@@ -268,6 +271,18 @@ def _check_likeness(job: Job, manifest: dict, work: Path) -> dict:
     return manifest
 
 
+def _inspect(job: Job, item: dict, work: Path) -> tuple[Path, dict]:
+    path = realmodels.download(item, lambda share: job.report(2, 36 + int(14 * min(1, share)), f"Downloading “{item['name'][:50]}”"))
+    job.report(2, 52, "Separating the model into its parts")
+    _run_model_tool(job, "inspect", {"model": str(path)}, work)
+    return path, json.loads((work / "parts.json").read_text(encoding="utf-8"))
+
+
+def fits(parts: dict, turning: bool) -> bool:
+    """One single object, with blades of its own when the object is a fan or wind turbine."""
+    return parts["objects"] == 1 and (not turning or any(BLADES.search(text) for text in [*parts["labels"], *parts["materials"]]))
+
+
 def build_real(job: Job, work: Path) -> dict | None:
     """Use a detailed artist-made model. Returns None when no good match exists."""
     if not realmodels.ready():
@@ -285,18 +300,26 @@ def build_real(job: Job, work: Path) -> dict | None:
     guess = 0.0
     job.report(1, 34, "Choosing the most realistic match")
     known, typical = _hints(job)
+    own_layout = blueprints.find_blueprint(job.name) is not None
+    turning = own_layout and bool(SPINS.search(job.name))
+    chosen = spare = None
     for step in range(len(found)):
+        if step >= (2 if turning else 4) and (spare is not None or own_layout):
+            break
         item = found[(job.choice + step) % len(found)]
         try:
-            path = realmodels.download(item, lambda share: job.report(2, 36 + int(14 * min(1, share)), f"Downloading “{item['name'][:50]}”"))
-            job.report(2, 52, "Separating the model into its parts")
-            _run_model_tool(job, "inspect", {"model": str(path)}, work)
-            found_parts = json.loads((work / "parts.json").read_text(encoding="utf-8"))
-            break
+            path, found_parts = _inspect(job, item, work)
         except (OSError, ValueError):  # one damaged file should not end the build
             continue
-    else:
-        return None
+        if job.choice or fits(found_parts, turning):  # someone who asks for another version gets the next one, whatever it is
+            chosen = step
+            break
+        spare = step if spare is None else spare
+    if chosen is None:
+        if spare is None or own_layout:  # FORM's own layout moves correctly and has the inside parts
+            return None
+        step, item = spare, found[(job.choice + spare) % len(found)]
+        path, found_parts = _inspect(job, item, work)
     labels, origin = list(found_parts["labels"]), ["creator" if label else "" for label in found_parts["labels"]]
     whole = {job.name.casefold(), realmodels.spelling(job.name).casefold(), item["name"].casefold()}
     for index, label in enumerate(labels):  # "Colosseum" on one part of the Colosseum does not say what the part is
@@ -528,6 +551,8 @@ def _plan_with_model(job: Job, research) -> dict:
         except BuildStopped:
             raise
         except Exception as error:
+            if isinstance(error, TimeoutError) and job.also_called:
+                raise BuildStopped(f"FORM found no realistic model of {job.name}, and the local AI was too busy to draw a parts diagram. Try again in a few minutes, or try a more common name.") from error
             raise BuildStopped(f"The local model did not answer. Make sure Ollama is running and {job.model} is installed. ({type(error).__name__})") from error
         if job.cancelled.is_set():
             raise BuildStopped("The build was cancelled.")

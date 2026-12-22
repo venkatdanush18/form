@@ -1,5 +1,9 @@
 import json
+import json
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from backend.assembly import jobs, realmodels
@@ -57,9 +61,43 @@ class RealModelTests(unittest.TestCase):
         kinds = realmodels.stated_kinds
         self.assertIn("motorcycle", kinds("Royal enfield classic 350", "Royal Enfield Classic", "The Royal Enfield Classic models are Royal Enfield motorcycles that have been in production."))
         self.assertEqual(kinds("Hero Splendor", "Splendor (motorcycle)", "The Hero Splendor is an entry-level motorcycle manufactured in India."), ["motorcycle"])
-        self.assertEqual(kinds("Qutub Minar", "Qutb Minar", "")[0], "Qutb Minar")
+        self.assertEqual(kinds("Qutub Minar", "Qutb Minar", "The Qutb Minar is a minaret and victory tower, built in Delhi.")[0], "Qutb Minar")
         self.assertEqual(kinds("Pacemaker", "Pacemaker", "A pacemaker is an implanted medical device that generates pulses."), [])
         self.assertEqual(kinds("Pacemaker", "Football", "Football is a ball game."), [])
+
+    @unittest.skipUnless(jobs.CAD_PYTHON.is_file(), "the separate-part builder is not installed")
+    def test_the_model_tool_counts_objects_side_by_side(self):
+        """Runs the real tool, because build_real skips a model the tool cannot read and falls back without a word."""
+        make = """
+import json, struct, sys
+import numpy as np
+cube = np.array([[x, y, z] for x in (0, 1) for y in (0, 1) for z in (0, 1)], "<f4")
+faces = np.array([[0,1,3],[0,3,2],[4,6,7],[4,7,5],[0,4,5],[0,5,1],[2,3,7],[2,7,6],[0,2,6],[0,6,4],[1,5,7],[1,7,3]], "<u2").reshape(-1)
+data = cube.tobytes() + faces.tobytes()
+scene = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": list(range(int(sys.argv[2])))}],
+  "nodes": [{"mesh": 0, "name": f"Tower {i}", "translation": [i * 5, 0, 0]} for i in range(int(sys.argv[2]))],
+  "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}], "buffers": [{"byteLength": len(data)}],
+  "bufferViews": [{"buffer": 0, "byteLength": 96}, {"buffer": 0, "byteOffset": 96, "byteLength": 72}],
+  "accessors": [{"bufferView": 0, "componentType": 5126, "count": 8, "type": "VEC3", "min": [0, 0, 0], "max": [1, 1, 1]}, {"bufferView": 1, "componentType": 5123, "count": 36, "type": "SCALAR"}]}
+text = json.dumps(scene).encode(); text += b" " * (-len(text) % 4)
+open(sys.argv[1], "wb").write(struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(data)) + struct.pack("<I4s", len(text), b"JSON") + text + struct.pack("<I4s", len(data), b"BIN\\0") + data)
+"""
+        for count in (1, 3):
+            with tempfile.TemporaryDirectory() as folder:
+                model, recipe = Path(folder) / "m.glb", Path(folder) / "r.json"
+                subprocess.run([str(jobs.CAD_PYTHON), "-c", make, str(model), str(count)], check=True, capture_output=True)
+                recipe.write_text(json.dumps({"model": str(model)}))
+                done = subprocess.run([str(jobs.CAD_PYTHON), str(jobs.ROOT / "tools" / "model_builder.py"), "inspect", str(recipe), folder], capture_output=True, text=True)
+                self.assertEqual(done.returncode, 0, done.stderr[-400:])
+                self.assertEqual(json.loads((Path(folder) / "parts.json").read_text())["objects"], count)
+
+    def test_groups_and_fans_without_blades_do_not_fit(self):
+        from backend.assembly import jobs
+        single = {"objects": 1, "labels": ["Tower", ""], "materials": ["", "Blades"]}
+        self.assertTrue(jobs.fits(single, True))
+        self.assertFalse(jobs.fits({**single, "objects": 3}, True))
+        self.assertFalse(jobs.fits({**single, "materials": ["", ""]}, True))
+        self.assertTrue(jobs.fits({**single, "materials": ["", ""]}, False))
 
     def test_interior_is_only_claimed_when_the_creator_says_so(self):
         self.assertTrue(realmodels.has_interior({"name": "Church with interior", "tags": ""}))

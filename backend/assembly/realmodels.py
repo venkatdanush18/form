@@ -85,7 +85,12 @@ def relevance(query: list[str], name: str, tags: str, lvis: str) -> float:
 
 
 def search(name: str, limit: int = 18) -> list[dict]:
-    """Best title matches. A generic category is used only when the exact name has few models."""
+    """Best title matches. Very heavy models are considered only when there is nothing else."""
+    return _search(name, limit, 6_000, 1_200_000) or _search(name, limit, 6_000, 2_000_000)
+
+
+def _search(name: str, limit: int, fewest: int, most: int) -> list[dict]:
+    """A generic category is used only when the exact name has few models."""
     query = words(name)
     if not query or not ready():
         return []
@@ -94,10 +99,10 @@ def search(name: str, limit: int = 18) -> list[dict]:
     database.row_factory = sqlite3.Row
     try:
         match = " ".join(f'"{word}"' for word in query)
-        found = database.execute(f"SELECT {fields} FROM search JOIN models ON models.id=search.rowid WHERE search MATCH ? AND faces BETWEEN 6000 AND 1200000 ORDER BY likes DESC LIMIT 900", (match,)).fetchall()
+        found = database.execute(f"SELECT {fields} FROM search JOIN models ON models.id=search.rowid WHERE search MATCH ? AND faces BETWEEN ? AND ? ORDER BY likes DESC LIMIT 900", (match, fewest, most)).fetchall()
         # Hand-checked categories find a "Bentley" for "car", which its title never says.
         kind = "_".join(singular(word) for word in query)
-        found += database.execute(f"SELECT {fields} FROM models WHERE (lvis = ? OR lvis LIKE ? ESCAPE '\\') AND faces BETWEEN 6000 AND 1200000 ORDER BY likes DESC LIMIT 60", (kind, f"{kind}\\_(%")).fetchall()
+        found += database.execute(f"SELECT {fields} FROM models WHERE (lvis = ? OR lvis LIKE ? ESCAPE '\\') AND faces BETWEEN ? AND ? ORDER BY likes DESC LIMIT 60", (kind, f"{kind}\\_(%", fewest, most)).fetchall()
     finally:
         database.close()
     unique = {row["uid"]: dict(row) for row in found}.values()
@@ -364,6 +369,17 @@ def is_kind(word: str) -> bool:
         database.close()
 
 
+def titled(name: str) -> int:
+    """How many models have exactly this title."""
+    if not ready():
+        return 0
+    database = sqlite3.connect(f"file:{INDEX}?mode=ro", uri=True)
+    try:
+        return database.execute("SELECT count(*) FROM search JOIN models ON models.id=search.rowid WHERE search MATCH ? AND lower(trim(models.name)) = ?", (f'"{name}"', name.casefold())).fetchone()[0]
+    finally:
+        database.close()
+
+
 def stated_kinds(name: str, title: str, about: str) -> list[str]:
     """The article's own title when it is another spelling, then the kind its first sentence gives: "is an entry-level motorcycle"."""
     title = re.sub(r"\s*\(.*?\)", "", title).strip()
@@ -374,6 +390,10 @@ def stated_kinds(name: str, title: str, about: str) -> list[str]:
     said = re.search(r"\b(?:is|are|was|were)\s+(?:an?\s+|the\s+)?([^.;]{3,160})", about[:600])
     if said:
         phrase = re.split(r"\b(?:that|which|who|located|built|made|manufactured|produced|designed|developed|used|in|of|by|for|from|with|on|at)\b", said[1])[0]
+        # "a minaret and victory tower": the first thing named is the closest, when the library has some.
+        first = words(re.split(r",|\band\b", phrase)[0])[-1:]
+        if first and singular(first[0]) not in VAGUE and not is_kind(first[0]) and titled(singular(first[0])) >= 3:
+            found.append(singular(first[0]))
         kinds = [singular(word) for word in words(phrase) if singular(word) not in VAGUE and is_kind(word)]
         found += kinds[-1:] if not {singular(word) for word in words(name)} & set(kinds) else []
     return found
