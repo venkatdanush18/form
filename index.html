@@ -7,6 +7,7 @@
     <meta name="description" content="Explore any imported 3D model with natural hand gestures." />
     <title>FORM</title>
     <link rel="stylesheet" href="/src/styles.css?v=form-mono-2" />
+    <link rel="stylesheet" href="/src/upgrades/upgrades.css" />
     <script type="importmap">
       { "imports": {
         "three": "/vendor/three/three.module.js",
@@ -196,7 +197,7 @@
 
       <div class="import-toast hidden" id="toast"><span class="toast-led"></span><span id="toastMessage">Model loaded</span></div>
       <canvas class="pepper-canvas hidden" id="pepperCanvas" aria-hidden="true"></canvas>
-      <input type="file" id="modelFileInput" accept=".glb,.json,model/gltf-binary,application/json" multiple hidden />
+      <input type="file" id="modelFileInput" accept=".glb,.json,.step,.stp,model/gltf-binary,application/json" multiple hidden />
       <input type="file" id="soundFileInput" accept="audio/*,.mp3,.wav,.m4a,.ogg" hidden />
 
       <section class="project-overlay hidden" id="projectOverlay" role="dialog" aria-modal="true" aria-labelledby="projectDialogTitle">

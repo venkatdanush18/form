@@ -3,6 +3,7 @@ import { loadSculta } from 'sculta-3d/edge';
 import { OrbitControls } from '../vendor/three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 import { GLTFExporter } from '../vendor/three/addons/exporters/GLTFExporter.js';
+import { install as installUpgrades } from './upgrades/index.js';
 
 const $ = (selector) => document.querySelector(selector);
 const experience = $('#experience');
@@ -225,6 +226,7 @@ let savedModelsCache = [];
 let activeSavedModelId = null;
 let heartFlowPaths = [];
 let heartFlowParticles = [];
+let upgrades = null; // lessons, working animations, STEP import and sharing
 
 function metal(color, roughness, metalness, glow) {
   return new THREE.MeshStandardMaterial({
@@ -2520,6 +2522,7 @@ function updatePartPanel(part) {
 }
 
 function openPartView(id) {
+  if (upgrades?.pick(id)) return;
   stopPartQuestion();
   const part = components.find((item) => item.id === id);
   const group = geometryById.get(id);
@@ -2661,6 +2664,8 @@ const v8GuideSteps = [
 ];
 
 function guideStepsForCurrentModel() {
+  const workedOut = upgrades?.guideSteps();
+  if (workedOut) return workedOut;
   if (projectInfo?.sample === 'standard-v8') return v8GuideSteps;
   if (projectInfo?.anatomy === 'human-heart') return [
     { title: 'Anterior orientation', text: 'This is a front view. Anatomical right is on your left; the right ventricle makes much of the visible front surface. Rotate to see how the left atrium sits farther back.' },
@@ -2718,6 +2723,7 @@ function updateGuide(index) {
         ? 'Imported file metadata · explanations and physical behavior are not verified.'
         : 'Illustrative V8 cycle · timing and firing order are not engine-specific.';
   $('#narrateStepButton span').textContent = (voiceAudio || window.speechSynthesis?.speaking) ? 'Stop voice' : 'Listen';
+  upgrades?.guideStep(step);
 }
 
 function showHowPanel(force) {
@@ -2726,7 +2732,11 @@ function showHowPanel(force) {
   $('#howPanel').classList.toggle('hidden', !open);
   guideAuto = !!open && engineMotion && !importedFile && !projectInfo?.generator;
   if (open) updateGuide(guideStep);
-  if (!open) stopVoicePlayback();
+  if (open) upgrades?.closeLesson();
+  else {
+    stopVoicePlayback();
+    upgrades?.guideClosed();
+  }
 }
 
 function speakGuideStep() {
@@ -3020,7 +3030,9 @@ function restoreRealScale(exportRoot) {
 }
 
 async function makeSavedModelBlob() {
+  const resume = upgrades?.pause();
   const exportRoot = modelRoot.clone(true);
+  resume?.();
   exportRoot.traverse((object) => {
     if (object.userData.isHologramPoint || object.userData.isHologramShell) object.visible = false;
     else if (object.userData.componentId) object.visible = true;
@@ -3157,6 +3169,7 @@ function openSavedModelsDrawer() {
 
 function setModelReady(ready) {
   projectAwaitingModel = !ready;
+  upgrades?.modelChanged(ready);
   experience.classList.toggle('no-model', !ready);
   modelRoot.visible = ready;
   controls.enabled = ready;
@@ -3701,6 +3714,8 @@ function animate() {
         particle.userData.flowT = (particle.userData.flowT + delta * particle.userData.flowSpeed) % 1;
         particle.position.copy(particle.userData.flowPath.getPointAt(particle.userData.flowT));
       }
+    } else if (upgrades?.moves()) {
+      // The parts themselves move, so the whole model stays still.
     } else if (projectInfo?.generator) {
       modelRoot.rotation.y += delta * (0.16 + throttle * 0.3);
     } else if (!modelActions.length) {
@@ -3723,6 +3738,7 @@ function animate() {
   halo.rotation.z += delta * 0.055;
   haloTwo.rotation.y -= delta * 0.035;
   updateExplosion(delta);
+  upgrades?.tick(delta, 1 + throttle * 1.8);
   updateThrownParts(now);
   updateModelVisuals(delta);
   renderer.render(scene, camera);
@@ -3744,6 +3760,7 @@ fitRenderer();
 function setMotion(value) {
   if (projectAwaitingModel || !components.length) return;
   engineMotion = value;
+  upgrades?.setMotion(value);
   throttle = 0;
   for (const action of modelActions) {
     action.enabled = true;
@@ -3752,7 +3769,7 @@ function setMotion(value) {
   }
   $('#motionButton').classList.toggle('active', value);
   $('#motionButton span').textContent = value ? 'Pause' : 'Run model';
-  const runningDetail = projectInfo?.anatomy === 'human-heart' ? 'Animated teaching path · blue to lungs, red to body' : modelActions.length ? 'Playing animation from the GLB' : projectInfo?.generator ? 'Local preview turntable · visual motion only' : importedFile ? 'Showcase turntable · visual motion only' : 'Mechanism animation · not a physics simulation';
+  const runningDetail = projectInfo?.anatomy === 'human-heart' ? 'Animated teaching path · blue to lungs, red to body' : modelActions.length ? 'Playing animation from the GLB' : upgrades?.moves() ? 'Teaching animation · not a physics simulation' : projectInfo?.generator ? 'Local preview turntable · visual motion only' : importedFile ? 'Showcase turntable · visual motion only' : 'Mechanism animation · not a physics simulation';
   updateStatus(value ? (projectInfo?.anatomy === 'human-heart' ? 'Blood flow in motion' : 'Motion playing') : (exploded ? 'Assembly exploded' : 'Model ready'), value ? runningDetail : 'Ready to explore');
   syncObjectSound();
   if (value && !importedFile && !projectInfo?.generator && $('#howPanel').classList.contains('hidden') === false) guideAuto = true;
@@ -3969,7 +3986,7 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
         part.userHidden = !!source.hidden;
         if (projectInfo?.assembly && Array.isArray(source.explode_vector) && source.explode_vector.length === 3 && source.explode_vector.every(Number.isFinite)) {
           part.explode = new THREE.Vector3(...source.explode_vector);
-          part.source = projectInfo.assembly.kind === 'reference-anatomy' ? 'BodyParts3D reference mesh' : 'Local CAD solid (build123d)';
+          part.source = projectInfo.assembly.kind === 'reference-anatomy' ? 'BodyParts3D reference mesh' : projectInfo.assembly.kind === 'maker-cad' ? 'Maker CAD file (STEP)' : 'Local CAD solid (build123d)';
         }
         if (group) {
           group.name = part.name;
@@ -4024,10 +4041,11 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
     $('#sceneTitle').dataset.imported = 'true';
     $('#sceneType').textContent = projectInfo?.generator === 'hunyuan3d-shape' ? 'HUNYUAN3D SHAPE' : sourceRecord?.id ? 'SAVED MODEL' : projectInfo?.generator === 'source-assembly' ? 'SOURCE ASSEMBLY' : projectInfo ? 'PROJECT MODEL' : 'IMPORTED GLB';
     const evidence = projectInfo?.assembly;
-    if (evidence) $('#sceneType').textContent = evidence.kind === 'reference-anatomy' ? 'REFERENCE ANATOMY' : 'SEPARATE-PART CAD';
+    if (evidence) $('#sceneType').textContent = evidence.kind === 'reference-anatomy' ? 'REFERENCE ANATOMY' : evidence.kind === 'maker-cad' ? 'MAKER CAD' : 'SEPARATE-PART CAD';
     $('#sceneSubtitle').textContent = evidence
       ? evidence.kind === 'reference-anatomy'
         ? `${components.length} real anatomy parts · BodyParts3D, CC BY 4.0`
+        : evidence.kind === 'maker-cad' ? `${components.length} parts · exact sizes from the CAD file · ${evidence.overall}`
         : `${components.length} parts · ${evidence.named_in_sources || 0} named in sources · ${evidence.sized_from_sources || 0} with sourced sizes · the rest estimated`
       : projectInfo?.generator === 'source-assembly'
       ? `Source manifest loaded · ${projectInfo.units ? `source units: ${projectInfo.units}` : 'physical units unspecified'} · source accuracy not independently verified`
@@ -5040,7 +5058,9 @@ function exportResearchSheet() {
 }
 
 async function exportGlb() {
+  const resume = upgrades?.pause();
   const exportRoot = modelRoot.clone(true);
+  resume?.();
   const hiddenIds = new Set(components.filter((part) => part.userHidden).map((part) => part.id));
   const hologramObjects = [];
   exportRoot.traverse((object) => {
@@ -5460,6 +5480,7 @@ function finishVoicePlayback(requestId) {
     voiceAudioUrl = null;
   }
   scheduleVoiceRestart();
+  upgrades?.voiceEnded();
 }
 
 function stopVoicePlayback() {
@@ -6009,6 +6030,7 @@ $('#resetButton').addEventListener('click', resetExperience);
 $('#importModelButton').addEventListener('click', () => $('#modelFileInput').click());
 $('#modelFileInput').addEventListener('change', (event) => {
   const files = [...(event.target.files || [])];
+  if (upgrades?.openFiles(files)) { event.target.value = ''; return; }
   const modelFile = files.find((file) => file.name.toLowerCase().endsWith('.glb'));
   const manifestFiles = files.filter((file) => file.name.toLowerCase().endsWith('.json'));
   if (manifestFiles.length > 1) showToast('Choose one GLB and one companion manifest.', true);
@@ -6039,6 +6061,8 @@ window.addEventListener('keydown', (event) => {
     if (!$('#projectOverlay').classList.contains('is-building')) closeProjectDialog();
     return;
   }
+  if (document.querySelector('dialog[open]')) return;
+  if (event.key === 'Escape' && upgrades?.learning()) { upgrades.closeLesson(); return; }
   if (event.key === 'Escape' && partDetailMode) { closePartView(); return; }
   if (event.key === 'Escape' && !$('#howPanel').classList.contains('hidden')) { showHowPanel(false); return; }
   if (!$('#projectOverlay').classList.contains('hidden')) return;
@@ -6050,6 +6074,7 @@ window.addEventListener('keydown', (event) => {
   if (event.key.toLowerCase() === 'h') setHologram();
   if (event.key.toLowerCase() === 'm') toggleSound();
   if (event.key.toLowerCase() === 'x') setXray();
+  if (event.key.toLowerCase() === 'l' && !projectAwaitingModel) $('#learnButton').click();
   if (event.key.toLowerCase() === 'r') recenterView();
   if (event.key === 'Escape') {
     if (handTracking) stopHandTracking(true);
@@ -6063,6 +6088,28 @@ document.addEventListener('visibilitychange', () => {
   if (voiceModeActive) stopVoiceMode();
   if (engineMotion) setMotion(false);
   if (window.speechSynthesis) window.speechSynthesis.cancel();
+});
+
+upgrades = installUpgrades({
+  components, geometryById, info: () => projectInfo,
+  moving: () => engineMotion, setMotion, explode: setExploded, closePart: closePartView, closeGuide: () => showHowPanel(false),
+  guideSteps: guideStepsForCurrentModel, guideIndex: () => guideStep, showStep: updateGuide,
+  speak: speakVoice, stopSpeaking: stopVoicePlayback, toast: showToast, status: updateStatus,
+  importModel, manifest: createObjectManifest, modelBlob: makeSavedModelBlob, download: downloadBlob, fileName: exportFilename,
+  /** A copy of the model without display effects, and its real size when that is known. */
+  cleanClone() {
+    const resume = upgrades?.pause();
+    const root = modelRoot.clone(true);
+    resume?.();
+    const effects = [];
+    root.traverse((object) => {
+      if (object.userData.isHologramPoint || object.userData.isHologramShell) effects.push(object);
+      else object.visible = true;
+    });
+    for (const object of effects) object.parent?.remove(object);
+    return root;
+  },
+  realScale(root) { restoreRealScale(root); return !!(projectInfo?.assembly && projectInfo.modelScale); },
 });
 
 projectInfo = null;

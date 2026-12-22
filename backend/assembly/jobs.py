@@ -12,14 +12,14 @@ import threading
 import time
 from pathlib import Path
 
-from . import anatomy, blueprints, layout, planner
+from . import anatomy, blueprints, checker, layout, planner
 from .research import collect, format_length, stem, terms
 
 ROOT = Path(__file__).resolve().parents[2]
 STORE = ROOT / ".cache" / "assemblies"
 CAD_PYTHON = ROOT / ".third_party" / "cad" / ".venv" / "bin" / "python"
 TEXTURES = ROOT / ".third_party" / "textures"
-REVISION = "assembly-v9"
+REVISION = "assembly-v10"
 KEEP = 24
 FILES = {"model.glb": "model/gltf-binary", "model.step": "application/step", "manifest.json": "application/json"}
 JOBS: dict[str, "Job"] = {}
@@ -281,7 +281,7 @@ def _plan_with_model(job: Job, research) -> dict:
 def build_cad(job: Job, work: Path) -> dict:
     job.report(1, 5, "Reading public articles and measurements")
     research = collect(job.name, job.description)
-    raw = blueprints.find_blueprint(job.name)
+    raw = by_hand = blueprints.find_blueprint(job.name)
     planned_by = "FORM blueprint" if raw else f"{job.model} (local)"
     if raw:
         job.report(1, 28, "Using FORM's part layout for this kind of object")
@@ -294,6 +294,8 @@ def build_cad(job: Job, work: Path) -> dict:
     job.parts = [part["name"] for part in parts]
     job.report(2, 58, "Checking parts and sizes against the sources")
 
+    corrected = [] if by_hand else checker.prepare(parts)
+    checker.remember(parts)
     measurement, body = _whole_size(job, research, parts)
     planned = planner.planned_overall(raw)
     if measurement:
@@ -306,9 +308,16 @@ def build_cad(job: Job, work: Path) -> dict:
         for part in parts:
             part.pop("adjusted", None)
             part.pop("conflicts", None)
+    if not by_hand:
+        checker.restore(parts)
     planner.ground_plan(parts, research)
     planner.apply_sourced_dimensions(parts)
-    layout.solve(parts)
+    layout.solve(parts, None if by_hand else checker.pack)
+    # Hand-written layouts overlap on purpose, such as a wheel inside its fork, so they are left alone.
+    layout_check = None if by_hand else checker.repair(parts)
+    if layout_check:
+        layout_check["corrected"] = corrected
+        job.report(2, 59, f"Checked the layout: {layout_check['found']} problems found, {layout_check['fixed']} fixed")
 
     report = _run_builder(job, "cad_builder.py", {"name": job.name, "parts": parts}, work, 60, 95)
     vectors = _explode(report, [part["name"] for part in parts])
@@ -322,7 +331,7 @@ def build_cad(job: Job, work: Path) -> dict:
     evidence = {
         "kind": "cad-assembly", "total": len(parts), "named_in_sources": sum(bool(part["evidence"]) for part in parts), "sized_from_sources": sum(bool(part["sourced_dimensions"]) for part in parts),
         "estimated": sum(not part["sourced_dimensions"] for part in parts), "watertight": sum(bool(report[part["name"]]["watertight"]) for part in parts), "planned_by": planned_by,
-        "overall": overall, "warnings": research.warnings,
+        "overall": overall, "warnings": research.warnings, "layout_check": layout_check,
     }
     note = (
         f"{evidence['named_in_sources']} of {len(parts)} parts are named in the cited sources and {evidence['sized_from_sources']} have at least one sourced size. "

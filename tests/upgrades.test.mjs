@@ -1,0 +1,99 @@
+// Checks for lessons, working animations and sharing. Run: node --test tests/upgrades.test.mjs
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer, request } from 'node:http';
+import { registerHooks } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { createSharing, lanAddress } from '../share.mjs';
+
+const vendor = new URL('../vendor/three/three.module.js', import.meta.url).href;
+registerHooks({ resolve: (name, context, next) => (name === 'three' ? { url: vendor, shortCircuit: true } : next(name, context)) });
+const THREE = await import('three');
+const { planMotions, spinAxis, splitCopies, surfaceCentre } = await import('../src/upgrades/mechanisms.js');
+const { buildQuiz, buildStory, clue, lessonParts } = await import('../src/upgrades/story.js');
+
+const part = (id, size, center = [0, 0, 0], description = '') => ({ id, name: id, size, center, description });
+
+test('wheels, shafts and blades turn around the right axis', () => {
+  assert.equal(spinAxis([0.2, 0.6, 0.6], 'Wheel'), 0);
+  assert.equal(spinAxis([1.4, 0.1, 0.1], 'Shaft'), 0);
+  assert.equal(spinAxis([1.73, 1.5, 0.1], 'Blades'), 2);
+});
+
+test('only parts that should move do, and one shaft line shares a speed', () => {
+  const motions = planMotions([
+    part('Fan case', [1, 1, 1]), part('Rotor', [0.3, 0.3, 0.8]), part('Shaft', [0.1, 0.1, 2]), part('Stator', [0.6, 0.6, 0.7]), part('Steering wheel', [0.4, 0.4, 0.1]),
+    part('Pistons', [0.1, 0.3, 0.1]), part('Small gear', [0.1, 0.1, 0.05], [1, 0, 0]), part('Heating element', [1, 0.1, 0.1]), part('Shaft bearing', [0.2, 0.2, 0.1]),
+  ]);
+  assert.deepEqual(motions.map((motion) => [motion.id, motion.kind]), [['Rotor', 'spin'], ['Shaft', 'spin'], ['Pistons', 'slide'], ['Small gear', 'spin'], ['Heating element', 'glow']]);
+  assert.equal(motions[0].speed, motions[1].speed);
+  assert.notEqual(motions[3].speed, motions[0].speed);
+});
+
+test('hearts beat, with the upper chambers first', () => {
+  const [atrium, ventricle] = planMotions([part('Cavity of left atrium', [1, 1, 1]), part('Cavity of left ventricle', [1, 1, 1])], true);
+  assert.equal(atrium.kind, 'beat');
+  assert.ok(atrium.phase < ventricle.phase);
+});
+
+test('four wheels in one mesh become four pieces that turn on their own axles', () => {
+  const wheel = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 24).rotateZ(Math.PI / 2).toNonIndexed();
+  const spots = [[-1, 0, -2], [1, 0, -2], [-1, 0, 2], [1, 0, 2]];
+  const merged = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(Float32Array.from(spots.flatMap((spot) => [...wheel.clone().translate(...spot).attributes.position.array])), 3));
+  const pieces = splitCopies(merged);
+  assert.equal(pieces.length, 4);
+  const centres = pieces.map((piece) => surfaceCentre(piece.geometry).toArray().map((value) => Math.round(value * 100) / 100 + 0));
+  assert.deepEqual(centres.sort(), spots.sort());
+  assert.equal(splitCopies(wheel).length, 1);
+});
+
+test('a story follows the action, and a clue does not give the answer away', () => {
+  const parts = [part('Battery pack', [1, 1, 1], undefined, 'Stores energy'), part('Trigger', [1, 1, 1], undefined, 'Controls speed'), part('Rotor', [1, 1, 1], undefined, 'Turns inside the stator'), part('Chuck', [1, 1, 1], undefined, 'The chuck grips the drill bit')];
+  const story = buildStory('Cordless drill', parts, [], false);
+  assert.deepEqual(story.slice(1).map((step) => step.parts[0]), ['Battery pack', 'Trigger', 'Rotor', 'Chuck']);
+  assert.ok(!/chuck/i.test(clue(parts[3])));
+  const quiz = buildQuiz(lessonParts(parts, story), () => 0.5);
+  assert.equal(new Set(quiz.map((question) => question.id)).size, 4);
+});
+
+const store = mkdtempSync(join(tmpdir(), 'form-share-'));
+const sharing = createSharing({ root: fileURLToPath(new URL('..', import.meta.url)), store, port: 0 });
+const control = createServer((incoming, response) => sharing.control(incoming, response, new URL(incoming.url, 'http://x').pathname)).listen(0, '127.0.0.1');
+await new Promise((ready) => { control.once('listening', ready); });
+after(() => { sharing.stop(); control.closeAllConnections(); control.close(); rmSync(store, { recursive: true, force: true }); });
+
+const send = (port, path, { method = 'GET', body, headers = {} } = {}) => new Promise((done, fail) => {
+  const outgoing = request({ hostname: '127.0.0.1', port, path, method, headers }, (response) => {
+    let text = '';
+    response.on('data', (chunk) => { text += chunk; });
+    response.on('end', () => done({ status: response.statusCode, text, headers: response.headers }));
+  }).on('error', fail);
+  outgoing.end(body);
+});
+
+test('a shared model is reachable by its link only, until sharing stops', { skip: !lanAddress() && 'needs a local network' }, async () => {
+  const port = control.address().port;
+  const { id } = JSON.parse((await send(port, '/form/share', { method: 'POST' })).text);
+  assert.equal((await send(port, `/form/share/${id}/publish`, { method: 'POST' })).status, 400);
+  await send(port, `/form/share/${id}/model.glb`, { method: 'PUT', body: 'glTF-bytes' });
+  await send(port, `/form/share/${id}/manifest.json`, { method: 'PUT', body: '{}' });
+  assert.equal((await send(port, `/form/share/${id}/evil.html`, { method: 'PUT', body: 'x' })).status, 405);
+  const url = new URL(JSON.parse((await send(port, `/form/share/${id}/publish`, { method: 'POST' })).text).url);
+  assert.equal((await send(url.port, url.pathname)).status, 200);
+  assert.equal((await send(url.port, `${url.pathname}model.glb`)).text, 'glTF-bytes');
+  const range = await send(url.port, `${url.pathname}model.glb`, { headers: { range: 'bytes=0-3' } });
+  assert.deepEqual([range.status, range.text, range.headers['content-range']], [206, 'glTF', 'bytes 0-3/10']);
+  for (const path of ['/', '/.env', '/server.mjs', '/src/main.js', '/form/share', '/api/health', `/m/${'A'.repeat(22)}/`, '/viewer/../server.mjs', '/viewer/%2e%2e/.env.example', '/vendor/three/..%2f..%2fserver.mjs']) assert.equal((await send(url.port, path)).status, 404, path);
+  assert.equal((await send(url.port, '/form/share', { method: 'POST' })).status, 405);
+  await send(port, '/form/share', { method: 'DELETE' });
+  await assert.rejects(send(url.port, url.pathname));
+});
+
+test('other websites cannot start sharing', async () => {
+  const port = control.address().port;
+  assert.equal((await send(port, '/form/share', { method: 'POST', headers: { origin: 'https://example.org' } })).status, 403);
+  assert.equal((await send(port, '/form/share', { method: 'POST', headers: { host: 'example.org' } })).status, 403);
+});

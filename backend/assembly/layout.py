@@ -110,7 +110,7 @@ def _fit_row(part: dict, span: list[float], free_axes: list[int]) -> None:
         _shrink(part, [value * factor for value in part["size"]], f"{part['count']} copies had to fit side by side")
 
 
-def solve(parts: list[dict]) -> None:
+def solve(parts: list[dict], pack=None) -> None:
     """Give every part positions, hollow housings and openings. Parts must refer to earlier parts."""
     by_name = {part["name"]: part for part in parts}
     inside: dict[str, list[dict]] = {}
@@ -145,7 +145,7 @@ def solve(parts: list[dict]) -> None:
             part["positions"] = _copies(part, None, [0.0, size[1] / 2, 0.0], [value * part["count"] * 1.2 for value in size], 1)
         elif part["place"] == "inside":
             if not part["positions"]:
-                _pack(target, inside[target["name"]])
+                (pack or _pack)(target, inside[target["name"]])
         elif part["place"] in {"around", "through"}:
             _coaxial(part, target)
         else:
