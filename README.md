@@ -2,27 +2,42 @@
 
 A dual-mode 3D object explorer with a simple create flow, searchable parts, hand gestures, object sound, and portable study exports.
 
-## Run locally
+## Install the app
+
+FORM runs as an app on Apple silicon Macs and 64-bit Windows computers. Download the `.dmg` (Mac) or `.exe` (Windows) from this repository's **Releases** page when one is published there, or [build it yourself](#build-the-desktop-apps).
+
+- **Mac:** open the `.dmg` and drag FORM to Applications. The app has no Apple developer signature, so macOS blocks it the first time. Open **System Settings → Privacy & Security** and press **Open Anyway**.
+- **Windows:** run the `.exe`. It has no paid signature either, so SmartScreen may warn you. Choose **More info → Run anyway**.
+
+The first start downloads the 3D tools, about 1 GB. The local AI models are a separate choice of about 11 GB and need the free app [Ollama](https://ollama.com/download). Without them, FORM can still build its ready-made objects and human anatomy.
+
+The app does everything the browser version does, except voice commands and spoken questions: these need the speech service in Chrome or Edge. Choose **Help → Open in browser** to use them. The app and the browser version keep separate **Saved models**; use **Export GLB** to move one.
+
+Everything FORM downloads or saves is in one folder: `~/Library/Application Support/FORM` on a Mac and `%LOCALAPPDATA%\FORM` on Windows. Removing the app leaves that folder, so delete it too if you want the space back.
+
+## Run from the source code
+
+You need [Node.js](https://nodejs.org) 22 or later, and [uv](https://docs.astral.sh/uv/) or Python 3.11.
 
 ```sh
 npm install
+npm run setup
 npm run dev
 ```
 
-One-time backend setup: install the Python dependencies and make sure the local Ollama service is running with the configured model:
+Open `http://127.0.0.1:4173`. The Python backend starts by itself. `npm run setup` installs the Python packages, the separate-part builder, the anatomy library, and the textures (about 1 GB). It skips what is already there, so it is safe to run again.
+
+To plan new objects, write lessons, and answer questions, install [Ollama](https://ollama.com/download) and download the models with `npm run setup -- --models`. Text research and part questions use `llama3:latest`; reference-photo analysis uses `qwen3-vl:8b`. Object research adds public reference links from Wikimedia’s open MediaWiki search API. These paths use no cloud API credits. Generated concept images and natural speech still use Gemini when you explicitly request them. To add keys or choose other installed models, copy `.env.example` to `.env` and edit it.
+
+### Build the desktop apps
 
 ```sh
-python3 -m pip install -r backend/requirements.txt
-cp .env.example .env
+cd desktop
+npm install
+npm run build
 ```
 
-Then start the app with `npm run dev` and open `http://127.0.0.1:4173`. It starts the Python backend automatically. Text research and part questions use local Ollama with `llama3:latest`; reference-photo analysis uses `qwen3-vl:8b`. Object research adds public reference links from Wikimedia’s open MediaWiki search API. These paths use no cloud API credits. Generated concept images and natural speech still use Gemini when you explicitly request them. Set `OLLAMA_MODEL` or `OLLAMA_VISION_MODEL` to another installed local model if needed.
-
-Install the separate-part builder once (about 700 MB, needs Python 3.11), then restart FORM:
-
-```sh
-bash tools/setup_assembly.sh
-```
+The installer appears in `desktop/dist`. Build the Mac app on a Mac and the Windows app on Windows. The app includes every file that Git tracks, so new features need no extra packaging work. If a feature needs a download, add a step to `STEPS` in `tools/setup.mjs`. The icons are `brand/form.icns` and `brand/form.ico`. `npm run smoke -- <path to the built app>` sets up a fresh copy and builds two models with it.
 
 ## Blender, sounds, and Hunyuan3D
 
@@ -189,5 +204,6 @@ This license covers FORM’s own code. Third-party parts keep their own licenses
 - **Sculta** (GPL-3.0-or-later) is loaded directly by FORM, so FORM uses the same license.
 - **three.js** (MIT) is included in `vendor/three` with [its license](vendor/three/LICENSE).
 - **MediaPipe** (Apache-2.0) runs hand tracking and is downloaded when gesture mode starts.
+- **Electron** (MIT) and **uv** (MIT or Apache-2.0) are part of the desktop apps.
 - **Hunyuan3D** is an optional separate download under Tencent’s own license. It is not part of FORM and is not covered by the GPL.
 - **BodyParts3D**: “BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International”. Keep this credit with any anatomy model you share.

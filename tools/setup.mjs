@@ -1,0 +1,177 @@
+// Installs everything FORM needs beside Node.js, on macOS, Windows, and Linux. Safe to run again:
+// finished steps are skipped. The desktop app runs this same file, so a new feature that needs a
+// download only has to add a step to STEPS.
+//
+//   node tools/setup.mjs            install what is missing
+//   node tools/setup.mjs --models   also download the local AI models through Ollama
+//   node tools/setup.mjs --check    exit with 1 if something required is missing
+//   --json                          print progress as one JSON object per line
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const windows = process.platform === 'win32';
+const flags = new Set(process.argv.slice(2));
+const PYTHON_VERSION = '3.11';
+const ATLAS_COMMIT = '1c38bf35c254a891200d3cedecfd57abebe83d8d';
+const OLLAMA = 'http://127.0.0.1:11434';
+const thirdParty = join(root, '.third_party');
+
+export const pythonIn = (folder) => join(folder, windows ? 'Scripts/python.exe' : 'bin/python');
+const environments = {
+  backend: { folder: join(root, '.venv'), list: join(root, 'backend', 'requirements.txt') },
+  cad: { folder: join(thirdParty, 'cad', '.venv'), list: join(root, 'tools', 'requirements-cad.txt') },
+};
+
+// Each step has a `ready` check and an `install`. Required steps stop setup when they fail.
+const STEPS = [
+  { id: 'backend', label: 'FORM engine', required: true, ready: () => environmentReady(environments.backend), install: (say) => installEnvironment(environments.backend, say) },
+  { id: 'cad', label: '3D part builder', required: true, ready: () => environmentReady(environments.cad), install: (say) => installEnvironment(environments.cad, say) },
+  { id: 'anatomy', label: 'Human anatomy (BodyParts3D)', ready: () => existsSync(join(thirdParty, 'human-atlas', 'public', 'models', 'atlas.json')), install: installAnatomy },
+  { id: 'textures', label: 'Surface textures (ambientCG)', ready: () => existsSync(join(thirdParty, 'textures', 'steel', 'color.jpg')), install: (say) => run(pythonIn(environments.cad.folder), [join(root, 'tools', 'fetch_textures.py'), join(thirdParty, 'textures')], say) },
+];
+if (flags.has('--models')) {
+  for (const model of modelNames()) STEPS.push({ id: `model:${model}`, label: `AI model ${model}`, ready: () => modelReady(model), install: (say) => pullModel(model, say) });
+}
+
+function run(command, args, say = () => {}) {
+  return new Promise((done, fail) => {
+    const child = spawn(command, args, { cwd: root, env: { ...process.env, PYTHONUTF8: '1' }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const last = [];
+    for (const stream of [child.stdout, child.stderr]) {
+      createInterface({ input: stream }).on('line', (line) => {
+        if (!line.trim()) return;
+        last.push(line.trim());
+        if (last.length > 12) last.shift();
+        say(line.trim());
+      });
+    }
+    child.once('error', fail);
+    child.once('close', (code) => (code ? fail(new Error(last.join('\n') || `${command} stopped with code ${code}`)) : done()));
+  });
+}
+const works = (command, args) => run(command, args).then(() => true, () => false);
+
+// The stamp holds a hash of the package list, so an update that changes the list installs again.
+const stampOf = ({ list }) => createHash('sha256').update(readFileSync(list, 'utf8').replace(/\r/g, '')).digest('hex');
+const stampFile = ({ folder }) => join(folder, '.form-installed');
+function environmentReady(environment) {
+  return existsSync(pythonIn(environment.folder)) && existsSync(stampFile(environment)) && readFileSync(stampFile(environment), 'utf8') === stampOf(environment);
+}
+async function installEnvironment(environment, say) {
+  const { folder, list } = environment;
+  const python = pythonIn(folder);
+  const uv = process.env.FORM_UV || 'uv';
+  const hasUv = await works(uv, ['--version']);
+  mkdirSync(dirname(folder), { recursive: true });
+  if (!await works(python, ['-c', 'pass'])) {
+    rmSync(folder, { recursive: true, force: true });
+    if (hasUv) await run(uv, ['venv', '--python', PYTHON_VERSION, folder], say);
+    else {
+      const [command, ...first] = process.env.FORM_PYTHON ? [process.env.FORM_PYTHON] : windows ? ['py', `-${PYTHON_VERSION}`] : [`python${PYTHON_VERSION}`];
+      if (!await works(command, [...first, '--version'])) throw new Error(`Install uv (https://docs.astral.sh/uv) or Python ${PYTHON_VERSION}, then run setup again.`);
+      await run(command, [...first, '-m', 'venv', folder], say);
+    }
+  }
+  if (hasUv) await run(uv, ['pip', 'install', '-p', python, '-r', list], say);
+  else {
+    await run(python, ['-m', 'ensurepip', '--upgrade'], say);
+    await run(python, ['-m', 'pip', 'install', '-r', list], say);
+  }
+  writeFileSync(stampFile(environment), stampOf(environment));
+}
+
+async function download(url, target, say) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Download failed (${response.status}): ${url}`);
+  let total = 0;
+  const count = new Transform({ transform(chunk, _, next) { total += chunk.length; say(`${Math.round(total / 1e6)} MB downloaded`); next(null, chunk); } });
+  await pipeline(Readable.fromWeb(response.body), count, createWriteStream(target));
+}
+async function installAnatomy(say) {
+  const work = join(thirdParty, 'human-atlas.partial');
+  rmSync(work, { recursive: true, force: true });
+  mkdirSync(work, { recursive: true });
+  const archive = join(work, 'atlas.tar.gz');
+  await download(`https://codeload.github.com/ashemag/human-atlas/tar.gz/${ATLAS_COMMIT}`, archive, say);
+  // Windows has its own tar. A different one earlier in PATH may read C: as a computer name.
+  const tar = windows ? join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+  await run(tar, ['-xzf', archive, '-C', work], say);
+  const target = join(thirdParty, 'human-atlas');
+  rmSync(target, { recursive: true, force: true });
+  renameSync(join(work, `human-atlas-${ATLAS_COMMIT}`), target);
+  rmSync(work, { recursive: true, force: true });
+}
+
+// Uses the same settings and defaults as backend/app.py.
+function modelNames() {
+  const file = join(root, '.env');
+  const saved = existsSync(file) ? Object.fromEntries([...readFileSync(file, 'utf8').matchAll(/^\s*(OLLAMA_\w+)\s*=\s*"?([^"\r\n#]*)/gm)].map((match) => [match[1], match[2].trim()])) : {};
+  const setting = (name, fallback) => process.env[name] || saved[name] || fallback;
+  const vision = setting('OLLAMA_VISION_MODEL', 'qwen3-vl:8b');
+  return [...new Set([setting('OLLAMA_MODEL', 'llama3:latest'), vision, setting('OLLAMA_PLANNER_MODEL', vision)])];
+}
+async function modelReady(model) {
+  try {
+    const { models = [] } = await (await fetch(`${OLLAMA}/api/tags`, { signal: AbortSignal.timeout(2500) })).json();
+    return models.some((item) => item.name === model || item.model === model);
+  } catch (error) { return false; }
+}
+async function pullModel(model, say) {
+  let response;
+  try { response = await fetch(`${OLLAMA}/api/pull`, { method: 'POST', body: JSON.stringify({ model }) }); }
+  catch (error) { throw new Error('Ollama is not running. Install it from https://ollama.com/download, open it, then run setup again.'); }
+  if (!response.ok) throw new Error(`Ollama could not download ${model} (${response.status}).`);
+  let finished = false;
+  for await (const line of createInterface({ input: Readable.fromWeb(response.body) })) {
+    if (!line.trim()) continue;
+    const event = JSON.parse(line);
+    if (event.error) throw new Error(event.error);
+    finished = event.status === 'success';
+    say(event.total ? `${((event.completed || 0) / 1e9).toFixed(1)} of ${(event.total / 1e9).toFixed(1)} GB` : event.status, event.total ? (event.completed || 0) / event.total : undefined);
+  }
+  if (!finished) throw new Error(`The download of ${model} stopped early. Run setup again to continue it.`);
+}
+
+let shown = '';
+function report(event) {
+  if (flags.has('--json')) { process.stdout.write(`${JSON.stringify(event)}\n`); return; }
+  const line = event.state === 'working' ? '' : `${event.label}: ${event.state}${event.detail ? ` (${event.detail})` : ''}`;
+  if (line && line !== shown) console.log(line);
+  shown = line || shown;
+}
+
+async function main() {
+  if (flags.has('--check')) {
+    for (const step of STEPS) if (step.required && !await step.ready()) return 1;
+    return 0;
+  }
+  let failed = 0;
+  for (const step of STEPS) {
+    const { id, label, required = false } = step;
+    if (await step.ready()) { report({ id, label, state: 'ready' }); continue; }
+    report({ id, label, state: 'installing' });
+    let last = 0;
+    const say = (detail, part) => {
+      if (Date.now() - last < 200) return;
+      last = Date.now();
+      report({ id, label, state: 'working', detail: String(detail).slice(0, 200), part });
+    };
+    try { await step.install(say); report({ id, label, state: 'ready' }); }
+    catch (error) {
+      report({ id, label, state: 'failed', required, detail: error.message.slice(-1200) });
+      if (required) return 1;
+      failed++;
+    }
+  }
+  if (!flags.has('--json')) console.log(failed ? 'FORM will run without the parts that failed. Run setup again to retry them.' : 'FORM is ready. Start it with npm run dev.');
+  return 0;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main();

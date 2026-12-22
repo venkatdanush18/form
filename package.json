@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "node server.mjs",
     "start": "node server.mjs",
+    "setup": "node tools/setup.mjs",
     "test": "node --test tests/server.test.mjs tests/upgrades.test.mjs tests/teacher.test.mjs tests/making.test.mjs"
   },
   "dependencies": {

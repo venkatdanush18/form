@@ -30,13 +30,14 @@ async function startBackendIfNeeded() {
   const pythonArgs = process.platform === 'win32' && pythonCommand === 'py' ? ['-3', '-m', 'uvicorn'] : ['-m', 'uvicorn'];
   pythonArgs.push('backend.app:app', '--host', '127.0.0.1', '--port', String(backendPort));
   try {
-    backendProcess = spawn(pythonCommand, pythonArgs, { cwd: root, env: process.env, stdio: 'inherit' });
+    backendProcess = spawn(pythonCommand, pythonArgs, { cwd: root, env: process.env, stdio: 'inherit', windowsHide: true });
   } catch (error) {
     console.warn('Could not start the FORM backend. Install backend/requirements.txt first.');
     return false;
   }
   backendProcess.on('error', () => console.warn('Python backend could not start. Install backend/requirements.txt first.'));
-  for (let attempt = 0; attempt < 40; attempt++) {
+  // The first start after an install can take a minute while Python and virus scanners read the new files.
+  for (let attempt = 0; attempt < 450; attempt++) {
     if (await backendIsReady()) {
       console.log(`FORM backend started on port ${backendPort}`);
       return true;
@@ -134,3 +135,5 @@ function shutdown() {
 }
 process.once('SIGINT', shutdown);
 process.once('SIGTERM', shutdown);
+// The desktop app starts this file with a message channel. When the app closes or crashes, stop too.
+process.once('disconnect', shutdown);

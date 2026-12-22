@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Set up FORM</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; padding: 36px 40px 28px; display: flex; flex-direction: column; color: #f5f7fb; background: radial-gradient(70vw 60vh at 0 0, rgb(52 126 204 / .6), transparent 70%), radial-gradient(70vw 60vh at 100% 100%, rgb(34 142 150 / .55), transparent 72%), #101a2e; font: 15px/1.5 -apple-system, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; user-select: none; }
+  h1 { margin: 0 0 6px; font-size: 26px; }
+  p { margin: 0 0 14px; color: #d3dae6; }
+  .panel { padding: 16px 18px; border: 1px solid rgb(255 255 255 / .2); border-radius: 20px; background: rgb(52 70 108 / .45); margin-bottom: 14px; }
+  label { display: flex; gap: 10px; align-items: flex-start; }
+  label small, .step small { display: block; color: #b4bfd0; font-size: 13px; }
+  .step { display: flex; gap: 12px; padding: 5px 0; min-width: 0; }
+  .step > b { width: 18px; text-align: center; }
+  .step > span { min-width: 0; flex: 1; }
+  .step small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .step.failed small { white-space: pre-wrap; user-select: text; color: #ffc9b8; max-height: 110px; overflow: auto; }
+  #steps:empty { display: none; }
+  footer { margin-top: auto; display: flex; gap: 10px; justify-content: flex-end; align-items: center; }
+  footer p { margin: 0 auto 0 0; font-size: 13px; }
+  button { font: inherit; color: inherit; padding: 9px 20px; border-radius: 99px; border: 1px solid rgb(140 200 255 / .6); background: rgb(64 156 255 / .4); }
+  button:hover { background: rgb(64 156 255 / .6); } button:disabled { opacity: .5; }
+  button:focus-visible, input:focus-visible { outline: 2px solid #cfe8ff; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+</style>
+<h1 id="title">Set up FORM</h1>
+<p id="intro">FORM builds and explains 3D models on this computer. It needs to download its 3D tools once, about 1 GB. This can take several minutes.</p>
+<div class="panel" id="choices">
+  <label><input type="checkbox" id="models"><span>Also download the local AI models<small>About 11 GB. They plan new objects, write lessons, and answer questions. Without them, FORM can still build its ready-made objects and human anatomy.</small></span></label>
+  <p id="needsOllama" hidden style="margin:12px 0 0 27px">The AI models run in Ollama, a free app. <button id="getOllama" style="padding:4px 14px">Get Ollama</button></p>
+</div>
+<div class="panel" id="steps" role="status" aria-live="polite"></div>
+<footer><p id="note"></p><button id="go">Set up</button></footer>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const rows = new Map();
+  let finished = false;
+  function show({ id, label, state, detail = '', part }) {
+    if (!rows.has(id)) {
+      const row = document.createElement('div');
+      row.append(document.createElement('b'), document.createElement('span'));
+      row.lastChild.append(label, document.createElement('small'));
+      $('steps').append(row); rows.set(id, row);
+    }
+    const row = rows.get(id);
+    row.className = `step ${state}`;
+    row.firstChild.textContent = { ready: '✓', failed: '!' }[state] || '…';
+    row.querySelector('small').textContent = part === undefined ? detail : `${Math.floor(part * 100)}% · ${detail}`;
+  }
+  async function start() {
+    $('go').disabled = true; $('choices').hidden = true; $('note').textContent = 'Keep this window open.';
+    const result = await formSetup.start($('models').checked);
+    $('go').disabled = false;
+    if (!result.ok) { $('note').textContent = 'Setup stopped. Check your internet connection, then try again.'; $('go').textContent = 'Try again'; if (result.problem) show({ id: 'problem', label: 'Problem', state: 'failed', detail: result.problem }); return; }
+    finished = true; $('go').textContent = 'Open FORM'; $('note').textContent = result.note || 'FORM is ready.';
+    if (automatic && !result.note) open();
+  }
+  function open() { $('go').disabled = true; $('note').textContent = 'Opening FORM…'; formSetup.open(); }
+  let automatic = false;
+  formSetup.onEvent(show);
+  $('go').addEventListener('click', () => (finished ? open() : start()));
+  $('getOllama').addEventListener('click', () => formSetup.getOllama());
+  async function refresh() {
+    const state = await formSetup.state();
+    automatic = state.automatic;
+    $('needsOllama').hidden = state.ollama; $('models').disabled = !state.ollama;
+    if (!state.ollama) $('models').checked = false;
+    if (state.space && state.space.free < state.space.needed) $('note').textContent = `Only ${(state.space.free / 1e9).toFixed(1)} GB is free on this disk. FORM needs about 3 GB during setup.`;
+    return state;
+  }
+  refresh().then(() => {
+    if (automatic) { $('title').textContent = 'Updating FORM'; $('intro').textContent = 'FORM is checking what this version needs.'; start(); }
+  });
+  addEventListener('focus', () => { if (!$('choices').hidden) refresh(); });
+</script>
+</html>
