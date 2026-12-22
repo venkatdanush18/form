@@ -1455,10 +1455,14 @@ async function checkGenerationEngines() {
       researchReady: !!data.configured,
       provider: data.provider || 'Text provider',
       hunyuanReady: !!data.image_to_3d?.ready,
+      freesound: !!data.freesound_configured,
       hunyuanMessage: data.image_to_3d?.message || 'Hunyuan3D is not configured.',
       hunyuanWorkerReady: !!data.image_to_3d?.worker_ready,
       assembly: data.assembly || null,
     };
+    // Tools that need a separate set-up or key are shown only once that is there.
+    $('#imageShapeButton').hidden = !generationEngineState.hunyuanReady;
+    $('#openSoundSearchButton').hidden = !generationEngineState.freesound;
     if (data.assembly?.ready) {
       title.textContent = data.assembly.planner_ready ? 'Separate-part builder ready' : 'Ready for built-in objects and anatomy';
       copy.textContent = data.assembly.planner_ready ? data.assembly.message : `Start Ollama with ${data.assembly.planner_model} to plan other objects.`;
@@ -5187,86 +5191,6 @@ function toggleClipRecording() {
   }
 }
 
-function askPartByVoice() {
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Recognition) { showToast('Voice questions are not supported in this browser.', true); return; }
-  if (activeQuestionRecognizer) {
-    activeQuestionRecognizer.stop();
-    activeQuestionRecognizer = null;
-    $('#askPartButton span').textContent = 'Ask about this part';
-    return;
-  }
-  const part = components.find((item) => item.id === selectedId);
-  if (!part) { showToast('Select a part before asking a question.', true); return; }
-  const recognition = new Recognition();
-  recognition.lang = navigator.language || 'en-US';
-  recognition.continuous = false;
-  recognition.interimResults = false;
-  activeQuestionRecognizer = recognition;
-  $('#askPartButton span').textContent = 'Listening… tap to cancel';
-  $('#partAnswer').textContent = 'Ask a question about ' + part.name + '.';
-  $('#partAnswer').classList.remove('hidden');
-  recognition.onresult = async (event) => {
-    const question = event.results?.[0]?.[0]?.transcript?.trim();
-    if (!question) return;
-    const button = $('#askPartButton');
-    button.disabled = true;
-    button.querySelector('span').textContent = 'Researching…';
-    $('#partAnswer').textContent = `Question: “${question}” · checking sources…`;
-    const questionController = new AbortController();
-    activeQuestionController = questionController;
-    try {
-      const response = await fetch('/api/ask', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        signal: questionController.signal,
-        body: JSON.stringify({
-          object_name: projectInfo?.name || modelRoot.name,
-          object_summary: projectAnalysis?.summary || projectInfo?.notes || '',
-          part_name: part.name,
-          part_description: part.description || '',
-          question,
-        }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.detail || 'Could not get an answer.');
-      const paragraph = document.createElement('span');
-      paragraph.textContent = data.answer;
-      const answer = $('#partAnswer');
-      answer.replaceChildren(paragraph);
-      if (data.limitations?.length) {
-        const note = document.createElement('small');
-        note.textContent = data.limitations.join(' · ');
-        answer.append(note);
-      }
-      for (const source of data.sources || []) {
-        const sourceUrl = safeSourceUrl(source.url);
-        if (!sourceUrl) continue;
-        const link = document.createElement('a');
-        link.href = sourceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = source.title;
-        answer.append(link);
-      }
-      speakVoice(data.answer);
-    } catch (error) {
-      if (error.name !== 'AbortError') $('#partAnswer').textContent = error.message || 'Could not answer this question.';
-    } finally {
-      if (activeQuestionController === questionController) activeQuestionController = null;
-      button.disabled = false;
-      button.querySelector('span').textContent = 'Ask about this part';
-    }
-  };
-  recognition.onerror = (event) => {
-    $('#partAnswer').textContent = event.error === 'not-allowed' ? 'Microphone permission was denied.' : 'I could not hear that. Try again in a quieter place.';
-    $('#partAnswer').classList.remove('hidden');
-  };
-  recognition.onend = () => {
-    if (activeQuestionRecognizer !== recognition) return;
-    activeQuestionRecognizer = null;
-    if ($('#askPartButton').querySelector('span').textContent.startsWith('Listening')) $('#askPartButton').querySelector('span').textContent = 'Ask about this part';
-  };
-  try { recognition.start(); }
-  catch (error) { activeQuestionRecognizer = null; $('#askPartButton span').textContent = 'Ask about this part'; showToast('Could not start voice recognition.', true); }
-}
-
 function stopPartQuestion() {
   if (activeQuestionRecognizer) {
     const recognition = activeQuestionRecognizer;
@@ -5770,7 +5694,7 @@ $('#screenshotButton').addEventListener('click', captureScreenshot);
 $('#recordClipButton').addEventListener('click', toggleClipRecording);
 $('#explainerVideoButton').addEventListener('click', createExplainerVideo);
 $('#exportResearchSheetButton').addEventListener('click', exportResearchSheet);
-$('#askPartButton').addEventListener('click', askPartByVoice);
+$('#askPartButton').addEventListener('click', () => doubts.show());
 $('#sidebarCreateButton').addEventListener('click', openProjectDialog);
 $('#sidebarPartsButton').addEventListener('click', () => $('#partsButton').click());
 $('#sidebarGestureButton').addEventListener('click', () => $('#gestureButton').click());

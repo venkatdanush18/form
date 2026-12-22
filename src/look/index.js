@@ -47,7 +47,9 @@ export function installLook(app) {
   // ---- The ring
   const ring = make('<div class="look-ring" role="toolbar" aria-label="Tools"></div>');
   stage.append(ring);
-  const discs = RING.map($).filter(Boolean);
+  const canHear = !!(window.SpeechRecognition || window.webkitSpeechRecognition); // the Mac and Windows apps have no speech recognition yet
+  $('voiceModeButton').hidden = !canHear;
+  const discs = RING.map($).filter((button) => button && !button.hidden);
   for (const button of discs) {
     button.classList.remove('primary', 'top-button', 'guide-button');
     button.classList.add('control-button', 'look-disc');
@@ -64,6 +66,8 @@ export function installLook(app) {
   // Buttons that do not help yet stay out of sight. Remove a line here when its feature works.
   $('explainerVideoButton').hidden = true; // the narration it needs times out; the new video maker replaces it
   $('generateReferenceImageButton').hidden = true; // uses a paid image service, and FORM should cost nothing
+  $('localFallbackButton').hidden = document.querySelector('.local-preview-note').hidden = true; // a rougher copy of Parts diagram
+  $('xrayButton').hidden = true; // does the same as See-through under Inside; the X key still works
   $('checkHunyuanButton').hidden = true; // does the same as Check, just above it
   const video = $('explainerVideoButton').querySelector('span');
   const shorten = () => { if (video.textContent === 'Make explainer video') video.textContent = 'Make video'; };
