@@ -28,7 +28,7 @@ SURFACE = re.compile(r"plastic|metal|steel|chrome|iron|rubber|glass|wood|leather
 SPINS = re.compile(r"\bwind ?(?:turbine|mill|generator)|\bfan\b", re.I)
 BLADES = re.compile(r"blade|rotor|propell|impeller", re.I)
 NAMING_SECONDS = 75  # part names are helpful, but never worth a stalled build
-REVISION = "assembly-v26"
+REVISION = "assembly-v27"
 EARLIER_REVISIONS = ("assembly-v11", "assembly-v10")  # their plans are still good, and only the solids are drawn again
 KEEP = 40
 FILES = {"model.glb": "model/gltf-binary", "model.step": "application/step", "manifest.json": "application/json"}
@@ -227,7 +227,11 @@ def _find(job: Job, work: Path, title: str, about: str) -> tuple[list[dict], str
     exact = realmodels.spelling(job.name)
     tried: list[tuple[str, bool]] = [(exact, True)]
 
+    likeness = realmodels.words(kinds.likeness_of(exact))
+
     def add(names: list[tuple[str, bool]]) -> None:
+        if likeness:  # an unrelated statue would show somebody else
+            names = [(text, same) for text, same in names if set(likeness) <= set(realmodels.words(text))]
         known = {" ".join(realmodels.words(text)) for text, _ in tried}
         for text, same in names:
             key = " ".join(realmodels.words(text))
@@ -243,7 +247,7 @@ def _find(job: Job, work: Path, title: str, about: str) -> tuple[list[dict], str
         page, corrected = kinds.find_article(job.name)
         if page and (corrected or realmodels.names_the_same(job.name, page["title"])):
             photo = realmodels.photo(page, work)
-            job.place = bool(page.get("coordinates"))
+            job.place = bool(page.get("coordinates")) or bool(likeness)
             if corrected:
                 add([(re.sub(r"\s*\(.*?\)", "", page["title"]), True)])
     except Exception:  # without it the choice rests on the titles and pictures alone

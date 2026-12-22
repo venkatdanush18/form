@@ -11,6 +11,7 @@ import { isGuess, isUnknown } from '../teacher/names.js';
 // when the shape says so: alike, flat, in one plane and around one hub.
 const FIXED = /\b(?:stand|guard|cage|grill|grille|frame|legs?|arms?|housing|case|casing|body|base|roof|doors?|windows?|pillar|tower|mount|bracket|pipe|rod|tail|fins?|skids?|panel|seat|floor|cover|shroud|duct|cable|wire|cord|switch|chains?|lamp|light|bulb|shade|glass)s?(?: \d+)?$/i;
 
+const ROLLING = /\b(?:car|cab|taxi|truck|lorry|van|bus|jeep|suv|vehicle|rover|tractor|loader|dozer|digger|jcb|bike|scooter|moped|rickshaw|tuk|cart|kart|trolley|tram|train|wagon|carriage|chariot|buggy|ambulance|limousine|trailer|roller|mower|cannon|bogie)s?\b/i;
 const GLOW = { heat: 0xff5a1c, light: 0xffe2a8, charge: 0x2fbf71 };
 
 /** Split a mesh into its separate copies (four wheels in one mesh become four pieces). */
@@ -171,7 +172,10 @@ export class Mechanism {
       moving.set(piece.id, motion);
     };
     if (rolls) {
-      const wheels = findWheels(pieces, whole.min.y, height), widest = Math.max(0, ...wheels.map(([wheel]) => wheel.shape.radius));
+      let wheels = findWheels(pieces, whole.min.y, height);
+      // A camera lens is as round as a wheel. When FORM does not know that a thing rolls, its name or a part's name has to say so.
+      if (!machine.known && !ROLLING.test(this.app.info()?.name || '') && !this.app.components.some(wheelish)) wheels = [];
+      const widest = Math.max(0, ...wheels.map(([wheel]) => wheel.shape.radius));
       const named = this.motions.find((motion) => motion.kind === 'spin' && wheelish(this.app.components.find((part) => part.id === motion.id)));
       // Every wheel rolls over the same ground, so the shapes set the speeds, also for wheels with a name.
       const replaced = new Set(wheels.flat().filter((piece) => busy.has(piece.id) && wheelish(piece.part)).map((piece) => piece.id));

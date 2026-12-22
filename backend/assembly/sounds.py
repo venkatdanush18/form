@@ -14,7 +14,7 @@ from . import kinds, research
 COMMONS = "https://commons.wikimedia.org/w/api.php"
 DETAILS = {"action": "query", "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata", "iiextmetadatafilter": "LicenseShortName|LicenseUrl|Artist"}
 # Spoken words, songs and whole articles read aloud are not the sound an object makes.
-SPEECH = re.compile(r"LL-Q|pronunc|\bspoken\b|\bsong\b|\banthem\b|interview|podcast|speech|\blecture\b|\bis for\b|\balphabet\b|audio ?book|librivox|\bpoem\b|\bread by\b|\barticle\b|\((?:AmE|BrE|US|UK|AU)\)|^(?:File:)?(?:[A-Z][a-z]{1,2}-|En-)[a-z]{2}?-?", re.I)
+SPEECH = re.compile(r"LL-Q|pronunc|\bspoken\b|\bsong\b|\banthem\b|interview|podcast|speech|\blecture\b|\bis for\b|\balphabet\b|audio ?book|librivox|\bpoem\b|ISRC|postponed|briefing|commentary|announce|conference|\bremarks\b|\bnews\b|\bmusic\b|\bmarch\b|\bread by\b|\barticle\b|\((?:AmE|BrE|US|UK|AU)\)|^(?:File:)?(?:[A-Z][a-z]{1,2}-|En-)[a-z]{2}?-?", re.I)
 OPEN = re.compile(r"^(?:public domain|cc0|cc by(?:-sa)?\b|pd\b)", re.I)
 plain = lambda text: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", str(text or "")))).strip()
 
@@ -64,6 +64,8 @@ def _shelf(entity: str) -> list[dict]:
 
 def recordings(name: str, most: int = 5) -> list[dict]:
     """Different real sounds of one object, best first. Raises OSError when Wikimedia cannot be reached."""
+    if kinds.likeness_of(name):  # a statue makes no sound
+        return []
     article, _ = kinds.find_article(name)
     subject = re.sub(r"\s*\(.*?\)", "", article["title"]) if article else name
     found = _files(site=research.WIKIPEDIA, generator="images", titles=article["title"], gimlimit="max") if article else []

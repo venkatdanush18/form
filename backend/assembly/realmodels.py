@@ -20,7 +20,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Callable
 
-from . import gentle
+from . import gentle, kinds
 from .part_names import readable
 from .research import LENGTH_UNITS, MEASUREMENT
 
@@ -49,6 +49,10 @@ NEUTRAL_AFTER = {"model", "3d", "highpoly", "high", "hd", "pbr", "realistic", "f
 
 SEVERAL = {"two", "three", "four", "five", "six", "several", "many", "various", "multiple", "both", "pair", "group", "row"}
 SCANNED = re.compile(r"photogrammetr|photoscan|3d-?scan|realitycapture|metashape|agisoft|\bscan(ned)?\b", re.IGNORECASE)
+
+
+# "T-Rex Dinosaur Skull Relief" is one piece or a picture of a t rex, not the animal.
+PIECE = {"skull", "relief", "bust", "tooth", "claw", "footprint", "bone", "fossil", "emblem", "badge", "sign", "mask", "costume", "keychain", "keyring", "sticker", "poster", "stamp", "coin", "medal", "ornament", "holder", "stand", "case", "charger", "replica"}
 
 
 # Too general to stand in for a named object: a "device" is not a pacemaker.
@@ -88,6 +92,7 @@ def relevance(query: list[str], name: str, tags: str, lvis: str) -> float:
     # "Tree scanned with a smartphone" is a tree.
     if wanted and re.search(rf"\b(with|from|using|by|for|on|near|inside)\b.*\b{re.escape(wanted[0])}", name.casefold()):
         score -= 3
+    score -= 2.6 if set(title) & PIECE - set(wanted) else 0
     # "Two tractors with a splitting machine" is not a tractor.
     if set(title) & SEVERAL - set(wanted):
         score -= 3
@@ -205,6 +210,8 @@ def shorter(name: str) -> list[tuple[str, bool]]:
     result: list[tuple[str, bool]] = []
     if first and words(first) != words(name):
         result.append((first, True))
+    if shown := kinds.likeness_of(first or name):  # "Hanuman statue" is mostly called "Hanuman" in the library
+        result.append((shown, True))
     query = words(first or name)
     plain = [word for word in query if word not in LOOKS]
     if plain and plain != query:

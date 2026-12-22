@@ -123,6 +123,21 @@ class SeveralTests(unittest.TestCase):
         self.assertGreater(rate("tractor", "Tractor with interior"), 2)
 
 
+class LikenessTests(unittest.TestCase):
+    def test_a_statue_is_looked_for_by_who_it_shows(self):
+        from backend.assembly import kinds, sounds
+        self.assertEqual(kinds.likeness_of("hanuman statue"), "hanuman")
+        self.assertEqual([kinds.likeness_of(name) for name in ("statue", "statue of liberty", "robust")], ["", "", ""])
+        self.assertIn(("hanuman", True), realmodels.shorter("hanuman statue"))
+        self.assertEqual(sounds.recordings("hanuman statue"), [])
+        self.assertTrue(sounds.SPEECH.search("Space Shuttle Discovery Landing Postponed"))
+
+    def test_one_piece_of_a_thing_is_not_the_thing(self):
+        rate = lambda name, title: realmodels.relevance(realmodels.words(name), title, "", "")
+        self.assertLess(rate("t rex dinosaur", "T-Rex Dinosaur Skull Relief"), rate("t rex dinosaur", "Dinosaurs T-rex") - 2)
+        self.assertGreater(rate("human skull", "Human Skull"), 2.5)
+
+
 class SizeTests(unittest.TestCase):
     def test_a_guess_must_agree_with_itself(self):
         self.assertEqual(realmodels.agreed_size({"fact": "A typical helicopter is about 15 meters long.", "metres": 15}), 1500)
