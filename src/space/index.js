@@ -1,8 +1,9 @@
-// The moving background: a galaxy with the kinds of things FORM teaches drifting far away.
+// The moving background: a galaxy with a new mix of objects, and FORM's own features, drifting far away.
 // It has its own small canvas behind the app, so models, exports and recordings never contain it.
 import * as THREE from 'three';
+import { features } from './features.js';
 import { makers } from './shapes.js';
-import { seeded, spiral, wrap } from './layout.js';
+import { pick, seeded, spiral, wrap } from './layout.js';
 
 const FRAME = 1000 / 30;
 const KEY = 'form-background';
@@ -59,7 +60,7 @@ class Space {
     glow.position.copy(tilt.position);
     glow.rotation.z = -0.42;
     this.scene.add(points(stars, this.uniforms), glow, tilt);
-    this.addObjects(random);
+    this.addObjects(Math.random);
   }
 
   /** The clouds do not change, so they are drawn once into a picture. */
@@ -88,13 +89,16 @@ class Space {
     rim.position.set(6, -1, -5);
     this.scene.add(sun, rim);
     this.scene.fog = new THREE.Fog(0x070d1f, 14, 62);
-    // Two of each: one nearer, one so far away that it is only a glint.
-    this.objects = [...makers, ...makers].map((make, i) => {
-      const item = make(), far = i >= makers.length, depth = far ? 34 + random() * 12 : 17 + (i % 3) * 4.5;
-      this.scene.add(item);
-      item.rotation.set(random() * 6, random() * 6, random() * 6);
-      const lane = ((i * 5) % 12 + 0.5) / 12 - 0.5; // each has its own height, so they do not meet
-      return { item, depth, lane, start: (i * 0.618 + 0.1) % 1, speed: (0.16 + random() * 0.14) * (i % 2 ? 1 : -1), turn: new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).normalize().multiplyScalar(0.1 + random() * 0.08), bob: random() * 6 };
+    // Five features, three objects near by and four far away. Each has its own height, so they do not meet,
+    // and the features pass above and below the panel in the middle.
+    const heights = [2, 10, 3, 9, 1, 11, 6, 5, 8, 4, 7, 0], shows = pick(features, features.length, random).map((make) => make()), others = pick(makers, 7, random).map((make) => ({ item: make() }));
+    this.objects = [...shows, ...others].map((thing, i) => {
+      const show = i < shows.length, holder = new THREE.Group(), depth = show ? 17 + (i % 3) * 3 : i < shows.length + 3 ? 20 + random() * 5 : 32 + random() * 12;
+      holder.add(thing.item);
+      this.scene.add(holder);
+      // Features stay upright enough to be understood. Plain objects tumble freely.
+      if (show) holder.rotation.set(...thing.tilt); else holder.rotation.set(random() * 6, random() * 6, random() * 6);
+      return { item: holder, own: thing.own, tick: thing.tick, depth, lane: (heights[i] + 0.5) / 12 - 0.5, start: (i * 0.618 + 0.26 + random() * 0.12) % 1, speed: (0.14 + random() * 0.14) * (random() < 0.5 ? 1 : -1), turn: new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).normalize().multiplyScalar(show ? 0 : 0.1 + random() * 0.08), bob: random() * 6 };
     });
   }
 
@@ -105,9 +109,11 @@ class Space {
     this.uniforms.time.value = this.time;
     this.galaxy.rotation.y += delta * 0.006;
     const high = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 2;
-    for (const { item, depth: near, lane, start, speed, turn, bob } of this.objects) {
+    for (const { item, depth: near, lane, start, speed, turn, bob, tick, own } of this.objects) {
       const depth = near + this.back * (near > 30 ? 6 : 27), tall = high * depth, wide = tall * this.camera.aspect + 5;
       item.position.set(wrap(start * wide + speed * this.time, wide), lane * tall * 0.86 + Math.sin(this.time * 0.13 + bob) * 0.35, -depth);
+      if (own) item.visible = this.back < 0.4; // its names must not be read as names of the open model
+      tick?.(this.time + bob);
       item.rotation.x += turn.x * delta; item.rotation.y += turn.y * delta; item.rotation.z += turn.z * delta;
     }
     this.renderer.render(this.scene, this.camera);

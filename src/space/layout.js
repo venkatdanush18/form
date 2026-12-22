@@ -23,3 +23,10 @@ export function spiral(count, random, size = 21) {
     };
   });
 }
+
+/** A few things out of many, in a random order. */
+export function pick(list, count, random) {
+  const left = [...list], chosen = [];
+  while (left.length && chosen.length < count) chosen.push(...left.splice(Math.floor(random() * left.length), 1));
+  return chosen;
+}
