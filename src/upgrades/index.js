@@ -1,6 +1,7 @@
 // Lessons, quizzes, working animations, STEP import and sharing. main.js calls the hooks returned
 // by install(); everything else, including the panels, lives in this folder.
 import { installTeacher } from '../teacher/index.js';
+import { installLearning } from '../teacher/learning.js';
 import { installPrint } from '../making/print.js';
 import { Mechanism } from './mechanisms.js';
 import { buildQuiz, buildStory, lessonParts, firstSentences } from './story.js';
@@ -23,6 +24,7 @@ export function install(app) {
   const { look } = teacher;
   const printing = installPrint(app);
   app.testing = () => !!quiz;
+  app.canMove = () => isSpecial() || mechanism.plan().length > 0;
   const emphasise = (ids = [], tint = 0x1f6f9c) => look.emphasise(ids, { tint });
   function setMoving(on) {
     look.clear();
@@ -41,7 +43,7 @@ export function install(app) {
   // ---- "How it works"
   const isSpecial = () => { const info = app.info(); return !!(info?.sample === 'standard-v8' || info?.anatomy === 'human-heart'); };
   function getStory() {
-    const written = isSpecial() ? null : teacher.steps();
+    const written = app.info()?.anatomy === 'human-heart' ? null : teacher.steps();
     if (written) return written;
     if (story) return story;
     if (isSpecial() || !app.components.length || (!app.info()?.assembly && app.info()?.generator !== 'source-assembly')) return story = [];
@@ -72,6 +74,7 @@ export function install(app) {
     teacher.showLevels(step);
     if (!getStory().length) return;
     teacher.guideStep(step);
+    learning.step(step);
     teacher.writeLesson();
   }
   function guideClosed() { if (playing) setPlaying(false); if (!lesson && !quiz) emphasise(); teacher.guideClosed(); }
@@ -90,13 +93,13 @@ export function install(app) {
   const panel = make(`<aside class="lesson-panel hidden" id="lessonPanel" aria-label="Lesson">
     <div class="how-panel-top"><span id="lessonKicker">LESSON</span><button type="button" id="closeLesson" aria-label="Close lesson">×</button></div>
     <div class="how-progress"><span id="lessonCount"></span><div><i id="lessonBar"></i></div></div>
-    <h2 id="lessonTitle" tabindex="-1"></h2><p id="lessonText" aria-live="polite"></p><ul id="lessonList" hidden></ul>
+    <h2 id="lessonTitle" tabindex="-1"></h2><p id="lessonText" aria-live="polite"></p><ul id="lessonList" hidden></ul><div id="lessonExtra"></div>
     <div class="lesson-actions" id="lessonActions"></div></aside>`);
   stage.append(panel);
   const $ = (id) => panel.querySelector(`#${id}`);
   const scoreKey = () => `form-quiz-${(app.info()?.name || 'model').toLowerCase()}`;
   const bestScore = () => { try { return Number(localStorage.getItem(scoreKey())) || 0; } catch (error) { return 0; } };
-  function show({ kicker, count = '', progress = 0, title, text, list = [], actions = [] }) {
+  function show({ kicker, count = '', progress = 0, title, text, list = [], actions = [], extra = null }) {
     $('lessonKicker').textContent = kicker;
     $('lessonCount').textContent = count;
     $('lessonBar').style.width = `${progress * 100}%`;
@@ -104,6 +107,7 @@ export function install(app) {
     $('lessonText').textContent = text;
     $('lessonList').hidden = !list.length;
     $('lessonList').replaceChildren(...list.map((item) => Object.assign(document.createElement('li'), { textContent: item })));
+    $('lessonExtra').replaceChildren(...(extra ? [extra] : []));
     $('lessonActions').replaceChildren(...actions.map(([label, run, primary]) => {
       const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label });
       button.classList.toggle('is-primary', !!primary);
@@ -116,20 +120,31 @@ export function install(app) {
     panel.classList.add('hidden');
     stage.classList.remove('is-learning');
     lesson = quiz = null;
+    learning.stop();
     app.stopSpeaking();
     emphasise();
   }
   $('closeLesson').addEventListener('click', closeLesson);
-  function openLessons() {
-    if (!app.components.length) return;
+  function openPanel() {
     app.closePart();
     app.closeGuide();
     lesson = quiz = null;
-    const parts = lessonParts(app.components, getStory());
     panel.classList.remove('hidden');
     stage.classList.add('is-learning');
+  }
+  const learning = installLearning(app, { level: teacher.level, setLevel: teacher.setLevel, steps: () => getStory(), touring: () => teacher.subject.touring }, {
+    open: openPanel, show, close: closeLesson,
+    /** Words and buttons under the answers. */
+    say(text, buttons) { const said = Object.assign(document.createElement('div'), { className: 'lesson-said' }); said.append(Object.assign(document.createElement('p'), { textContent: text })); $('lessonExtra').append(said); $('lessonActions').replaceChildren(...buttons); buttons[0]?.focus({ preventScroll: true }); },
+  });
+  function openLessons() {
+    if (!app.components.length) return;
+    openPanel();
+    const parts = lessonParts(app.components, getStory());
+    const mine = learning.start(parts.length < 3 ? [] : [['Learn the parts', () => startLesson(parts)], ['Find the parts', () => startQuiz(parts)]]);
+    if (mine) { show(mine); $('lessonTitle').focus({ preventScroll: true }); return; }
     const best = bestScore();
-    if (parts.length < 3) { show({ kicker: 'LESSON', title: 'Not enough parts for a lesson', text: 'Lessons need a model with at least three separate parts. Use Build separate parts to make one.', actions: [['Close', closeLesson, true]] }); return; }
+    if (parts.length < 3) { show({ kicker: 'LESSON', title: 'Not enough parts for a lesson', text: 'A lesson needs at least three separate parts whose names are certain, so FORM does not teach you a guess.', actions: [['Close', closeLesson, true]] }); return; }
     show({ kicker: 'LESSON', title: `Learn the ${app.info()?.name?.toLowerCase() || 'model'}`, text: `Go through ${parts.length} parts one at a time, then point at the right ones in a quiz.${best ? ` Your best quiz score is ${best}%.` : ''}`, actions: [['Start lesson', () => startLesson(parts), true], ['Skip to quiz', () => startQuiz(parts)]] });
     $('lessonTitle').focus({ preventScroll: true });
   }
@@ -158,7 +173,7 @@ export function install(app) {
     lesson = null;
     app.closePart();
     app.explode(true);
-    quiz = { parts, questions: buildQuiz(parts), at: 0, tries: 0, right: 0, missed: [], open: true, review };
+    quiz = { parts, questions: buildQuiz(learning.order(parts)), at: 0, tries: 0, right: 0, missed: [], open: true, review };
     ask();
   }
   function ask() {
@@ -181,6 +196,7 @@ export function install(app) {
       return;
     }
     quiz.open = false;
+    learning.part(question.name, correct && quiz.tries === 0);
     if (correct && quiz.tries === 0) quiz.right += 1; else quiz.missed.push(question);
     emphasise([question.id], correct ? 0x1f8a55 : 0xb07a1e);
     const last = quiz.at + 1 >= quiz.questions.length;
@@ -275,11 +291,10 @@ export function install(app) {
     },
     guideSteps: () => { const steps = getStory(); return steps.length ? steps : null; },
     guideStep, guideClosed, voiceEnded, pick, pause, openLessons, closeLesson,
-    learning: () => !panel.classList.contains('hidden'),
     setMotion: (on) => { if (!isSpecial()) setMoving(on && mechanism.plan().length > 0); teacher.motionChanged(on); },
-    canMove: () => isSpecial() || mechanism.plan().length > 0,
+    canMove: () => app.canMove(),
     moves: () => !!mechanism.rigs?.length,
-    teacher,
+    teacher, learning: () => !panel.classList.contains('hidden'),
     teaching: () => !document.querySelector('#howPanel').classList.contains('hidden') && getStory().length > 0,
     motionNote: () => (isSpecial() || !app.components.length ? '' : mechanism.note()),
     tick: (delta, speed) => { mechanism.advance(delta, speed, app.moving()); mechanism.tick(); teacher.tick(delta, speed); },

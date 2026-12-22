@@ -146,3 +146,19 @@ test('other websites cannot start sharing', async () => {
   assert.equal((await send(port, '/form/share', { method: 'POST', headers: { origin: 'https://example.org' } })).status, 403);
   assert.equal((await send(port, '/form/share', { method: 'POST', headers: { host: 'example.org' } })).status, 403);
 });
+
+test('loose blades turn around their hub, two rotors apart, and an unknown hub is not guessed', async () => {
+  const { stretch, hangOnHubs } = await import('../src/upgrades/rotors.js');
+  const blade = (hub, angle, length = 1) => { const points = []; for (let t = 0; t <= 20; t += 1) for (const w of [-0.05, 0.05]) { const r = 0.1 + (t / 20) * length, [x, y] = [Math.cos(angle) * r - Math.sin(angle) * w, Math.sin(angle) * r + Math.cos(angle) * w]; points.push([hub[0], hub[1] + y, hub[2] + x]); } return { axis: 1, lone: true, ...stretch(points) }; };
+  const third = Math.PI * 2 / 3, rotor = (hub) => [0.3, 0.3 + third, 0.3 + 2 * third].map((angle) => blade(hub, angle));
+  const both = hangOnHubs([...rotor([0, 5, 0]), ...rotor([0, 5, 6])]);
+  for (const [i, { pivot, axis }] of both.entries()) {
+    assert.equal(axis, 0);
+    [0, 5, i < 3 ? 0 : 6].forEach((value, k) => assert.ok(Math.abs(pivot[k] - value) < 0.02, `blade ${i}`));
+  }
+  assert.deepEqual(hangOnHubs([blade([0, 0, 0], 1)]), [{ still: true }]);
+  const pair = hangOnHubs([blade([0, 0, 0], 0), blade([0, 0, 0], Math.PI)]);
+  assert.ok(Math.hypot(...pair[0].pivot) < 0.02, 'two opposite blades');
+  const round = []; for (let k = 0; k < 90; k += 1) round.push([0, Math.cos(k / 14.3) , Math.sin(k / 14.3)]);
+  assert.deepEqual(hangOnHubs([{ axis: 0, ...stretch(round) }]), [null], 'a whole rotor turns around its own middle');
+});
