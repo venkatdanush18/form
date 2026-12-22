@@ -252,3 +252,4 @@
 /* The small camera picture stands under the hand controls. */
 .look .gesture-camera-side .gesture-note { display: none; }
 .look .gesture-camera-side .camera-backdrop:not(.hidden) { right: 28px; bottom: 66px; width: 230px; }
+.pepper-ghost .look-line { display: none; } /* the mirror shows one picture, so there is nothing to divide */

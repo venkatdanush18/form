@@ -120,6 +120,8 @@ def _search(name: str, limit: int, fewest: int, most: int) -> list[dict]:
     finally:
         database.close()
     unique = {row["uid"]: dict(row) for row in found}.values()
+    for item in unique:  # some titles were saved in letters the library lost: "Tractor 3(???????)"
+        item["name"] = re.sub(r"\s*\(?\?{2,}\)?", "", item["name"]).strip() or name
     for item in unique:
         item["score"] = relevance(query, item["name"], item["tags"], item["lvis"]) + 0.32 * math.log1p(item["likes"]) + (0.5 if item["picked"] else 0) + min(0.8, item["faces"] / 150_000)
     if sum(item["lvis"].split("_(")[0].replace("_", " ") == " ".join(map(singular, query)) for item in unique) >= 12:
