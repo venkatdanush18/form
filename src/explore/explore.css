@@ -1,0 +1,18 @@
+.story-line { position: absolute; z-index: 25; left: 50%; bottom: 96px; width: min(760px, calc(100% - 40px)); padding: 14px 20px; transform: translateX(-50%); border: 1px solid var(--glass-line); border-radius: 20px; background: var(--glass-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); color: #f3f8ff; text-align: center; pointer-events: none; }
+.story-line.hidden, .walk-bar.hidden, .story-bar-bottom.hidden, .walk-pins.hidden, #walkButton.hidden { display: none; }
+.story-line p { margin: 0; line-height: 1.5; font-size: 15px; }
+.story-line .story-title { margin-bottom: 3px; font-size: 13px; font-weight: 700; color: #a9d3ff; }
+.story-line .story-text { max-height: 30vh; overflow: auto; }
+.story-track { height: 3px; margin-top: 10px; border-radius: 3px; background: rgb(255 255 255 / .16); overflow: hidden; }
+.story-track i { display: block; height: 100%; border-radius: 3px; background: #a9d3ff; transition: width .4s; }
+.story-bar-bottom, .walk-bar { position: absolute; z-index: 25; left: 50%; bottom: 26px; transform: translateX(-50%); }
+.story-bar-bottom, .walk-keys { display: flex; gap: 8px; justify-content: center; }
+.story-bar-bottom button, .walk-keys button { min-width: 44px; min-height: 44px; padding: 0 16px; border: 1px solid var(--glass-line); border-radius: 999px; background: var(--glass-strong); color: #f3f8ff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; }
+.story-bar-bottom button:hover, .walk-keys button:hover { background: rgb(64 88 122 / .9); }
+.walk-bar { width: min(760px, calc(100% - 40px)); }
+.walk-bar p { margin: 0 0 10px; text-align: center; font-size: 12.5px; line-height: 1.45; color: #dbe8f8; text-shadow: 0 1px 8px rgb(4 10 22 / .95); }
+.is-walking .story-line { bottom: 132px; }
+.walk-pins { position: absolute; inset: 0; z-index: 8; overflow: hidden; pointer-events: none; }
+.walk-pins button { position: absolute; left: 0; top: 0; width: 28px; height: 28px; border: 1px solid rgb(255 255 255 / .7); border-radius: 50%; background: rgb(28 86 148 / .85); color: #fff; font: 700 15px/1 Georgia, serif; pointer-events: auto; cursor: pointer; }
+.is-story .how-panel, .is-story .command-dock, .is-story .scene-heading, .is-story .scene-caption, .is-story .motion-note, .is-story .inside-bar,
+.is-walking .how-panel, .is-walking .command-dock, .is-walking .scene-heading, .is-walking .scene-caption, .is-walking .motion-note, .is-walking .inside-bar, .is-walking .part-labels, .is-walking .focus-label { visibility: hidden; }
