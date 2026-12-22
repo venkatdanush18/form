@@ -1,0 +1,28 @@
+.lesson-panel { position: absolute; z-index: 24; right: 24px; top: 92px; width: min(350px, calc(100% - 48px)); max-height: calc(100% - 230px); overflow: auto; padding: 18px; border: 1px solid rgb(255 255 255 / .16); border-radius: 18px; background: rgb(18 21 25 / .9); color: #f4f7fa; }
+.lesson-panel h2 { margin: 14px 0 8px; font-size: 21px; line-height: 1.25; outline: none; }
+.lesson-panel p { margin: 0; line-height: 1.5; color: #d0d7de; }
+.lesson-panel ul { margin: 8px 0 0; padding-left: 20px; line-height: 1.6; }
+.lesson-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.lesson-actions button, .share-dialog section button { min-height: 40px; padding: 0 15px; border: 1px solid rgb(255 255 255 / .2); border-radius: 999px; background: rgb(255 255 255 / .08); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.lesson-actions button.is-primary, .share-dialog section button.is-primary { background: #f4f7fa; border-color: transparent; color: #101418; }
+.lesson-actions button:hover, .share-dialog section button:hover { filter: brightness(1.15); }
+.lesson-actions button:disabled, .share-dialog section button:disabled { opacity: .5; cursor: default; }
+.is-learning .how-panel, .is-learning .part-panel { display: none; }
+.play-story-button { width: 100%; min-height: 40px; margin-top: 8px; border: 1px solid rgb(255 255 255 / .2); border-radius: 999px; background: #f4f7fa; color: #101418; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.lesson-panel .how-panel-top button { width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
+.is-learning .scene-status, .is-learning .focus-label { visibility: hidden; }
+.play-story-button[hidden] { display: none; }
+.share-dialog { width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 24px; border: 1px solid rgb(255 255 255 / .18); border-radius: 24px; background: rgb(20 24 29 / .96); color: #f4f7fa; font: inherit; }
+.share-dialog::backdrop { background: rgb(0 0 0 / .5); }
+.share-dialog h2 { margin: 0 40px 4px 0; font-size: 23px; }
+.share-dialog h3 { margin: 18px 0 4px; font-size: 16px; }
+.share-dialog p { margin: 0 0 12px; line-height: 1.5; color: #ccd4dc; }
+.share-dialog .share-close { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 24px; cursor: pointer; }
+.share-link { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 12px; }
+.share-link[hidden] { display: none; }
+.share-link > div:last-child { flex: 1 1 200px; display: grid; gap: 8px; }
+.share-link input { width: 100%; padding: 10px 12px; border: 1px solid rgb(255 255 255 / .2); border-radius: 12px; background: rgb(0 0 0 / .25); color: inherit; font: inherit; }
+.share-qr { width: 168px; padding: 4px; border-radius: 14px; background: #fff; }
+.share-qr svg { display: block; width: 100%; height: auto; }
+.share-dialog .share-status { min-height: 1.5em; margin: 16px 0 0; }
+@media (max-width: 760px) { .lesson-panel { left: 12px; right: 12px; top: auto; bottom: 120px; width: auto; max-height: 45%; } }

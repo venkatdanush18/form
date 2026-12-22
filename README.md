@@ -45,6 +45,7 @@ Enter an object name and press **Build separate parts**. One click runs research
 1. **Research** reads the full Wikipedia articles and Wikidata measurements for the object. Pages are cached in `.cache/research` for 14 days.
 2. **Layout** chooses the parts and where they go. Desk fans, wind turbines, dams, nuclear reactors, motorcycles, bicycles, cars, cordless drills, office chairs, electric motors, and jet engines have a hand-written layout in `backend/assembly/blueprints.py`. Other objects are planned by the local `qwen3-vl:8b` model, which takes minutes and gives rougher results.
 3. **Geometry** builds each part as a separate solid at real scale with build123d. Human anatomy uses the segmented BodyParts3D meshes instead.
+   A checker then looks for parts that overlap, stick out, or float, and repairs them. It also turns slots and vents into real openings. What it corrected is listed in the model's evidence.
 4. **Loading** opens the textured parts in FORM, ready to explode, inspect, save, and export as GLB or STEP.
 
 Each part shows what is known about it:
@@ -71,6 +72,19 @@ For separate researched components, open a `.glb` together with its `.json` FORM
 
 GLB mesh extents are reported in source model units when a manifest does not provide dimensions. These are not real-world measurements until the source scale and units are documented. Use cited drawings or CAD for engineering dimensions, and domain tools with actual inputs for physical flow or motion.
 
+## Learn, share, and view in your space
+
+- **How it works** — press **How it works**, then **Play all**. FORM narrates the main steps, highlights the part that is acting, and moves it: wheels, shafts, gears, and blades turn, pistons slide, heaters glow, and hearts beat. The movement shows the idea. It is not a physics simulation, and speeds and gear ratios are illustrative.
+- **Learn** (or **L**) — a guided tour of the main parts, then a quiz that asks you to point at the right part or pick the right answer. Missed parts are listed at the end for review.
+- **More → Share and AR** — makes a link and QR code for phones and computers on the same Wi-Fi. Nothing is shared until you press the button. Only that one model is reachable, its address is unguessable, and **Stop sharing** or closing FORM ends it. **Save shareable file** makes one HTML file that opens in any modern browser without FORM.
+- **AR at real size** — open the shared link on an iPhone or iPad and tap **View in your space**. Models with a known scale appear at real size, so a car is car-sized. Others are scaled to 30 cm. Android phones open Google Scene Viewer, which may refuse a link that is not on the public internet.
+
+The share link uses port 4180 (set `SHARE_PORT` to change it). A computer firewall may ask to allow Node.js the first time.
+
+### Open a maker's STEP file
+
+**Open 3D model** also accepts `.step` and `.stp` files, which many makers publish for their products. FORM keeps the exact shapes, sizes, names, colours, and positions, and splits the assembly into its parts (up to 400). It needs the separate-part builder. Files stay on this computer.
+
 ## Saved models
 
 Created and imported models are saved automatically to **Saved models** in this browser using IndexedDB. Use **Save to library** after editing to update the saved copy. The library is local to this browser and device; use **Export GLB** to move a model elsewhere. If browser storage is full or unavailable, FORM shows a save error and the GLB export remains available.
@@ -93,7 +107,7 @@ Click **Gesture mode** to start local hand tracking. Choose **Full** for the cam
 
 Click **Voice** or press **V** to start the microphone. Try “make this blue,” “hide this,” “show all,” “undo,” “add a bolt,” “add something to it,” “brighter,” or “explain this part.” Voice-added shapes use Sculta and are illustrative. Speech recognition needs browser microphone permission; research questions use the local Ollama model.
 
-Mouse drag, scroll, and touch work in the viewport. Keyboard controls: **Space** reset, **R** re-center, **E** explode, **H** hologram, **M** mute, **X** X-ray, **G** gesture mode, **V** voice mode, and **Enter** run or pause.
+Mouse drag, scroll, and touch work in the viewport. Keyboard controls: **Space** reset, **R** re-center, **E** explode, **H** hologram, **M** mute, **X** X-ray, **G** gesture mode, **L** learn, **V** voice mode, and **Enter** run or pause.
 
 ### Display and sound
 
@@ -137,6 +151,8 @@ python3 tools/validate_asset_contract.py object.glb object.manifest.json
 | [build123d](https://github.com/gumyr/build123d) | CAD solids, STEP and GLB | Apache-2.0 |
 | [BodyParts3D 4.0](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html) through [human-atlas](https://github.com/ashemag/human-atlas) | Segmented human anatomy | Data CC BY 4.0, code MIT |
 | [ambientCG](https://ambientcg.com/license) | Surface textures | CC0 1.0 |
+| [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | QR code for sharing | MIT |
+| [fflate](https://github.com/101arrowz/fflate) | Packs AR files | MIT |
 
 Keep the BodyParts3D credit when you share an anatomy model. FORM writes it into the manifest.
 

@@ -1,9 +1,12 @@
 """Offline checks for the separate-part pipeline. Run: .venv/bin/python -m unittest discover tests"""
 
 import json
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 
-from backend.assembly import anatomy, blueprints, layout, planner
+from backend.assembly import anatomy, blueprints, checker, jobs, layout, planner
 from backend.assembly.research import Document, Research, extract_measurements, find_evidence, split_sentences
 
 
@@ -124,6 +127,90 @@ class Layout(unittest.TestCase):
         self.assertLess(child["size"][0], 100)
         self.assertEqual(child["sourced_dimensions"], [])
         self.assertIn("300 mm", child["conflicts"][0])
+
+
+class Checker(unittest.TestCase):
+    def solve(self, parts):
+        checker.prepare(parts)
+        checker.remember(parts)
+        layout.solve(parts, checker.pack)
+        return checker.repair(parts)
+
+    def test_overlapping_parts_are_separated_and_stay_attached(self):
+        parts = [part("Body", size=(200, 200, 200), place="base"), part("Arm", size=(80, 60, 60), place="right", target="Body"), part("Lamp", size=(90, 60, 60), place="right", target="Body")]
+        layout.solve(parts)
+        parts[2]["positions"] = [list(parts[1]["positions"][0])]
+        self.assertEqual(checker.check(parts)[0]["kind"], "overlap")
+        report = checker.repair(parts)
+        self.assertEqual((report["left"], checker.check(parts)), ([], []))
+
+    def test_a_floating_part_is_brought_back(self):
+        parts = [part("Body", place="base"), part("Knob", size=(20, 20, 20), place="above", target="Body")]
+        layout.solve(parts)
+        parts[1]["positions"][0][1] += 300
+        self.assertEqual({issue["kind"] for issue in checker.check(parts)}, {"floating"})
+        self.assertEqual(checker.repair(parts)["left"], [])
+
+    def test_crowded_housings_stack_parts_instead_of_crushing_them(self):
+        crowd = [part(f"Unit {index}", size=(150, 60, 150), place="inside", target="Case") for index in range(8)]
+        old = [part("Case", size=(340, 300, 340), place="base"), *[dict(item, size=list(item["size"])) for item in crowd]]
+        new = [part("Case", size=(340, 300, 340), place="base"), *crowd]
+        layout.solve(old)
+        self.assertEqual(self.solve(new)["left"], [])
+        self.assertGreater(min(min(item["size"]) for item in new[1:]), 1.4 * min(min(item["size"]) for item in old[1:]))
+        for item in new[1:]:
+            for axis in range(3):
+                self.assertLessEqual(abs(item["positions"][0][axis] - new[0]["positions"][0][axis]) + item["size"][axis] / 2, new[0]["size"][axis] / 2)
+
+    def test_slots_doors_and_turntables_make_sense(self):
+        parts = [
+            part("Main body", size=(400, 300, 300), place="base"), part("Top cover", size=(400, 10, 300), place="above", target="Main body"), part("Door", size=(380, 260, 300), place="above", target="Main body"),
+            part("Control panel", size=(380, 100, 300), place="above", target="Main body"), part("Bread slot", size=(30, 100, 20), place="front", target="Main body"), part("Turntable", "cylinder", (240, 20, 240), "inside", "Main body", axis="z"),
+        ]
+        self.assertEqual(self.solve(parts)["left"], [])
+        by_name = {item["name"]: item for item in parts}
+        self.assertEqual((by_name["Bread slot"]["target"], by_name["Bread slot"]["shape"]), ("Top cover", "frame"))
+        self.assertTrue(by_name["Top cover"]["cuts"] and by_name["Main body"]["cuts"])
+        self.assertEqual((by_name["Door"]["place"], by_name["Turntable"]["axis"]), ("front", "y"))
+        self.assertLess(by_name["Door"]["size"][2], 30)
+
+    def test_a_sourced_opening_is_left_alone(self):
+        vent = part("Air vent", size=(50, 50, 50), place="above", target="Body", sourced_dimensions=[{"indices": [0]}])
+        checker.prepare([part("Body", place="base"), vent])
+        self.assertEqual(vent["shape"], "box")
+
+
+@unittest.skipUnless(jobs.CAD_PYTHON.is_file(), "run tools/setup_assembly.sh for the CAD tools")
+class StepFiles(unittest.TestCase):
+    MAKE = """
+import sys
+from build123d import *
+plate = Box(80, 30, 10); plate.label = "Base plate"; plate.color = Color(.8, .1, .1)
+bolts = [Pos(20 * i - 30, 0, 12) * Cylinder(2, 14) for i in range(4)]
+for bolt in bolts: bolt.label = "M4 bolt"
+arm = Pos(0, 0, 30) * Box(10, 12, 30); arm.label = "Arm"
+lever = Compound(label="Lever", children=[arm]); lever.move(Location((25, 0, 0)))
+export_step(Compound(label="Bracket", children=[plate, *bolts, lever]), sys.argv[1])
+"""
+
+    def test_a_nested_assembly_keeps_names_sizes_and_places(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source, recipe = Path(folder, "in.step"), Path(folder, "recipe.json")
+            subprocess.run([jobs.CAD_PYTHON, "-c", self.MAKE, source], check=True, capture_output=True)
+            recipe.write_text(json.dumps({"file": str(source)}))
+            subprocess.run([jobs.CAD_PYTHON, jobs.ROOT / "tools" / "step_importer.py", recipe, folder], check=True, capture_output=True)
+            built = {item["name"]: item for item in json.loads(Path(folder, "report.json").read_text())["parts"]}
+            self.assertEqual({name: item["copies"] for name, item in built.items()}, {"Base plate": 1, "M4 bolt": 4, "Arm": 1})
+            for value, exact in zip(built["Arm"]["size_mm"] + built["Arm"]["center_mm"], (10, 12, 30, 25, 0, 30)):
+                self.assertAlmostEqual(value, exact, places=3)
+
+    def test_other_files_are_refused_in_plain_words(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source, recipe = Path(folder, "in.step"), Path(folder, "recipe.json")
+            source.write_text("not cad")
+            recipe.write_text(json.dumps({"file": str(source)}))
+            subprocess.run([jobs.CAD_PYTHON, jobs.ROOT / "tools" / "step_importer.py", recipe, folder], check=True, capture_output=True)
+            self.assertEqual(Path(folder, "problem.txt").read_text(), "This is not a STEP file.")
 
 
 class Anatomy(unittest.TestCase):

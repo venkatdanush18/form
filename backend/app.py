@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from dotenv import load_dotenv
 
 from backend.assembly import jobs as assembly_jobs
+from backend.assembly import step_import
 
 load_dotenv()
 
@@ -980,6 +981,28 @@ def _assembly_job(job_id: str) -> assembly_jobs.Job:
     if job is None:
         raise HTTPException(status_code=404, detail="This build is no longer available. Start it again.")
     return job
+
+
+@app.post("/api/step")
+async def open_step_file(file: UploadFile = File(...)) -> dict[str, object]:
+    """Open a maker's STEP file as separate parts. Poll the returned job like any build."""
+    if not (file.filename or "").lower().endswith((".step", ".stp")):
+        raise HTTPException(status_code=415, detail="Choose a .step or .stp file.")
+    is_ready, message = assembly_jobs.ready()
+    if not is_ready:
+        raise HTTPException(status_code=503, detail=message)
+    handle, name = tempfile.mkstemp(suffix=".step")
+    size = 0
+    with os.fdopen(handle, "wb") as target:
+        while block := await file.read(1 << 20):
+            size += len(block)
+            if size > step_import.MAX_BYTES:
+                break
+            target.write(block)
+    if not size or size > step_import.MAX_BYTES:
+        os.unlink(name)
+        raise HTTPException(status_code=413, detail="Choose a STEP file smaller than 200 MB.")
+    return step_import.start(file.filename or "model.step", Path(name)).view()
 
 
 @app.get("/api/assembly/{job_id}")
