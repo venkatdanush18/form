@@ -6,13 +6,14 @@ anything as sourced: that label is assigned here, by matching text and numbers.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import re
 import urllib.request
 from typing import Callable
 
-from . import blueprints
+from . import blueprints, gentle
 from .research import Measurement, Research, context_for_planner, find_evidence, format_length, stem, terms
 
 SHAPES = {
@@ -161,25 +162,15 @@ def complete_objects(text: str) -> list[dict]:
 def ask_model(model: str, prompt: str, on_part: Callable[[int, str], None] | None = None, max_tokens: int = 3400, stopped: Callable[[], bool] = lambda: False) -> dict:
     """Stream a plan. A long reply shows progress, and a truncated one keeps its finished parts."""
     payload = {
-        "model": model, "stream": True, "think": False, "format": PLAN_SCHEMA, "keep_alive": "5m",
+        "model": model, "think": False, "format": PLAN_SCHEMA,
         "options": {"temperature": 0.15, "num_predict": max_tokens, "num_ctx": 8192, "repeat_penalty": 1.05},
         "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
     }
-    request = urllib.request.Request("http://127.0.0.1:11434/api/chat", json.dumps(payload).encode(), {"content-type": "application/json"})
     text, reported = "", 0
     # The timeout covers silence between tokens, not the whole reply.
-    with urllib.request.urlopen(request, timeout=150) as response:
-        for line in response:
-            if stopped():  # leaving the block closes the connection, which stops the model
-                break
-            if not line.strip():
-                continue
-            event = json.loads(line)
-            if event.get("error"):
-                raise RuntimeError(str(event["error"])[:200])
-            message = event.get("message", {})
-            # The qwen3-vl "thinking" build streams schema-constrained JSON in the thinking field.
-            text += message.get("content") or message.get("thinking") or ""
+    with contextlib.closing(gentle.chat(payload, 150, stopped)) as reply:
+        for event in reply:
+            text += gentle.said(event)
             if "}" in text[-12:] or event.get("done"):
                 parts = complete_objects(text)
                 for index in range(reported, len(parts)):

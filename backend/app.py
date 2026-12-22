@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from dotenv import load_dotenv
 
 from backend.assembly import jobs as assembly_jobs
-from backend.assembly import kinds, places, doubts, sounds, step_import, teacher
+from backend.assembly import gentle, kinds, places, doubts, sounds, step_import, teacher
 
 load_dotenv()
 
@@ -235,26 +235,15 @@ def _ollama_json(
         user_message["images"] = [image["data"] for image in images]
     payload: dict[str, object] = {
         "model": model or OLLAMA_MODEL,
-        "stream": False,
         "think": False,
         "format": output_schema or "json",
-        "options": {"temperature": 0.1, "num_predict": max_tokens},
+        "options": {"temperature": 0.1, "num_predict": max_tokens, "num_ctx": 8192},  # one size everywhere, or the model is loaded again
         "messages": [
             {"role": "system", "content": system},
             user_message,
         ],
     }
-    request = urllib.request.Request(
-        "http://127.0.0.1:11434/api/chat",
-        data=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
-        headers={"content-type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(request, timeout=180) as response:
-        result = json.loads(response.read())
-    message = result.get("message", {})
-    # qwen3-vl returns schema-constrained JSON in the thinking field and leaves content empty.
-    output = str(message.get("content") or message.get("thinking") or "").strip()
+    output = gentle.reply(payload, 180).strip()
     if not output:
         raise ValueError("The local model returned no final answer. Increase its output budget or check Ollama logs.")
     if output.startswith("```"):
@@ -524,6 +513,7 @@ async def start_hunyuan_worker(repo: Path, python: Path) -> dict[str, object]:
 @app.on_event("shutdown")
 async def stop_hunyuan_worker() -> None:
     assembly_jobs.stop_all()
+    await asyncio.to_thread(gentle.free)
     process = HUNYUAN_WORKER_PROCESS
     if process and process.returncode is None:
         process.terminate()

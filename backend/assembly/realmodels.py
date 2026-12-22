@@ -20,6 +20,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Callable
 
+from . import gentle
 from .part_names import readable
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -299,19 +300,11 @@ def candidates(name: str) -> list[dict]:
 def ask_vision(model: str, prompt: str, images: list[str], schema: dict, tokens: int, stopped: Callable[[], bool] = lambda: False, seconds: float = 90) -> dict:
     """One short question about pictures. It gives up after `seconds`, so a busy Mac cannot stall a build."""
     payload = {
-        "model": model, "stream": True, "think": False, "format": schema, "keep_alive": "5m",
+        "model": model, "think": False, "format": schema,
         "options": {"temperature": 0.1, "num_predict": tokens, "num_ctx": 8192},
         "messages": [{"role": "user", "content": prompt, "images": images}],
     }
-    request = urllib.request.Request("http://127.0.0.1:11434/api/chat", json.dumps(payload).encode(), {"content-type": "application/json"})
-    text, deadline = "", time.monotonic() + seconds
-    with urllib.request.urlopen(request, timeout=seconds) as response:
-        for line in response:
-            if stopped() or time.monotonic() > deadline:
-                break
-            message = json.loads(line).get("message", {}) if line.strip() else {}
-            text += message.get("content") or message.get("thinking") or ""
-    return json.loads(text)
+    return json.loads(gentle.reply(payload, seconds, stopped))
 
 
 def preview(item: dict) -> bytes | None:

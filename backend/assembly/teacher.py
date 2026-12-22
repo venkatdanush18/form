@@ -7,6 +7,7 @@ app can say so to a student.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import re
@@ -15,7 +16,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from . import kinds, research
+from . import gentle, kinds, research
 
 ROOT = Path(__file__).resolve().parents[2]
 STORE = ROOT / ".cache" / "lessons"
@@ -117,16 +118,15 @@ def ask(model: str, system: str, prompt: str, schema: dict, length: int = 2600) 
 
 def _written(model: str, system: str, prompt: str, schema: dict, length: int, heat: float) -> str:
     payload = {
-        "model": model, "stream": True, "think": False, "format": schema, "keep_alive": "5m",
+        "model": model, "think": False, "format": schema,
         "options": {"temperature": heat, "num_predict": length, "num_ctx": 8192, "repeat_penalty": 1.05},
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
     }
-    request = urllib.request.Request("http://127.0.0.1:11434/api/chat", json.dumps(payload).encode(), {"content-type": "application/json"})
-    with urllib.request.urlopen(request, timeout=420) as response:
-        text, began = "", time.monotonic()
-        for line in response:
-            message = json.loads(line).get("message", {})
-            text += message.get("content") or message.get("thinking") or ""
+    text, began = "", 0.0
+    with contextlib.closing(gentle.chat(payload, 420)) as reply:
+        for event in reply:
+            began = began or time.monotonic()
+            text += gentle.said(event)
             if (len(text) > 80 and not text[-60:].strip()) or time.monotonic() - began > 60 + length / 12:
                 raise ValueError("The local model ran on.")
     return text
