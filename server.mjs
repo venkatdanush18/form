@@ -14,7 +14,7 @@ let backendReadyPromise = null;
 
 async function backendIsReady() {
   try {
-    const response = await fetch(`http://127.0.0.1:${backendPort}/api/health`, { signal: AbortSignal.timeout(900) });
+    const response = await fetch(`http://127.0.0.1:${backendPort}/api/live`, { signal: AbortSignal.timeout(900) });
     return response.ok;
   } catch (error) { return false; }
 }
@@ -37,7 +37,7 @@ async function startBackendIfNeeded() {
   }
   backendProcess.on('error', () => console.warn('Python backend could not start. Install backend/requirements.txt first.'));
   // The first start after an install can take a minute while Python and virus scanners read the new files.
-  for (let attempt = 0; attempt < 450; attempt++) {
+  for (const deadline = Date.now() + 90000; Date.now() < deadline;) {
     if (await backendIsReady()) {
       console.log(`FORM backend started on port ${backendPort}`);
       return true;
