@@ -125,7 +125,7 @@ Created and imported models are saved automatically to **Saved models** in this 
 
 ### Gesture guide
 
-Click **Gesture mode** to start local hand tracking. Choose **Full** for the camera behind the full-screen model or **Side** for a small camera picture-in-picture while the model stays on a dark canvas. The tracker is capped at 30 FPS and requests a 640 × 480 camera stream. A live cue highlights the gesture being recognized. Tracking stops when the page is hidden.
+Click **Hands** to start local hand tracking. Choose **Full** for the camera behind the full-screen model or **Side** for a small camera picture-in-picture while the model stays on a dark canvas. The tracker is capped at 30 FPS and requests a 640 × 480 camera stream. A live cue highlights the gesture being recognized. Tracking stops when the page is hidden.
 
 - Pinch and move one hand to rotate; point or open a hand over a part and pinch to inspect it.
 - Pinch with both hands to move and scale the view.
@@ -145,9 +145,15 @@ Mouse drag, scroll, and touch work in the viewport. Keyboard controls: **Space**
 
 ### Display and sound
 
-The controls are clear glass panels over soft coloured light, in the style of Apple's Liquid Glass. The theme lives in `src/glass.css`. It uses each system's own font, and becomes solid if you turn on **Reduce transparency** (macOS) or turn off **Transparency effects** (Windows). Hologram view switches to a black field with white scanlines, a radial HUD, an additive Fresnel rim, and a particle shell without reloading the model. Hand landmarks and the gesture cursor use a white glow. **Pepper’s Ghost** arranges four mirrored copies for a physical four-way reflection pyramid; a screen alone does not create a floating image.
+The object stands in a bright room with its name behind it and the tools in a ring on the floor around it. **Real**, **Hologram** and **Both** at the top change how it is drawn: Real uses sunlight, a floor shadow and studio reflections, Hologram draws every mesh in blue light with white edges in a dark room, and Both shows the two side by side with a line you can drag. All three work for any object, because they redraw the open model and never change it. In a small window the ring becomes a row at the bottom.
 
-Behind the panels is a slowly turning galaxy, with a new mix of objects drifting through it on every visit, and five small scenes of what FORM does: a motor coming apart, a hologram, a planet cut open, a camera with its parts named, and a 3D printer at work. They fly far back when a model opens. **Galaxy background** in the sidebar turns it off. It stands still when the system asks for reduced motion, and pauses while a model is being built. The code is in `src/space/`.
+A new person gets a guide of four short steps from **Show me how**. It also starts by itself, without the first step, when they open their first object. **Menu** then **Show me how** opens it again.
+
+The code is in `src/look/`. It moves the existing buttons and panels to new places and keeps their ids. `setView('real' | 'hologram' | 'both')` in `src/main.js` is the one function that changes the view. Panels are light glass over `src/glass.css`, use each system's own font, and become solid if you turn on **Reduce transparency** (macOS) or turn off **Transparency effects** (Windows). Other features can fill these places: `#formSuggestions` under the search box, `#formTrust` and `#formWrongObject` at the top left, `#formNamePart` in the part panel and `#formStarters` on the home screen.
+
+**Pepper’s Ghost** arranges four mirrored copies for a physical four-way reflection pyramid; a screen alone does not create a floating image.
+
+**Galaxy background** in the menu replaces the room with a slowly turning galaxy, with a new mix of objects drifting through it on every visit, and five small scenes of what FORM does: a motor coming apart, a hologram, a planet cut open, a camera with its parts named, and a 3D printer at work. They fly far back when a model opens. It is off until you turn it on. It stands still when the system asks for reduced motion, and pauses while a model is being built. The code is in `src/space/`.
 
 Sound is made on this computer to match the object: a heart goes lub-dub in time with its valves, a drill whines, a clock ticks. These are not recordings. An object that makes no sound of its own, such as a chair, stays silent and says so. The sound gets quieter while the teacher talks. **Sound level** raises or lowers playback. **Find open sound** searches Wikimedia Commons for reusable recordings and shows the file license/artist; choosing one plays the recording. Internet access is required for that search, and the built-in sound remains available offline. **Add sound file** plays a recording you provide.
 

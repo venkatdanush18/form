@@ -67,7 +67,7 @@ export function installTeacher(app, mechanism) {
     const all = stage.getBoundingClientRect();
     let taken = 14;
     if (all.width < 760) return taken;
-    for (const node of stage.querySelectorAll('.how-panel, .part-panel, .parts-drawer, .lesson-panel, .gesture-hud, .app-sidebar')) {
+    for (const node of stage.querySelectorAll('.how-panel, .part-panel, .parts-drawer, .lesson-panel, .gesture-hud, .gesture-brightness, .app-sidebar')) {
       const box = node.getBoundingClientRect();
       if (!box.width || node.classList.contains('hidden') || getComputedStyle(node).visibility === 'hidden') continue;
       if (side === 'left' && box.left + box.width / 2 < all.left + all.width / 2) taken = Math.max(taken, box.right - all.left + 14);
@@ -79,7 +79,7 @@ export function installTeacher(app, mechanism) {
   const heading = document.querySelector('.scene-heading');
   const headingEdge = () => (heading && getComputedStyle(heading).opacity > 0.3 ? heading.getBoundingClientRect().bottom - stage.getBoundingClientRect().top + 22 : 0);
   /** On a phone the panel covers the bottom half, so labels stop above it. */
-  const floor = () => (stage.clientWidth < 760 && isOpen() ? stage.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + 24 : 0);
+  const floor = () => (stage.clientWidth < 760 && isOpen() ? stage.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + 24 : Number(stage.dataset.namesEnd) || 0);
   app.bottomEdge = () => edges[3];
   let edges = [14, 14, 0, 0], edgesAt = 0;
   app.headingEdge = () => edges[2];
