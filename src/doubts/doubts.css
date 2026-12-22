@@ -1,0 +1,55 @@
+.doubt-button { min-height: 40px; padding: 0 16px; border: 1px solid rgb(255 255 255 / 26%); border-radius: 99px; background: rgb(18 28 54 / 86%); color: #f3f7ff; font: inherit; font-size: 14px; cursor: pointer; pointer-events: auto; }
+.doubt-button:hover, .doubt-button:focus-visible { border-color: #8fc0ff; background: rgb(60 96 170 / 85%); }
+.doubt-button.is-floating { position: absolute; right: 24px; bottom: 34px; z-index: 7; }
+.doubt-board { position: absolute; right: 24px; bottom: 34px; z-index: 9; display: flex; flex-direction: column; gap: 10px; width: min(380px, calc(100% - 32px)); max-height: min(70vh, 620px); padding: 16px; border: 1px solid rgb(255 255 255 / 22%); border-radius: 20px; background: rgb(12 21 44 / 95%); color: #f3f7ff; font-size: 15px; line-height: 1.5; pointer-events: auto; }
+.doubt-button[hidden], .doubt-board[hidden] { display: none; }
+.doubt-board header { display: flex; align-items: center; justify-content: space-between; font-size: 16px; }
+.doubt-close { width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 22px; cursor: pointer; }
+.doubt-talk { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; }
+.doubt-talk:empty { display: none; }
+.doubt-talk p { margin: 0 0 6px; }
+.doubt-question { align-self: flex-end; max-width: 88%; padding: 8px 14px; border-radius: 16px; background: rgb(74 122 214 / 60%); }
+.doubt-answer { padding: 12px 14px; border-radius: 16px; background: rgb(255 255 255 / 8%); overflow-wrap: anywhere; }
+.doubt-answer.is-waiting { color: #c6d6f2; }
+.doubt-board small { display: block; color: #bccdea; font-size: 12.5px; }
+.doubt-board small.is-unsure { color: #ffd38a; }
+.doubt-board a { color: #a9cdff; }
+.doubt-ways { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.doubt-answer button { min-height: 36px; padding: 0 13px; border: 1px solid rgb(255 255 255 / 24%); border-radius: 99px; background: none; color: inherit; font: inherit; font-size: 13.5px; cursor: pointer; }
+.doubt-answer button:hover:not(:disabled), .doubt-answer button:focus-visible { border-color: #8fc0ff; }
+.doubt-answer button.is-main { background: #dbe8ff; color: #10203f; font-weight: 600; }
+.doubt-check { margin-top: 12px; }
+.doubt-check .check-options { display: grid; gap: 7px; margin-bottom: 8px; }
+.doubt-check .check-options button { height: auto; padding: 9px 13px; border-radius: 12px; text-align: left; }
+.doubt-check .is-right { border-color: #7be3a4; background: rgb(60 170 110 / 32%); }
+.doubt-check .is-wrong { border-color: #ff9d7a; background: rgb(190 80 50 / 32%); }
+.doubt-form { display: flex; gap: 8px; }
+.doubt-form input { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; border: 1px solid rgb(255 255 255 / 26%); border-radius: 12px; background: #101a33; color: #fff; font: inherit; }
+.doubt-form button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: #dbe8ff; color: #10203f; font: inherit; font-weight: 600; cursor: pointer; }
+.doubt-form button:disabled { opacity: .5; cursor: default; }
+
+/* In the new look the board takes the place on the right that lessons and parts use. */
+.look :is(.doubt-board, .sound-board) { z-index: 12; top: 96px; right: 28px; bottom: auto; width: 360px; max-height: calc(100% - 172px); padding: 20px; border: 0; border-radius: 28px; background: rgb(248 251 255 / 96%); color: #08275c; box-shadow: 0 24px 60px rgb(4 21 58 / 28%); }
+.look .doubt-button { position: static; }
+.look .doubt-board :is(p, strong, span, div, button), .look .sound-board :is(strong, span, button) { color: #08275c; }
+.look .doubt-board small, .look .sound-board :is(small, .sound-note) { color: #46618a; }
+.look .doubt-board small.is-unsure { color: #7a4a00; }
+.look .doubt-board a { color: #0b4fc0; }
+.look .doubt-question { background: #1463e0; }
+.look .doubt-board p.doubt-question { color: #fff; margin: 0; }
+.look .doubt-answer { background: #e8f0fc; }
+.look .doubt-answer button { border-color: #a9c3ea; background: #fff; }
+.look :is(.doubt-answer button.is-main, .doubt-form button) { background: #1463e0; color: #fff; }
+.look .doubt-check .is-right { background: #c9f0d8; border-color: #2f9e63; }
+.look .doubt-check .is-wrong { background: #ffdccf; border-color: #d5633a; }
+.look .doubt-form input { border-color: #a9c3ea; background: #fff; color: #08275c; }
+.look .doubt-form input::placeholder { color: #5b7399; }
+.look .sound-item { border-color: #c4d6f1; background: #fff; }
+.look .sound-item.is-playing { border-color: #1463e0; background: #d9e8ff; }
+.look .name-part-button { color: #0b4fc0; }
+.look .name-part-form input { border-color: #a9c3ea; background: #fff; color: #08275c; }
+.look .name-part-form button { background: #1463e0; color: #fff; }
+.look #formTrust .trust-mark { min-height: 0; padding: 0; border: 0; background: none; color: inherit; }
+@media (max-width: 900px) { .look :is(.doubt-board, .sound-board) { top: auto; right: 12px; bottom: 68px; left: 12px; width: auto; max-height: 60%; } }
+/* One panel at a time on the right: the lesson waits behind the board. */
+.look .experience:has(:is(.doubt-board, .sound-board):not([hidden])) :is(.how-panel, .lesson-panel, .part-panel) { visibility: hidden; }

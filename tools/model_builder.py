@@ -21,7 +21,9 @@ from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend" / "assembly"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from part_names import readable  # noqa: E402
+from model_motion import follow  # noqa: E402
 
 TYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDTHS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
@@ -118,7 +120,7 @@ def pieces_of(scene: dict, blob: bytearray) -> list[tuple[str, dict]]:
                     if base and len(siblings) <= 14 and all("mesh" in scene["nodes"][child] and str(scene["nodes"][child].get("name", "")).startswith(base) for child in siblings):
                         owner = parent
                 result.append((str(owner), {
-                    "primitive": primitive, "world": world, "points": points, "faces": faces, "whole": True, "material": material,
+                    "primitive": primitive, "node": index, "world": world, "points": points, "faces": faces, "whole": True, "material": material,
                     "label": readable(scene["nodes"][owner].get("name", ""), material if owner == index else ""),
                 }))
         for child in node.get("children", []):
@@ -206,6 +208,7 @@ def merge_small(units: list[Unit], limit: int) -> list[Unit]:
 def remove_backdrop(units: list[Unit]) -> tuple[list[Unit], int]:
     """Drop ground planes and sky domes that creators add for their preview pictures."""
     dropped = 0
+    count = lambda group: sum(len(piece["faces"]) for unit in group for piece in unit.pieces)
     while len(units) > 2:
         biggest = max(units, key=lambda unit: unit.extent)
         others = [unit for unit in units if unit is not biggest]
@@ -213,11 +216,45 @@ def remove_backdrop(units: list[Unit]) -> tuple[list[Unit], int]:
         size, rest = biggest.size, high - low
         flat = size[1] < 0.03 * max(size[0], size[2]) and biggest.high[1] <= low[1] + 0.06 * max(rest[1], 1e-9)
         wide = size[0] > 1.12 * rest[0] and size[2] > 1.12 * rest[2]
-        if (flat and wide) or biggest.extent > 2.6 * np.linalg.norm(rest):
+        if (flat and wide) or (biggest.extent > 2.6 * np.linalg.norm(rest) and count([biggest]) < min(4000, 0.25 * count(units))):  # a shark's body is not the backdrop of its teeth
             units, dropped = others, dropped + 1
         else:
             break
     return units, dropped
+
+
+def remove_copies(tagged: list[tuple[str, dict]]) -> tuple[list[tuple[str, dict]], int]:
+    """Drop a surface that lies exactly on top of another one, which only flickers and is counted as a second part."""
+    seen, kept = set(), []
+    everything = np.concatenate([piece["points"] for _, piece in tagged])
+    step = max(float(np.linalg.norm(np.ptp(everything, 0))) * 1e-5, 1e-12)
+    for owner, piece in tagged:
+        corners = piece["points"][piece["faces"]].reshape(-1, 3)
+        # A second coat such as glass over paint has another material, and is wanted.
+        key = (len(piece["faces"]), piece["material"], *np.round(np.concatenate([corners.min(0), corners.max(0), corners.mean(0), corners.std(0)]) / step / 4).astype(np.int64).tolist())
+        if key not in seen:
+            seen.add(key)
+            kept.append((owner, piece))
+    return kept, len(tagged) - len(kept)
+
+
+def remove_studio(units: list[Unit]) -> tuple[list[Unit], int]:
+    """Drop the room and the light panels a creator put round the object to take its picture."""
+    count = lambda group: sum(len(piece["faces"]) for unit in group for piece in unit.pieces)
+    total = count(units)
+    plain = [unit for unit in units if count([unit]) <= max(12, min(600, total * 0.004))]
+    detailed = [unit for unit in units if all(unit is not other for other in plain)]
+    if total < 3000 or not detailed or not plain:
+        return units, 0
+    low, high = np.min([unit.low for unit in detailed], 0), np.max([unit.high for unit in detailed], 0)
+    size, slack = high - low, 0.02 * np.linalg.norm(high - low)
+    outside = lambda unit: bool((unit.low > high + slack).any() or (unit.high < low - slack).any())
+    # Walls and a floor go well past the object on two sides and are only a few triangles.
+    around = lambda unit: int((unit.size > 1.5 * size).sum()) >= 2
+    studio = [unit for unit in plain if around(unit)]
+    if studio:  # with a room, the plain panels standing clear of the object are its lamps
+        studio += [unit for unit in plain if all(unit is not other for other in studio) and outside(unit)]
+    return [unit for unit in units if all(unit is not other for other in studio)], len(studio)
 
 
 SCENERY = re.compile(r"\b(?:ground|floor|terrain|backdrop|sky ?box|sky ?dome|podium|grass|bo+den)\b|schiene|rail ?(?:track|way)", re.I)
@@ -250,11 +287,14 @@ def gather(scene: dict, blob: bytearray) -> tuple[list[Unit], int, bool]:
     tagged = pieces_of(scene, blob)
     if not tagged:
         raise SystemExit("The model has no usable triangles.")
+    tagged, copies = remove_copies(tagged)
     groups: dict[str, list[dict]] = {}
     for owner, piece in tagged:
         groups.setdefault(owner, []).append(piece)
     units = [Unit(group, next((piece["label"] for piece in group if piece["label"]), "")) for group in groups.values()]
+    units, studio = remove_studio(units)
     units, dropped = remove_backdrop(units)
+    dropped += studio + copies
     units, under = remove_scenery(units)
     units, dropped = join_repeats(units), dropped + under
     loose = False
@@ -408,7 +448,8 @@ def write(scene: dict, blob: bytearray, units: list[Unit], names: list[str], sca
     place = np.eye(4)
     place[:3, :3] *= scale
     place[:3, 3] = -base * scale
-    nodes, meshes, roots, report = [], [], [], []
+    nodes, meshes, roots, report, moving = [], [], [], [], []
+    motion = follow(scene, [piece for unit in units for piece in unit.pieces], local_matrix, lambda index: read(scene, blob, index), place)
     for unit, name in zip(units, names):
         children = []
         for piece in unit.pieces:
@@ -439,6 +480,15 @@ def write(scene: dict, blob: bytearray, units: list[Unit], names: list[str], sca
                 primitive["indices"] = len(scene["accessors"]) - 1
             meshes.append({"primitives": [primitive]})
             nodes.append({"mesh": len(meshes) - 1, "matrix": (place @ piece["world"]).T.reshape(-1).tolist()})
+            bone = motion["bones"][id(piece)] if motion else None
+            if motion and bone in motion["paths"]:
+                # The part hangs in a holder at its own middle, and the holder moves.
+                pivot = motion["paths"][bone][0]
+                shift = np.eye(4)
+                shift[:3, 3] = -pivot
+                nodes[-1]["matrix"] = (shift @ place @ piece["world"]).T.reshape(-1).tolist()
+                nodes.append({"name": f"moving-{len(moving) + 1}", "translation": pivot.tolist(), "children": [len(nodes) - 1]})
+                moving.append((len(nodes) - 1, bone))
             children.append(len(nodes) - 1)
         nodes.append({"name": name, "children": children})
         roots.append(len(nodes) - 1)
@@ -450,10 +500,36 @@ def write(scene: dict, blob: bytearray, units: list[Unit], names: list[str], sca
     scene.update(nodes=nodes, meshes=meshes, scenes=[{"nodes": [len(nodes) - 1]}], scene=0)
     for key in ("animations", "skins", "cameras"):
         scene.pop(key, None)
+    if moving:
+        scene["animations"] = [animation(scene, blob, motion, moving)]
     modern_materials(scene)
     compact(scene, blob)
     save(path, scene, blob)
     return report
+
+
+def animation(scene: dict, blob: bytearray, motion: dict, moving: list[tuple[int, int]]) -> dict:
+    """The artist's own movement, for the holders the moving parts hang in."""
+    def store(values: np.ndarray, kind: str, limits: bool = False) -> int:
+        values = values.astype(np.float32)
+        view = append(scene, blob, values.tobytes(), 0)
+        del scene["bufferViews"][view]["target"]
+        scene["accessors"].append({"bufferView": view, "componentType": 5126, "count": len(values), "type": kind, **({"min": [float(values.min())], "max": [float(values.max())]} if limits else {})})
+        return len(scene["accessors"]) - 1
+
+    times = store(motion["times"], "SCALAR", True)
+    samplers, channels, known = [], [], {}
+    for node, bone in moving:
+        if bone not in known:
+            known[bone] = []
+            _, shifts, turns, stretches = motion["paths"][bone]
+            for path, values, kind in (("translation", shifts, "VEC3"), ("rotation", turns, "VEC4"), ("scale", stretches, "VEC3")):
+                if path == "scale" and np.abs(values - 1).max() < 1e-3:
+                    continue
+                samplers.append({"input": times, "output": store(values, kind), "interpolation": "LINEAR"})
+                known[bone].append((path, len(samplers) - 1))
+        channels += [{"sampler": sampler, "target": {"node": node, "path": path}} for path, sampler in known[bone]]
+    return {"name": motion["name"] or "Movement", "samplers": samplers, "channels": channels}
 
 
 def append(scene: dict, blob: bytearray, data: bytes, target: int, extra: dict | None = None) -> int:
@@ -465,7 +541,7 @@ def append(scene: dict, blob: bytearray, data: bytes, target: int, extra: dict |
 
 def compact(scene: dict, blob: bytearray) -> None:
     """Remove geometry and pictures that no part uses any more."""
-    used = sorted({index for mesh in scene["meshes"] for primitive in mesh["primitives"] for index in [*primitive["attributes"].values(), *([primitive["indices"]] if "indices" in primitive else [])]})
+    used = sorted({index for mesh in scene["meshes"] for primitive in mesh["primitives"] for index in [*primitive["attributes"].values(), *([primitive["indices"]] if "indices" in primitive else [])]} | {index for clip in scene.get("animations", []) for entry in clip["samplers"] for index in (entry["input"], entry["output"])})
     renumber = {old: new for new, old in enumerate(used)}
     scene["accessors"] = [scene["accessors"][index] for index in used]
     for mesh in scene["meshes"]:
@@ -473,6 +549,9 @@ def compact(scene: dict, blob: bytearray) -> None:
             primitive["attributes"] = {key: renumber[index] for key, index in primitive["attributes"].items()}
             if "indices" in primitive:
                 primitive["indices"] = renumber[primitive["indices"]]
+    for clip in scene.get("animations", []):
+        for entry in clip["samplers"]:
+            entry["input"], entry["output"] = renumber[entry["input"]], renumber[entry["output"]]
     holders = [item for item in [*scene["accessors"], *scene.get("images", [])] if "bufferView" in item]
     views, fresh, moved = [], bytearray(), {}
     for index in sorted({item["bufferView"] for item in holders}):

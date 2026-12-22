@@ -6,13 +6,14 @@ anything as sourced: that label is assigned here, by matching text and numbers.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import re
 import urllib.request
 from typing import Callable
 
-from . import blueprints
+from . import blueprints, gentle
 from .research import Measurement, Research, context_for_planner, find_evidence, format_length, stem, terms
 
 SHAPES = {
@@ -107,17 +108,26 @@ def shape_guide() -> str:
     return "; ".join(f"{name} = {meaning}" for name, meaning in SHAPES.items())
 
 
+WHOLE = {"object", "architectural height", "height to pinnacle", "total", "overall"}
+DATA_SHEET = re.compile(r"(?:overall |total )?(?:height|length|width)\b\W*\d", re.IGNORECASE)  # "Height 1090 mm (without mirrors)"
+
+
 def overall_measurements(research: Research, name: str) -> list[Measurement]:
-    """Measurements of the whole object: its own Wikidata record, or a size the user typed."""
+    """Measurements of the whole object: its own Wikidata record, a line of its article's data sheet, or a size the user typed."""
     head = stem(terms(name)[-1]) if terms(name) else ""
-    result = []
+    result, sheet = [], []
+    own = research.documents and next((document.title for document in research.documents if document.kind != "user"), "")
     for item in research.measurements:
-        whole = item.about == "object" or (head and terms(item.about)[-1:] == [head])
+        about = terms(item.about)
+        # "statue" is the whole of "statue of liberty", and "pedestal" is not.
+        whole = item.about in WHOLE or (head and about[-1:] == [head]) or (about and set(about) <= set(terms(name)))
         if item.title.startswith("Wikidata:") and whole:
             result.append(item)
         elif item.title == "Your description":
             result.append(item)
-    return result
+        elif research.exact_article and item.title == own and len(item.sentence) < 90 and DATA_SHEET.match(item.sentence):
+            sheet.append(item)
+    return result + sheet
 
 
 def build_prompt(name: str, description: str, research: Research, visual_notes: str = "") -> str:
@@ -161,25 +171,15 @@ def complete_objects(text: str) -> list[dict]:
 def ask_model(model: str, prompt: str, on_part: Callable[[int, str], None] | None = None, max_tokens: int = 3400, stopped: Callable[[], bool] = lambda: False) -> dict:
     """Stream a plan. A long reply shows progress, and a truncated one keeps its finished parts."""
     payload = {
-        "model": model, "stream": True, "think": False, "format": PLAN_SCHEMA, "keep_alive": "5m",
+        "model": model, "think": False, "format": PLAN_SCHEMA,
         "options": {"temperature": 0.15, "num_predict": max_tokens, "num_ctx": 8192, "repeat_penalty": 1.05},
         "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
     }
-    request = urllib.request.Request("http://127.0.0.1:11434/api/chat", json.dumps(payload).encode(), {"content-type": "application/json"})
     text, reported = "", 0
     # The timeout covers silence between tokens, not the whole reply.
-    with urllib.request.urlopen(request, timeout=150) as response:
-        for line in response:
-            if stopped():  # leaving the block closes the connection, which stops the model
-                break
-            if not line.strip():
-                continue
-            event = json.loads(line)
-            if event.get("error"):
-                raise RuntimeError(str(event["error"])[:200])
-            message = event.get("message", {})
-            # The qwen3-vl "thinking" build streams schema-constrained JSON in the thinking field.
-            text += message.get("content") or message.get("thinking") or ""
+    with contextlib.closing(gentle.chat(payload, 150, stopped)) as reply:
+        for event in reply:
+            text += gentle.said(event)
             if "}" in text[-12:] or event.get("done"):
                 parts = complete_objects(text)
                 for index in range(reported, len(parts)):
@@ -197,6 +197,13 @@ def ask_model(model: str, prompt: str, on_part: Callable[[int, str], None] | Non
 def all_words(text: str) -> set[str]:
     """Every word, including position words: "Front bearing" is not "Rear bearing"."""
     return {stem(word) for word in re.findall(r"[A-Za-z0-9]+", text)}
+
+
+def careless(parts: list[dict]) -> bool:
+    """Whether a plan gives many different parts one and the same size, which hides them inside each other."""
+    sizes = [tuple(round(math.log(value + 1e-9), 2) for value in sorted(part["size"])) for part in parts]
+    cubes = sum(max(part["size"]) < 1.02 * min(part["size"]) for part in parts)
+    return len(parts) >= 5 and (max(map(sizes.count, sizes)) >= max(4, 0.35 * len(parts)) or cubes >= 0.5 * len(parts))
 
 
 def clean_plan(raw: dict, name: str) -> list[dict]:

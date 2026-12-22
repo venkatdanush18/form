@@ -113,5 +113,33 @@ open(sys.argv[1], "wb").write(struct.pack("<4sII", b"glTF", 2, 28 + len(text) + 
         self.assertEqual(len(set(jobs._unique_names(["Seat", "Seat", "Unidentified part"]))), 3)
 
 
+
+class SeveralTests(unittest.TestCase):
+    def test_a_title_about_several_things_is_not_one_of_them(self):
+        rate = lambda name, title: realmodels.relevance(realmodels.words(name), title, "", "")
+        self.assertLess(rate("tractor", "Two tractors with a splitting machine"), 1)
+        self.assertGreater(rate("tractor", "Final Tractor"), 2.5)
+        self.assertGreater(rate("two stroke engine", "Two Stroke Engine"), 2.5)
+        self.assertGreater(rate("tractor", "Tractor with interior"), 2)
+
+
+class SizeTests(unittest.TestCase):
+    def test_a_guess_must_agree_with_itself(self):
+        self.assertEqual(realmodels.agreed_size({"fact": "A typical helicopter is about 15 meters long.", "metres": 15}), 1500)
+        self.assertEqual(realmodels.agreed_size({"fact": "A honey bee is about 1.2 centimeters long.", "metres": 0.012}), 1.2)
+        self.assertEqual(realmodels.agreed_size({"fact": "A submarine is about 120 meters long.", "metres": 1.2}), 0)
+        self.assertEqual(realmodels.agreed_size({}), 0)
+
+    def test_sizes_of_the_whole_object_from_its_article(self):
+        from backend.assembly import planner
+        from backend.assembly.research import Document, Measurement, Research
+        def size(dimension, value, sentence, title, about="object"):
+            return Measurement("", value, "", dimension, sentence, title, "", about)
+        found = [size("height", 46000, "", "Wikidata: Statue of Liberty", "statue"), size("height", 47000, "", "Wikidata: Statue of Liberty", "pedestal")]
+        self.assertEqual([item.value_mm for item in planner.overall_measurements(Research([], found, []), "statue of liberty")], [46000])
+        article = [size("height", 1090, "Height 1090 mm (without mirrors)", "Classic 350"), size("height", 2000, "It once jumped to a height of 2 m in a show.", "Classic 350")]
+        self.assertEqual([item.value_mm for item in planner.overall_measurements(Research([Document("D1", "Classic 350", "", "")], article, [], True), "classic 350")], [1090])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -7,18 +7,20 @@ app can say so to a student.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import re
 import threading
+import time
 import urllib.request
 from pathlib import Path
 
-from . import kinds, research
+from . import gentle, kinds, research
 
 ROOT = Path(__file__).resolve().parents[2]
 STORE = ROOT / ".cache" / "lessons"
-REVISION = "lesson-v2"
+REVISION = "lesson-v5"
 MAX_PARTS = 18
 LEVELS = ("simple", "school", "expert")
 SYSTEM = (
@@ -31,11 +33,46 @@ _lock = threading.Lock()
 _one_at_a_time = threading.Lock()  # one local model run at a time keeps the computer usable
 
 
-def _schema(names: list[str]) -> dict:
+ENOUGH = 4  # certain part names a lesson can be built on
+
+
+def _same(name: str) -> str:
+    """ "Front wheels" and "Front Wheel 2" are one kind of part, and so are "Left lens" and "Right lens"."""
+    words = re.sub(r"[^a-z ]+", " ", name.casefold()).split()
+    return " ".join(research.stem(word) for word in words if word not in {"left", "right"}) or name.casefold()
+
+
+def _kinds_of(parts: list[dict], text: str) -> tuple[list[dict], dict[str, list[str]]]:
+    """One entry for each kind of part, those the articles talk about first, and the real names behind each kind."""
+    groups: dict[str, list[dict]] = {}
+    for part in parts:
+        groups.setdefault(_same(part["name"]), []).append(part)
+    said = " " + " ".join(research.stem(word) for word in re.sub(r"[^a-z ]+", " ", text.casefold()).split()) + " "
+    order = sorted(groups, key=lambda kind: (-min(said.count(f" {kind} "), 6), list(groups).index(kind)))
+    shown, names = [], {}
+    for kind in order[:MAX_PARTS]:
+        first = groups[kind][0]
+        label = re.sub(r"\s+", " ", re.sub(r"\b(?:left|right)\b|\s\d+$", " ", first["name"], flags=re.I)).strip() or first["name"]
+        shown.append({**first, "name": label[:1].upper() + label[1:]})
+        names[shown[-1]["name"]] = [part["name"] for part in groups[kind]][:6]
+    return shown, names
+
+
+def _told(part: str, text: str) -> bool:
+    """Whether a step really talks about a part. A part the text never mentions is not lit up."""
+    words = [research.stem(word) for word in re.findall(r"[a-z]{3,}", part.casefold())]
+    said = {research.stem(word) for word in re.findall(r"[a-z]{3,}", text.casefold())}
+    return any(word in said for word in words)
+
+
+def _schema(names: list[str], complete: bool = True) -> dict:
     text = {"type": "string"}
-    part_list = {"type": "array", "items": {"type": "string", "enum": names}, "minItems": 1, "maxItems": 3}
+    # An artist's model often lacks the parts that matter. Made to choose only from its names, the local model says that a
+    # car's alloys hold up its engine. So the lesson is about the real object, and the app points at the parts it is sure of.
+    one = {"type": "string", "enum": names} if complete and len(names) >= ENOUGH else {"type": "string", "maxLength": 40}
+    part_list = {"type": "array", "items": one, "minItems": 1, "maxItems": 3}
     step = {"type": "object", "properties": {"title": text, "parts": part_list, "simple": text, "school": text, "expert": text}, "required": ["title", "parts", "simple", "school", "expert"]}
-    fault = {"type": "object", "properties": {"name": text, "part": {"type": "string", "enum": names}, "what_happens": text, "signs": text}, "required": ["name", "part", "what_happens", "signs"]}
+    fault = {"type": "object", "properties": {"name": text, "part": one, "what_happens": text, "signs": text}, "required": ["name", "part", "what_happens", "signs"]}
     return {"type": "object", "properties": {
         "steps": {"type": "array", "items": step, "minItems": 4, "maxItems": 7},
         "faults": {"type": "array", "items": fault, "minItems": 1, "maxItems": 2},
@@ -44,15 +81,20 @@ def _schema(names: list[str]) -> dict:
 
 # Things that do not run are taught by how they are made and how they carry load, not by an invented motion.
 AIMS = {
+    "living": ("the {name}, a living thing: what it is, how its body is built and how it lives", "in this order: what it is, the outside of its body and what each part is for, how it moves or grows, how it senses or reacts, what it lives on, and where it lives. Each step is about one to three of its body parts"),
     "works": ("how a {name} works, from what goes in to what comes out", "in the order things happen when it is used. Each step is about one to three of the parts, and says what they do and what they pass on to the next step"),
     "object": ("how a {name} is made and why it is shaped that way", "in this order: what it is for, the parts that touch the person, the parts that carry the weight or force down to the ground, how the parts are joined, and why these materials suit it. Do not describe any part as moving by itself. Each step is about one to three of the parts"),
 }
 
 
-def build_prompt(name: str, parts: list[dict], context: str, aim: str = "works") -> str:
+def build_prompt(name: str, parts: list[dict], context: str, aim: str = "works", complete: bool = True) -> str:
     listing = "\n".join(f"- {part['name']}" + (f": {part['role'][:110]}" if part.get("role") else "") for part in parts)
+    if complete and len(parts) >= ENOUGH:
+        listed = f"Parts of the 3D model (use these exact names):\n{listing}\n\n"
+    else:
+        listed = f"Use the usual names of the main parts of a real {name}, one to three words each." + (f" Use these exact names where they fit:\n{listing}" if listing else "") + "\n\n"
     return (
-        f"Explain {AIMS[aim][0].format(name=name)}.\n\nParts of the 3D model (use these exact names):\n{listing}\n\n"
+        f"Explain {AIMS[aim][0].format(name=name)}.\n\n{listed}"
         f"Notes from public articles:\n{context or '(none found)'}\n\n"
         f"Write 5 or 6 steps {AIMS[aim][1]}. "
         "Write every step three times:\n"
@@ -64,16 +106,30 @@ def build_prompt(name: str, parts: list[dict], context: str, aim: str = "works")
     )
 
 
-def _ask(model: str, prompt: str, schema: dict) -> dict:
+def ask(model: str, system: str, prompt: str, schema: dict, length: int = 2600) -> dict:
+    """One question to the local model, answered in the given form."""
+    for heat in (0.2, 0.5):
+        try:
+            return json.loads(_written(model, system, prompt, schema, length, heat))
+        except ValueError:  # it ran on without end, or broke off, so it starts afresh with other words
+            continue
+    raise ValueError("The local AI gave no usable answer. Try again in a minute.")
+
+
+def _written(model: str, system: str, prompt: str, schema: dict, length: int, heat: float) -> str:
     payload = {
-        "model": model, "stream": False, "think": False, "format": schema, "keep_alive": "5m",
-        "options": {"temperature": 0.2, "num_predict": 2600, "num_ctx": 8192, "repeat_penalty": 1.05},
-        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
+        "model": model, "think": False, "format": schema,
+        "options": {"temperature": heat, "num_predict": length, "num_ctx": 8192, "repeat_penalty": 1.05},
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
     }
-    request = urllib.request.Request("http://127.0.0.1:11434/api/chat", json.dumps(payload).encode(), {"content-type": "application/json"})
-    with urllib.request.urlopen(request, timeout=420) as response:
-        message = json.loads(response.read()).get("message", {})
-    return json.loads(message.get("content") or message.get("thinking") or "{}")
+    text, began = "", 0.0
+    with contextlib.closing(gentle.chat(payload, 420)) as reply:
+        for event in reply:
+            began = began or time.monotonic()
+            text += gentle.said(event)
+            if (len(text) > 80 and not text[-60:].strip()) or time.monotonic() - began > 60 + length / 12:
+                raise ValueError("The local model ran on.")
+    return text
 
 
 def _clean(text: object, limit: int = 420) -> str:
@@ -95,44 +151,58 @@ def support(text: str, sentences: list[tuple[str, object]], name: str) -> dict |
     return best
 
 
-def check(raw: dict, names: list[str], sentences: list[tuple[str, object]], name: str) -> dict:
+def check(raw: dict, names: list[str], sentences: list[tuple[str, object]], name: str, complete: bool = True) -> dict:
     """Drop anything about parts that do not exist, repeats and empty text. Attach sources."""
-    known, steps, seen = {item.casefold(): item for item in names}, [], set()
+    known, steps, seen, free = {_same(item): item for item in reversed(names)}, [], set(), not complete or len(names) < ENOUGH
     for step in raw.get("steps") or []:
-        parts = [known[item.casefold()] for item in step.get("parts") or [] if str(item).casefold() in known]
+        said = [_clean(item, 40) for item in step.get("parts") or []]
+        parts = [known[_same(item)] for item in said if _same(item) in known]
+        missing = [item for item in said if item and _same(item) not in known] if free else []
         texts = {level: _clean(step.get(level)) for level in LEVELS}
         title = re.sub(r"^step\s*\d+\s*[:.\-]\s*", "", _clean(step.get("title"), 60), flags=re.I).rstrip(".")
-        if not parts or not title or not texts["school"] or texts["school"].casefold() in seen:
+        about = " ".join([title, *texts.values()])
+        parts, missing = [item for item in parts if _told(item, about)], [item for item in missing if _told(item, about)]
+        if not (parts or missing or free) or not title or not texts["school"] or texts["school"].casefold() in seen:
             continue
         seen.add(texts["school"].casefold())
         texts["simple"], texts["expert"] = texts["simple"] or texts["school"], texts["expert"] or texts["school"]
-        steps.append({"title": title, "parts": list(dict.fromkeys(parts)), **texts, "source": support(f"{texts['school']} {texts['expert']}", sentences, name)})
+        steps.append({"title": title, "parts": list(dict.fromkeys(parts)), "missing": list(dict.fromkeys(missing)), **texts, "source": support(f"{texts['school']} {texts['expert']}", sentences, name)})
     faults = []
     for fault in raw.get("faults") or []:
-        part, text = known.get(str(fault.get("part", "")).casefold()), _clean(fault.get("what_happens"))
+        said = _clean(fault.get("part"), 40)
+        part, text = known.get(_same(said)) or (said if free else ""), _clean(fault.get("what_happens"))
         if part and text:
             faults.append({"name": _clean(fault.get("name"), 60).rstrip("."), "part": part, "text": text, "signs": _clean(fault.get("signs"), 260), "source": support(text, sentences, name)})
     return {"steps": steps, "faults": faults[:2]}
 
 
-def write_lesson(name: str, parts: list[dict], model: str) -> dict:
+def write_lesson(name: str, parts: list[dict], model: str, complete: bool = True) -> dict:
     found = research.collect(name, "")
     sentences = [(sentence, document) for document in found.documents for sentence in research.split_sentences(document.text)]
+    parts, real = _kinds_of(parts, " ".join(document.text for document in found.documents))
     names = [part["name"] for part in parts]
-    aim = "object" if kinds.understand(name)["kind"] == "object" else "works"
-    lesson = check(_ask(model, build_prompt(name, parts, research.context_for_planner(found, 5200), aim), _schema(names)), names, sentences, name)
+    kind = kinds.understand(name)["kind"]
+    aim = kind if kind in {"object", "living"} and not (kind == "living" and len(names) >= ENOUGH) else "works"
+    lesson = check(ask(model, SYSTEM, build_prompt(name, parts, research.context_for_planner(found, 5200), aim, complete), _schema(names, complete)), names, sentences, name, complete)
+    for step in lesson["steps"]:
+        step["parts"] = [part for kind in step["parts"] for part in real[kind]]
+    for fault in lesson["faults"]:
+        fault["part"] = real.get(fault["part"], [fault["part"]])[0]
+    # Steps an article backs up are worth more than a longer lesson with doubtful ones in it.
+    backed = [step for step in lesson["steps"] if step["source"]]
+    if len(backed) >= 4 or ((not complete or len(names) < ENOUGH) and len(backed) >= 3):
+        lesson["steps"] = backed
     if len(lesson["steps"]) < 3:
         raise ValueError("The local model did not give a usable lesson.")
     return {**lesson, "model": model, "sources": [{"title": document.title, "url": document.url} for document in found.documents][:4]}
 
 
-def key_for(name: str, parts: list[dict], model: str) -> str:
-    return hashlib.sha256(json.dumps([REVISION, model, name.strip().casefold(), sorted(part["name"] for part in parts)]).encode()).hexdigest()[:20]
+def key_for(name: str, parts: list[dict], model: str, complete: bool = True) -> str:
+    return hashlib.sha256(json.dumps([REVISION, model, name.strip().casefold(), sorted(part["name"] for part in parts), complete]).encode()).hexdigest()[:20]
 
 
-def start(name: str, parts: list[dict], model: str) -> dict:
-    parts = parts[:MAX_PARTS]
-    key = key_for(name, parts, model)
+def start(name: str, parts: list[dict], model: str, complete: bool = True) -> dict:
+    key = key_for(name, parts, model, complete)
     path = STORE / f"{key}.json"
     with _lock:
         if key in _jobs and _jobs[key]["state"] != "failed":
@@ -145,7 +215,7 @@ def start(name: str, parts: list[dict], model: str) -> dict:
     def run() -> None:
         try:
             with _one_at_a_time:
-                lesson = write_lesson(name, parts, model)
+                lesson = write_lesson(name, parts, model, complete)
             STORE.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(lesson), encoding="utf-8")
             job.update(state="done", lesson=lesson)

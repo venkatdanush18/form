@@ -141,7 +141,7 @@ function modelNames() {
   const saved = existsSync(file) ? Object.fromEntries([...readFileSync(file, 'utf8').matchAll(/^\s*(OLLAMA_\w+)\s*=\s*"?([^"\r\n#]*)/gm)].map((match) => [match[1], match[2].trim()])) : {};
   const setting = (name, fallback) => process.env[name] || saved[name] || fallback;
   const vision = setting('OLLAMA_VISION_MODEL', 'qwen3-vl:8b');
-  return [...new Set([setting('OLLAMA_MODEL', 'llama3:latest'), vision, setting('OLLAMA_PLANNER_MODEL', vision)])];
+  return [...new Set([setting('OLLAMA_MODEL', 'qwen3-vl:8b'), vision, setting('OLLAMA_PLANNER_MODEL', vision)])];
 }
 async function modelReady(model) {
   try {

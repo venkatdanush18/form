@@ -60,8 +60,12 @@ def main() -> int:
     pictures = clip.pictures([Image.open(path) for path in request["images"]])
     good, bad = clip.words([line.format(name) for line in REAL]), clip.words([line.format(name) for line in UNREAL])
     named, other = clip.words([f"a {name}", f"a photo of a {name}", f"a 3D model of a {name}"]), clip.words(OTHER)
+    # How well each picture fits what was really typed, when the search went by another name.
+    typed = clip.words([line for text in request.get("typed") or [name] for line in (f"a {text}", f"a photo of a {text}")])
+    # A photo of the real thing tells two buildings, or a shark and a cartoon shark, apart better than any word.
+    photo = clip.pictures([Image.open(request["photo"])])[0] if request.get("photo") else None
     print(json.dumps([
-        {"realism": float((picture @ good.T).max() - (picture @ bad.T).max()) * 100, "match": float((picture @ named.T).max() - np.sort(picture @ other.T)[-1]) * 100}
+        {"alike": float(picture @ photo) * 100 if photo is not None else None, "typed": float((picture @ typed.T).max() - np.sort(picture @ other.T)[-1]) * 100, "realism": float((picture @ good.T).max() - (picture @ bad.T).max()) * 100, "match": float((picture @ named.T).max() - np.sort(picture @ other.T)[-1]) * 100}
         for picture in pictures
     ]))
     return 0

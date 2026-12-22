@@ -4,7 +4,15 @@ import { OrbitControls } from '../vendor/three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 import { GLTFExporter } from '../vendor/three/addons/exporters/GLTFExporter.js';
 import { createRealisticView } from './realistic-view.js';
+import { installLook } from './look/index.js';
 import { install as installUpgrades } from './upgrades/index.js';
+import { installChooser } from './choose/index.js';
+import { installMarks } from './choose/marks.js';
+import { installSounds } from './sounds/index.js';
+import { Pace } from './pace.js';
+import { installCompare } from './compare/index.js';
+import { installWhatIf } from './whatif/index.js';
+import { installDoubts } from './doubts/index.js';
 
 const $ = (selector) => document.querySelector(selector);
 const experience = $('#experience');
@@ -152,8 +160,7 @@ let engineTime = 0;
 let importedFile = null;
 let handTracking = null;
 let hologramEnabled = false;
-let hologramMix = 0;
-let hologramReady = false;
+let look = null; // the room, the ring of buttons and the Real, Hologram and Both views
 let partDetailMode = false;
 let detailVisibility = null;
 let xrayEnabled = false;
@@ -170,10 +177,10 @@ let generatedReferenceSource = null;
 let referencePreviewUrl = null;
 let pendingBuildPlan = null;
 let assemblyBuildActive = false;
-let lastBuildFrame = 0;
 let guideStep = 0;
 let guideAuto = false;
 let objectAudio = null;
+let objectAudioContext = null;
 let objectAudioUrl = null;
 let openSoundAttribution = null;
 let soundEnabled = false;
@@ -227,6 +234,11 @@ let savedModelsCache = [];
 let activeSavedModelId = null;
 let heartFlowPaths = [];
 let heartFlowParticles = [];
+let comparing = null; // two models side by side
+let whatIf = null; // change something or break it
+let doubts = null; // questions a student asks
+let soundBoard = null; // the sounds of one object and where they come from
+let modelMarks = null; // trust mark and part names
 let upgrades = null; // lessons, working animations, STEP import and sharing
 
 function metal(color, roughness, metalness, glow) {
@@ -561,12 +573,18 @@ function addPart(id, name, explode, build, description, origin = [0, 0, 0], soun
   components.push(component);
   return group;
 }
+/** Three.js keeps the pictures of a material in graphics memory until they are freed as well. */
+function freeMaterial(material) {
+  if (!material) return;
+  for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
+  material.dispose();
+}
 function clearModelRoot() {
   throwAnimations.length = 0;
   modelRoot.traverse((object) => {
     if (object.geometry?.dispose) object.geometry.dispose();
     const list = Array.isArray(object.material) ? object.material : [object.material];
-    for (const material of list) material?.dispose?.();
+    list.forEach(freeMaterial);
   });
   modelRoot.clear();
 }
@@ -585,9 +603,6 @@ function buildV8() {
   $('#heartFlowLegend').classList.add('hidden');
   pistonSliders.length = 0;
   importedFile = null;
-  hologramEnabled = false;
-  hologramMix = 0;
-  hologramReady = false;
   partDetailMode = false;
   detailVisibility = null;
   xrayEnabled = false;
@@ -1360,9 +1375,6 @@ function clearForNewGeneratedModel() {
   modelActions = [];
   heartFlowPaths = [];
   heartFlowParticles = [];
-  hologramEnabled = false;
-  hologramMix = 0;
-  hologramReady = false;
   partDetailMode = false;
   detailVisibility = null;
   xrayEnabled = false;
@@ -1453,10 +1465,14 @@ async function checkGenerationEngines() {
       researchReady: !!data.configured,
       provider: data.provider || 'Text provider',
       hunyuanReady: !!data.image_to_3d?.ready,
+      freesound: !!data.freesound_configured,
       hunyuanMessage: data.image_to_3d?.message || 'Hunyuan3D is not configured.',
       hunyuanWorkerReady: !!data.image_to_3d?.worker_ready,
       assembly: data.assembly || null,
     };
+    // Tools that need a separate set-up or key are shown only once that is there.
+    $('#imageShapeButton').hidden = !generationEngineState.hunyuanReady;
+    $('#openSoundSearchButton').hidden = !generationEngineState.freesound;
     if (data.assembly?.ready) {
       title.textContent = data.assembly.planner_ready ? 'Separate-part builder ready' : 'Ready for built-in objects and anatomy';
       copy.textContent = data.assembly.planner_ready ? data.assembly.message : `Start Ollama with ${data.assembly.planner_model} to plan other objects.`;
@@ -1517,11 +1533,11 @@ function setLiveBuildProgress({ title, detail, progress, step, partName, complet
 
 function beginLiveBuild(name) {
   liveBuildPercent = 0;
-  $('#liveBuildParts').innerHTML = '<li class="build-empty">Waiting for the object plan…</li>';
+  $('#liveBuildParts').innerHTML = '<li class="build-empty">Parts appear here once they are found</li>';
   $('#projectOverlay').classList.add('is-building');
   $('.project-dialog').classList.add('is-building');
   $('#projectDialogTitle').textContent = `Building ${name}`;
-  $('#projectDialogIntro').textContent = 'Watch the research and model take shape in the viewport.';
+  $('#projectDialogIntro').textContent = 'FORM finds a model, separates its parts and names them.';
   $('#liveBuildPanel').classList.remove('hidden');
   setLiveBuildProgress({ title: 'Planning object parts', detail: 'Gemini is preparing the part plan…', progress: 4, step: 1 });
 }
@@ -1530,7 +1546,7 @@ function disposePreviewTree(root) {
   root?.traverse((object) => {
     if (object.geometry) object.geometry.dispose();
     const list = Array.isArray(object.material) ? object.material : [object.material];
-    list.forEach((material) => material?.dispose?.());
+    list.forEach(freeMaterial);
   });
 }
 
@@ -1954,7 +1970,7 @@ async function researchObjectPlan(name, description, signature, button) {
   $('#referenceStatus').className = data.sources?.length ? 'research-status is-ready' : 'research-status is-warning';
 }
 
-async function createAssemblyFromForm(style = 'real', choice = 0) {
+async function createAssemblyFromForm(style = 'real', choice = 0, pick = '', ask = true) {
   const name = $('#projectNameInput').value.trim();
   const status = $('#referenceStatus');
   if (!name) {
@@ -1976,6 +1992,16 @@ async function createAssemblyFromForm(style = 'real', choice = 0) {
     payload.append('choice', String(choice));
     for (const file of referenceFiles) payload.append('images', file);
     beginLiveBuild(name);
+    if (style === 'real' && !choice && !pick && ask) {
+      const answer = await modelChooser.choose(name, $('#projectBriefInput').value.trim(), {
+        progress: (job) => setLiveBuildProgress({ title: 'Finding a realistic model', detail: job.detail || 'Reading public articles…', progress: job.progress, step: 1 }),
+        started: (id) => { assemblyJobId = id; $('#stopBuildButton').classList.remove('hidden'); },
+      });
+      if (answer.cancelled) throw new Error(answer.message || 'Nothing was built.');
+      assemblyBuildActive = false;
+      return await createAssemblyFromForm(answer.style || 'real', 0, answer.pick || '', false);
+    }
+    if (pick) payload.append('pick', pick);
     setLiveBuildProgress({ title: style === 'real' ? 'Finding a realistic model' : 'Researching the object', detail: 'Reading public articles and measurements…', progress: 1, step: 1, note: 'This usually takes 1 to 3 minutes the first time. You can close this window; the model opens when it is ready.' });
     const started = await fetch('/api/assembly', { method: 'POST', body: payload });
     let job = await started.json().catch(() => ({}));
@@ -2036,8 +2062,21 @@ async function createAssemblyFromForm(style = 'real', choice = 0) {
   }
 }
 
+/** Mark the open model as wrong for this name, remember that, and show the other matches. */
+async function wrongObject() {
+  const info = projectInfo;
+  if (!info?.assembly || info.assembly.kind === 'reference-anatomy') return showToast('This works for models that FORM found or built from a name.', true);
+  const name = lastAssemblyRequest?.name || info.name;
+  if (info.assembly.uid || info.assetId) await modelChooser.remember(name, "", info.assembly.uid || info.assetId);
+  $('#createObjectButton').click();
+  $('#projectNameInput').value = name;
+  $('#projectBriefInput').value = lastAssemblyRequest?.description || '';
+  createAssemblyFromForm();
+}
+
 function tryAnotherModel() {
   const current = projectInfo?.assembly;
+  if (current?.chosen_by_person || current?.uid) return wrongObject();
   if (current?.kind !== 'artist-model' || !(current.choices > 1)) return showToast('Another version is available only for realistic models with more than one match.', true);
   $('#createObjectButton').click();
   $('#projectNameInput').value = lastAssemblyRequest?.name || projectInfo.name;
@@ -2491,6 +2530,8 @@ function resetPartColor(part) {
 
 function updatePartPanel(part) {
   $('#partTitle').textContent = part.name;
+  modelMarks?.part(part);
+  doubts?.refresh();
   $('#partSystem').textContent = [part.system, part.parent ? `PART OF ${part.parent}` : ''].filter(Boolean).join(' · ');
   $('#partSystem').classList.toggle('hidden', !part.system && !part.parent);
   $('#partDescription').textContent = part.description || 'Imported component from the selected 3D model.';
@@ -2552,11 +2593,7 @@ function openPartView(id) {
   $('#partPanel').classList.remove('hidden');
   $('#sceneSubtitle').textContent = 'Pinch and move to turn this component · Esc returns to the assembly';
   updateSelection();
-  focusModel(1.32, 4.5);
-  const viewShift = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(-0.88);
-  camera.position.add(viewShift);
-  controls.target.add(viewShift);
-  controls.update();
+  focusModel(1.9, 1.2);
   updateStatus('Inspecting component', part.name);
   playActionCue('lock');
   if (soundEnabled && !objectAudio) {
@@ -2593,25 +2630,6 @@ function selectAt(clientX, clientY, commit = true) {
   const raycaster = new THREE.Raycaster();
   raycaster.params.Points.threshold = Math.max(0.045, camera.position.distanceTo(controls.target) * 0.012);
   raycaster.setFromCamera(cursor, camera);
-  if (hologramMix > 0.3) {
-    let nearest = Infinity;
-    let nearestId = null;
-    for (const component of components) {
-      const group = geometryById.get(component.id);
-      if (!group?.visible || !component.localBounds) continue;
-      group.updateWorldMatrix(true, false);
-      const worldBounds = component.localBounds.clone().applyMatrix4(group.matrixWorld);
-      const point = raycaster.ray.intersectBox(worldBounds, new THREE.Vector3());
-      if (!point) continue;
-      const distance = point.distanceTo(raycaster.ray.origin);
-      if (distance < nearest) { nearest = distance; nearestId = component.id; }
-    }
-    if (nearestId && commit && selectedId !== nearestId) {
-      selectedId = nearestId;
-      updateSelection();
-    }
-    return nearestId;
-  }
   const hit = raycaster.intersectObjects([...geometryById.values()], true).find((entry) => {
     let object = entry.object;
     while (object && object !== modelRoot) {
@@ -2644,8 +2662,14 @@ canvas.addEventListener('pointerup', (event) => {
 $('#closePartButton').addEventListener('click', closePartView);
 $('#backToAssemblyButton').addEventListener('click', closePartView);
 
+/** The space taken by the parts that can be seen. */
+function shownBounds() {
+  const bounds = new THREE.Box3();
+  for (const item of components) { const group = geometryById.get(item.id); if (group?.visible) bounds.expandByObject(group); }
+  return bounds.isEmpty() ? bounds.setFromObject(modelRoot) : bounds;
+}
 function focusModel(fitScale = 1.5, minDistance = 8) {
-  const bounds = new THREE.Box3().setFromObject(modelRoot);
+  const bounds = shownBounds();
   if (bounds.isEmpty()) return;
   const center = bounds.getCenter(new THREE.Vector3());
   const size = bounds.getSize(new THREE.Vector3());
@@ -2655,6 +2679,7 @@ function focusModel(fitScale = 1.5, minDistance = 8) {
   const direction = projectInfo?.anatomy === 'human-heart' ? new THREE.Vector3(0, 0.025, 1) : new THREE.Vector3(5.2, 3.1, 6.2).normalize();
   camera.position.copy(center).addScaledVector(direction, Math.max(minDistance, distance));
   controls.update();
+  look?.framed();
 }
 function updateStatus(text, footer) {
   $('#statusText').textContent = text;
@@ -2838,8 +2863,12 @@ function useOpenSound(sound) {
   if (objectAudioUrl) URL.revokeObjectURL(objectAudioUrl);
   objectAudioUrl = null;
   clearGeneratedSound();
-  objectAudio = new Audio(sound.url);
+  objectAudio = new Audio();
+  if (hostname === 'upload.wikimedia.org') objectAudio.crossOrigin = 'anonymous'; // lets the waves follow the real loudness
+  objectAudio.src = sound.url;
+  objectAudio.preservesPitch = false;
   objectAudio.loop = false;
+  objectAudio.addEventListener('ended', () => { if (openSoundAttribution?.source === sound.sourceUrl && soundEnabled) { soundEnabled = false; syncObjectSound(); } });
   objectAudio.preload = 'auto';
   objectAudio.volume = soundVolume;
   soundEnabled = true;
@@ -2847,6 +2876,22 @@ function useOpenSound(sound) {
   if (projectInfo) projectInfo.openSound = openSoundAttribution;
   syncObjectSound();
   showToast(`Playing open recording · ${sound.license}${sound.artist ? ` · ${sound.artist}` : ''}`);
+}
+
+const playRecording = (found) => useOpenSound({ title: found.title, url: found.url, sourceUrl: found.source, artist: found.artist, license: found.licence, licenseUrl: found.licence_url });
+let soundSearch = 0;
+/** Look for a free recording of the real object, and say so when there is none. */
+async function findRealSound() {
+  const mine = soundSearch += 1, info = projectInfo, name = info?.name || '';
+  if (!name) return;
+  showToast(`Looking for a free recording of a ${name.toLowerCase()}…`);
+  const { found: [found], busy } = await soundBoard.open();
+  if (mine !== soundSearch || info !== projectInfo) return;
+  if (found) { playRecording(found); soundBoard.started(found.url); return; }
+  if (upgrades.teacher.subject.data?.kind === 'machine' && upgrades.teacher.useAnyMachine()) {
+    if (setSoundEnabled(true)) return;
+  }
+  showToast(busy || `FORM found no recording of ${name.toLowerCase()}, so it stays quiet. Use More to add your own.`);
 }
 
 function createObjectSound() {
@@ -2885,6 +2930,7 @@ function syncObjectSound() {
     if (audioContext.state === 'suspended' && soundEnabled) audioContext.resume().catch(() => {});
     objectSound?.volume(soundEnabled ? soundVolume : 0);
   }
+  if (!soundEnabled) soundBoard?.stopped();
   syncSoundButton();
 }
 
@@ -2975,6 +3021,25 @@ function restoreRealScale(exportRoot) {
   for (const part of components) {
     exportRoot.traverse((object) => { if (object.isGroup && object.userData.componentId === part.id && part.home) object.position.copy(part.home); });
   }
+}
+
+/** The parts that the file's own animation moves. */
+function artistMoves() {
+  const moved = new Set();
+  for (const action of modelActions) for (const track of action.getClip().tracks) {
+    const node = THREE.PropertyBinding.findNode(modelRoot, THREE.PropertyBinding.parseTrackName(track.name).nodeName);
+    for (let holder = node; holder; holder = holder.parent) if (holder.isGroup && geometryById.get(holder.userData.componentId) === holder) { moved.add(holder.userData.componentId); break; }
+    // A clip can also move something that holds several parts.
+    node?.traverse((child) => { if (child.isMesh && child.userData.componentId) moved.add(child.userData.componentId); });
+  }
+  return [...moved];
+}
+
+/** Puts the parts back where the file has them, for saving and exporting. */
+function restArtistClips() {
+  const times = modelActions.map((action) => action.time);
+  for (const action of modelActions) action.stop();
+  return () => modelActions.forEach((action, index) => { action.play(); action.paused = !engineMotion; action.time = times[index]; });
 }
 
 async function makeSavedModelBlob() {
@@ -3119,7 +3184,13 @@ function setModelReady(ready) {
   guideStep = 0;
   projectAwaitingModel = !ready;
   upgrades?.modelChanged(ready);
+  modelMarks?.model(ready);
+  soundBoard?.forget();
+  doubts?.model(ready);
+  whatIf?.model(ready);
+  comparing?.model(ready);
   experience.classList.toggle('no-model', !ready);
+  look?.modelChanged(ready);
   modelRoot.visible = ready;
   controls.enabled = ready;
   $('#emptyProject').classList.toggle('hidden', ready);
@@ -3351,187 +3422,12 @@ function setExploded(next) {
   playActionCue(exploded ? 'open' : 'lock');
 }
 
-function componentTriangles(group) {
-  group.updateWorldMatrix(true, true);
-  const toGroup = group.matrixWorld.clone().invert();
-  const triangles = [];
-  let totalArea = 0;
-  group.traverse((object) => {
-    if (!object.isMesh || !object.geometry?.attributes?.position || object.userData.isHologramPoint || object.userData.isHologramShell) return;
-    object.updateWorldMatrix(true, false);
-    const transform = toGroup.clone().multiply(object.matrixWorld);
-    const geometry = object.geometry;
-    const position = geometry.attributes.position;
-    const index = geometry.index;
-    const count = index ? index.count : position.count;
-    const a = new THREE.Vector3();
-    const b = new THREE.Vector3();
-    const c = new THREE.Vector3();
-    const edgeA = new THREE.Vector3();
-    const edgeB = new THREE.Vector3();
-    for (let offset = 0; offset + 2 < count; offset += 3) {
-      const ia = index ? index.getX(offset) : offset;
-      const ib = index ? index.getX(offset + 1) : offset + 1;
-      const ic = index ? index.getX(offset + 2) : offset + 2;
-      a.fromBufferAttribute(position, ia).applyMatrix4(transform);
-      b.fromBufferAttribute(position, ib).applyMatrix4(transform);
-      c.fromBufferAttribute(position, ic).applyMatrix4(transform);
-      const area = edgeA.subVectors(b, a).cross(edgeB.subVectors(c, a)).length() * 0.5;
-      if (area < 0.0000001) continue;
-      totalArea += area;
-      triangles.push({ a: a.clone(), b: b.clone(), c: c.clone(), area, cumulative: totalArea });
-    }
-  });
-  return { triangles, totalArea };
-}
-
-function createHologramPoints(group, component, count, seedOffset) {
-  const { triangles, totalArea } = componentTriangles(group);
-  if (!triangles.length || !totalArea || !count) return 0;
-  const positions = new Float32Array(count * 3);
-  const colors = new Float32Array(count * 3);
-  let seed = (seedOffset + 1) * 2654435761 >>> 0;
-  const random = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  for (let point = 0; point < count; point++) {
-    const target = random() * totalArea;
-    let low = 0;
-    let high = triangles.length - 1;
-    while (low < high) {
-      const middle = (low + high) >>> 1;
-      if (triangles[middle].cumulative < target) low = middle + 1;
-      else high = middle;
-    }
-    const triangle = triangles[low];
-    const root = Math.sqrt(random());
-    const second = random();
-    const wa = 1 - root;
-    const wb = root * (1 - second);
-    const wc = root * second;
-    const offset = point * 3;
-    positions[offset] = triangle.a.x * wa + triangle.b.x * wb + triangle.c.x * wc;
-    positions[offset + 1] = triangle.a.y * wa + triangle.b.y * wb + triangle.c.y * wc;
-    positions[offset + 2] = triangle.a.z * wa + triangle.b.z * wb + triangle.c.z * wc;
-    const glint = 0.62 + random() * 0.38;
-    colors[offset] = 0.86 * glint;
-    colors[offset + 1] = 0.92 * glint;
-    colors[offset + 2] = glint;
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geometry.computeBoundingSphere();
-  const material = new THREE.PointsMaterial({
-    size: 0.016, sizeAttenuation: true, vertexColors: true, transparent: true, opacity: 0,
-    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
-  });
-  const points = new THREE.Points(geometry, material);
-  points.name = component.name + ' hologram';
-  points.userData.componentId = component.id;
-  points.userData.isHologramPoint = true;
-  points.renderOrder = 3;
-  group.add(points);
-  component.hologramPoints = points;
-  return count;
-}
-
-function buildHologramShells() {
-  const vertexShader = `
-    varying vec3 vNormalView;
-    varying vec3 vViewPosition;
-    varying vec3 vLocalPosition;
-    void main() {
-      vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-      vNormalView = normalize(normalMatrix * normal);
-      vViewPosition = -mvPosition.xyz;
-      vLocalPosition = position;
-      gl_Position = projectionMatrix * mvPosition;
-    }
-  `;
-  const fragmentShader = `
-    uniform float uTime;
-    uniform float uOpacity;
-    varying vec3 vNormalView;
-    varying vec3 vViewPosition;
-    varying vec3 vLocalPosition;
-    void main() {
-      float facing = max(dot(normalize(vNormalView), normalize(vViewPosition)), 0.0);
-      float fresnel = pow(1.0 - facing, 2.1);
-      float scan = 0.82 + 0.18 * sin(vLocalPosition.y * 86.0 - uTime * 2.8);
-      float alpha = smoothstep(0.015, 0.72, fresnel) * scan * uOpacity;
-      vec3 color = vec3(0.92, 0.98, 1.0) * (0.88 + fresnel * 0.62);
-      gl_FragColor = vec4(color, alpha);
-    }
-  `;
+function updateModelVisuals() {
   for (const component of components) {
     const group = geometryById.get(component.id);
     if (!group) continue;
     group.traverse((object) => {
-      if (!object.isMesh || object.userData.isHologramShell || object.userData.isHologramPoint) return;
-      const shell = new THREE.Mesh(object.geometry, new THREE.ShaderMaterial({
-        uniforms: { uTime: { value: engineTime }, uOpacity: { value: 0 } },
-        vertexShader, fragmentShader, transparent: true, blending: THREE.AdditiveBlending,
-        side: THREE.BackSide, depthWrite: false, toneMapped: false,
-      }));
-      shell.name = object.name + ' hologram rim';
-      shell.userData.isHologramShell = true;
-      shell.userData.componentId = component.id;
-      shell.scale.setScalar(1.018);
-      shell.renderOrder = 4;
-      object.add(shell);
-    });
-  }
-}
-
-function buildHologram() {
-  if (hologramReady) return;
-  const distributable = components.map((component) => {
-    const group = geometryById.get(component.id);
-    return { component, group, ...componentTriangles(group) };
-  }).filter((item) => item.group && item.totalArea > 0);
-  const totalArea = distributable.reduce((sum, item) => sum + item.totalArea, 0);
-  if (!distributable.length || totalArea <= 0) throw new Error('This model has no triangle surfaces to turn into a hologram.');
-  const totalPoints = renderQuality === 'high' ? 300_000 : 90_000;
-  const minimumPerPart = Math.min(1400, Math.floor(totalPoints / distributable.length));
-  const areaAllocatedPoints = totalPoints - minimumPerPart * distributable.length;
-  let used = 0;
-  for (let index = 0; index < distributable.length; index++) {
-    const item = distributable[index];
-    item.component.localBounds = new THREE.Box3().setFromObject(item.group).applyMatrix4(item.group.matrixWorld.clone().invert());
-    const count = index === distributable.length - 1
-      ? totalPoints - used
-      : minimumPerPart + Math.floor(areaAllocatedPoints * item.totalArea / totalArea);
-    used += createHologramPoints(item.group, item.component, count, index);
-  }
-  buildHologramShells();
-  hologramReady = true;
-  $('#hologramButton').classList.add('active');
-  $('#hologramButton span').textContent = 'Solid view';
-  showToast(`Hologram ready · ${Math.round(totalPoints / 1000)}k points`);
-}
-
-function updateModelVisuals(delta) {
-  const target = hologramEnabled ? 1 : 0;
-  hologramMix += (target - hologramMix) * Math.min(1, delta * 2.8);
-  if (Math.abs(target - hologramMix) < 0.002) hologramMix = target;
-  for (const component of components) {
-    const group = geometryById.get(component.id);
-    if (!group) continue;
-    group.traverse((object) => {
-      if (object.isPoints && object.userData.isHologramPoint) {
-        object.visible = hologramMix > 0.001;
-        object.material.opacity = hologramMix * (0.9 + Math.sin(engineTime * 1.3) * 0.035);
-        return;
-      }
-      if (object.userData.isHologramShell) {
-        object.visible = hologramMix > 0.001;
-        object.material.uniforms.uTime.value = engineTime;
-        object.material.uniforms.uOpacity.value = hologramMix * 1.15;
-        return;
-      }
-      if (!object.isMesh || object.userData.isHologramPoint) return;
+      if (!object.isMesh || object.userData.formHelper) return;
       const list = Array.isArray(object.material) ? object.material : [object.material];
       for (const material of list) {
         if (!material) continue;
@@ -3539,65 +3435,40 @@ function updateModelVisuals(delta) {
           materialDefaults.set(material, { opacity: material.opacity == null ? 1 : material.opacity, transparent: !!material.transparent, depthWrite: material.depthWrite !== false });
         }
         const base = materialDefaults.get(material);
-        const faded = hologramMix > 0.001;
-        const transparent = base.transparent || faded || xrayEnabled;
+        const transparent = base.transparent || xrayEnabled;
         if (material.transparent !== transparent) material.needsUpdate = true;
         material.transparent = transparent;
-        material.opacity = base.opacity * (1 - hologramMix) * (xrayEnabled ? 0.22 : 1);
-        material.depthWrite = base.depthWrite && !xrayEnabled && hologramMix < 0.001;
+        material.opacity = base.opacity * (xrayEnabled ? 0.22 : 1);
+        material.depthWrite = base.depthWrite && !xrayEnabled;
       }
-      object.visible = hologramMix < 0.985;
     });
   }
 }
 
-function setHologram(value) {
-  if (projectAwaitingModel) return false;
-  const next = value == null ? !hologramEnabled : value;
-  if (next) {
-    try { buildHologram(); }
-    catch (error) { showToast(error.message || 'Hologram generation failed.', true); return false; }
-  }
-  hologramEnabled = next;
-  experience.classList.toggle('hologram-view', next);
-  if (!next) togglePepperGhost(false);
-  $('#hologramButton').classList.toggle('active', next);
-  $('#hologramButton span').textContent = next ? 'Solid view' : 'Hologram';
-  updateStatus(next ? 'Hologram view' : 'Model ready', next ? 'Black field · scanlines · fresnel edge glow' : 'Ready to explore');
-  playActionCue(next ? 'power' : 'lock');
+/** Show the object as 'real', 'hologram' or 'both'. The Hologram button, gesture, key and voice command use this too. */
+function setView(view) {
+  if (projectAwaitingModel || !look) return false;
+  if (pepperGhostEnabled && view !== 'hologram') togglePepperGhost(false);
+  look.setView(view);
+  hologramEnabled = view === 'hologram';
+  experience.classList.toggle('hologram-view', hologramEnabled);
+  $('#hologramButton').classList.toggle('active', hologramEnabled);
+  $('#hologramButton span').textContent = hologramEnabled ? 'Solid view' : 'Hologram';
+  updateStatus({ real: 'Real view', hologram: 'Hologram view', both: 'Real and hologram' }[view], view === 'both' ? 'Drag the line to move it' : 'Ready to explore');
+  playActionCue(view === 'real' ? 'lock' : 'power');
   return true;
 }
-
-function clearHologramPoints() {
-  for (const component of components) {
-    const group = geometryById.get(component.id);
-    if (!group) continue;
-    const hologramObjects = [];
-    group.traverse((object) => {
-      if (object.userData.isHologramPoint || object.userData.isHologramShell) hologramObjects.push(object);
-    });
-    for (const object of hologramObjects) {
-      if (object.userData.isHologramPoint) object.geometry.dispose();
-      object.material?.dispose?.();
-      object.parent?.remove(object);
-    }
-    component.hologramPoints = null;
-  }
-  hologramReady = false;
+function setHologram(value) {
+  const next = value == null ? !hologramEnabled : value;
+  return next === hologramEnabled && look?.view() !== 'both' ? true : setView(next ? 'hologram' : 'real');
 }
 
 function setQuality() {
   renderQuality = renderQuality === 'high' ? 'fast' : 'high';
-  const ratio = Math.min(window.devicePixelRatio || 1, renderQuality === 'high' ? 1.7 : 1.05);
-  renderer.setPixelRatio(ratio);
-  fitRenderer();
+  pace.limit(renderQuality === 'high' ? 0 : 2);
   $('#qualityButton span').textContent = `Quality: ${renderQuality}`;
   $('#qualityButton').title = renderQuality === 'high' ? 'High quality · richer hologram and sharper edges' : 'Fast quality · lighter rendering for slower devices';
-  if (hologramReady) {
-    clearHologramPoints();
-    try { buildHologram(); }
-    catch (error) { showToast(error.message || 'Could not rebuild hologram.', true); }
-  } else showToast(renderQuality === 'high' ? 'High render quality' : 'Fast render quality');
+  showToast(renderQuality === 'high' ? 'High render quality' : 'Fast render quality');
 }
 
 function togglePepperGhost(value) {
@@ -3642,22 +3513,42 @@ function setXray(value) {
   updateStatus(xrayEnabled ? 'X-ray view' : (exploded ? 'Assembly exploded' : 'Model ready'), xrayEnabled ? 'M · see through the full model' : 'Solid materials restored');
 }
 
+let lightFrames = 0;
+/** Turning a model down is better than a computer that freezes. The look can listen to these levels as well. */
+const pace = new Pace((level, { ratio, shadows }) => {
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratio));
+  renderer.shadowMap.autoUpdate = shadows;
+  if (shadows) renderer.shadowMap.needsUpdate = true;
+  document.body.classList.toggle('is-light', level > 1);
+  look?.setQuality?.(level);
+  fitRenderer();
+});
+for (const kind of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'click', 'resize']) addEventListener(kind, () => pace.wake(performance.now()), { passive: true, capture: true });
+const seenFrom = new THREE.Matrix4();
+/** Also true while an eased camera is still coming to rest. */
+function cameraMoved() {
+  controls.update();
+  camera.updateMatrixWorld();
+  const moved = camera.matrixWorld.elements.some((value, i) => Math.abs(value - seenFrom.elements[i]) > 1e-5);
+  if (moved) seenFrom.copy(camera.matrixWorld);
+  return moved;
+}
+
 function animate() {
   requestAnimationFrame(animate);
-  // The local model shares this Mac's GPU. Drawing less while it plans makes builds much faster.
-  if (assemblyBuildActive && performance.now() - lastBuildFrame < 400) return;
-  lastBuildFrame = performance.now();
   const now = performance.now();
+  if (cameraMoved() || engineMotion || clipRecorder || throwAnimations.length || upgrades?.teaching() || look?.moving()) pace.wake(now, 400);
+  // The local model shares the graphics chip, so FORM draws less while an object is being built.
+  if (!pace.due(now, { building: assemblyBuildActive })) return;
   const delta = Math.min((now - lastFrame) / 1000, 0.05);
   lastFrame = now;
-  controls.update();
-  realisticView.set(!!projectInfo?.assembly && !hologramEnabled);
+  realisticView.set(true);
   if (engineMotion) {
     engineTime += delta * (2.8 + throttle * 5.2);
     if (modelMixer) modelMixer.update(delta * (1 + throttle * 1.85));
     if (!importedFile && !projectInfo?.generator) {
       const crank = geometryById.get('crank');
-      crankTurns += delta * (0.6 + throttle * 1.2);
+      crankTurns += delta * (0.6 + throttle * 1.2) * (whatIf?.pace() ?? 1);
       if (crank) crank.rotation.x = (crankTurns % 1) * Math.PI * 2;
       for (const item of pistonSliders) item.slider.position.y = item.homeY + 0.105 * Math.cos((crankTurns + item.phase) * Math.PI * 2);
     } else if (projectInfo?.anatomy === 'human-heart') {
@@ -3668,7 +3559,7 @@ function animate() {
     } else if (upgrades?.moves() || upgrades?.teaching()) {
       // The parts themselves move, so the whole model stays still.
     } else if (projectInfo?.generator) {
-      modelRoot.rotation.y += delta * (0.16 + throttle * 0.3);
+      if (!modelActions.length) modelRoot.rotation.y += delta * (0.16 + throttle * 0.3);
     } else if (!modelActions.length) {
       modelRoot.rotation.y += delta * (0.22 + throttle * 0.48);
     }
@@ -3684,10 +3575,13 @@ function animate() {
   halo.rotation.z += delta * 0.055;
   haloTwo.rotation.y -= delta * 0.035;
   updateExplosion(delta);
-  upgrades?.tick(delta, 1 + throttle * 1.8);
+  upgrades?.tick(delta, (1 + throttle * 1.8) * (whatIf?.pace() ?? 1));
+  if (objectAudio && openSoundAttribution) objectAudio.playbackRate = engineMotion ? 1 + throttle * 0.6 : 1; // running faster sounds faster
+  soundBoard?.tick(delta);
   updateThrownParts(now);
-  updateModelVisuals(delta);
-  renderer.render(scene, camera);
+  updateModelVisuals();
+  if (!renderer.shadowMap.autoUpdate && (lightFrames = (lightFrames + 1) % 12) === 0) renderer.shadowMap.needsUpdate = true; // shadows still follow, less often
+  if (look) look.render(delta); else renderer.render(scene, camera);
   renderPepperGhost();
   updateExplainerPresentation(now);
   renderClipFrame(now);
@@ -3724,8 +3618,9 @@ function setMotion(value) {
   }
   $('#motionButton').classList.toggle('active', value);
   $('#motionButton span').textContent = value ? 'Pause' : 'Run model';
-  const runningDetail = projectInfo?.anatomy === 'human-heart' ? 'Animated teaching path · blue to lungs, red to body' : modelActions.length ? 'Playing animation from the GLB' : upgrades?.moves() ? 'Teaching animation · not a physics simulation' : projectInfo?.assembly ? 'Turning round so you can see every side' : projectInfo?.generator ? 'Local preview turntable · visual motion only' : importedFile ? 'Showcase turntable · visual motion only' : 'Mechanism animation · not a physics simulation';
-  updateStatus(value ? (projectInfo?.anatomy === 'human-heart' ? 'Blood flow in motion' : 'Motion playing') : (exploded ? 'Assembly exploded' : 'Model ready'), value ? runningDetail : 'Ready to explore');
+  const still = !!projectInfo?.assembly && !modelActions.length && !upgrades?.canMove();
+  const runningDetail = projectInfo?.anatomy === 'human-heart' ? 'Animated teaching path · blue to lungs, red to body' : modelActions.length ? 'The movement the artist made for this model' : upgrades?.moves() ? 'Teaching animation · not a physics simulation' : projectInfo?.assembly ? 'Turning the whole model · its parts stay still' : projectInfo?.generator ? 'Local preview turntable · visual motion only' : importedFile ? 'Showcase turntable · visual motion only' : 'Mechanism animation · not a physics simulation';
+  updateStatus(value ? (projectInfo?.anatomy === 'human-heart' ? 'Blood flow in motion' : still ? 'No moving parts known' : 'Motion playing') : (exploded ? 'Assembly exploded' : 'Model ready'), value ? runningDetail : 'Ready to explore');
   syncObjectSound();
   if (value && !importedFile && !projectInfo?.generator && $('#howPanel').classList.contains('hidden') === false) guideAuto = true;
   else if (!value) guideAuto = false;
@@ -3782,7 +3677,7 @@ function validateSourceManifest(manifest) {
   return manifest;
 }
 
-function addImportedPart(node, index, root, normalizationScale, center) {
+function addImportedPart(node, index, root, normalizationScale, center, animated = false) {
   const before = new THREE.Box3().setFromObject(node);
   if (before.isEmpty()) return;
   const sourceSize = before.getSize(new THREE.Vector3()).divideScalar(Math.max(normalizationScale, 1e-9));
@@ -3799,7 +3694,15 @@ function addImportedPart(node, index, root, normalizationScale, center) {
   group.userData.componentId = id;
   group.position.copy(localCenter);
   root.add(group);
-  group.attach(node);
+  if (animated && node.parent) {
+    // A clip sets a node's own position and turn, so those must stay as the file has them.
+    const holder = new THREE.Group();
+    group.updateWorldMatrix(true, false);
+    node.parent.updateWorldMatrix(true, false);
+    holder.applyMatrix4(group.matrixWorld.clone().invert().multiply(node.parent.matrixWorld));
+    group.add(holder);
+    holder.add(node);
+  } else group.attach(node);
   const materialNames = new Set();
   group.traverse((object) => { if (object.isMesh) { object.userData.componentId = id; object.castShadow = true; object.receiveShadow = true; } });
   group.traverse((object) => {
@@ -3882,10 +3785,7 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
     partDetailMode = false;
     detailVisibility = null;
     $('#partPanel').classList.add('hidden');
-    hologramEnabled = false;
-    hologramMix = 0;
-    hologramReady = false;
-    experience.classList.remove('hologram-view', 'pepper-ghost');
+    experience.classList.remove('pepper-ghost');
     pepperGhostEnabled = false;
     pepperCanvas.classList.add('hidden');
     $('#hologramButton').classList.remove('active');
@@ -3918,7 +3818,7 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
     }
     bindings.forEach((binding, index) => {
       const partCountBefore = components.length;
-      addImportedPart(binding.node, index, root, normalizationScale, normalizedCenter);
+      addImportedPart(binding.node, index, root, normalizationScale, normalizedCenter, !!gltf.animations?.length);
       if (components.length === partCountBefore) throw new Error(`Manifest node “${binding.node.name || index + 1}” has no visible mesh geometry.`);
       const part = components[components.length - 1];
       const group = part && geometryById.get(part.id);
@@ -3927,7 +3827,8 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
         const spec = source.specs || {};
         part.sourceNodePath = binding.sourcePath;
         part.source = externalManifest ? 'Source GLB + FORM manifest' : 'Saved source assembly';
-        part.name = source.mesh_name || part.name;
+        part.name = source.given_name || source.mesh_name || part.name;
+        part.sourceId = source.id || '';
         part.system = source.system || '';
         part.parent = source.parent || '';
         part.description = source.summary || source.role || part.description;
@@ -3976,7 +3877,7 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
     });
     importedFile = file;
     if (gltf.animations?.length) {
-      modelMixer = new THREE.AnimationMixer(gltf.scene);
+      modelMixer = new THREE.AnimationMixer(root); // the parts have moved out of the file's own scene
       modelActions = gltf.animations.map((clip) => {
         const action = modelMixer.clipAction(clip);
         action.setLoop(THREE.LoopRepeat, Infinity);
@@ -4035,7 +3936,7 @@ function setGestureMode(active, message) {
   gestureHud.classList.toggle('hidden', !active);
   gestureBrightness.classList.toggle('hidden', !active);
   $('#gestureButton').classList.toggle('active', active);
-  $('#gestureButton span:nth-child(2)').textContent = active ? 'Gesture active' : 'Gesture mode';
+  $('#gestureButton span:nth-child(2)').textContent = active ? 'Hands on' : 'Hands';
   if (active) setGestureCameraLayout(gestureCameraLayout);
   if (!active) setGestureCue('', '');
   if (message) $('#gestureText').textContent = message;
@@ -4844,7 +4745,7 @@ function stopHandTracking(announce) {
 function recenterView() {
   modelRoot.rotation.set(0, 0, 0);
   if (partDetailMode) {
-    focusModel(1.32, 4.5);
+    focusModel(1.9, 1.2);
     const shift = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(-0.88);
     camera.position.add(shift);
     controls.target.add(shift);
@@ -4881,6 +4782,7 @@ function recalibrateGestures() {
 function setSoundEnabled(value, feedback = '') {
   if (value && !objectAudio) {
     const { key, recipe } = soundProfileForObject();
+    if (key === 'unknown') { findRealSound(); return false; }
     if (!recipe) {
       const name = (projectInfo?.name || 'this object').toLowerCase();
       showToast(key === 'silent' ? `A real ${name} makes no sound by itself.` : `FORM has no matching sound for ${name}. Use More to find or add a recording.`);
@@ -4897,6 +4799,7 @@ function setSoundEnabled(value, feedback = '') {
   }
   soundEnabled = value;
   if (!value) throttle = 0;
+  if (value && !objectAudio) { soundBoard.open(); soundBoard.started('made'); }
   // A sound without its movement would not match, so the model starts with it.
   if (value && !objectAudio && !engineMotion && upgrades?.canMove()) setMotion(true);
   syncObjectSound();
@@ -5076,7 +4979,6 @@ function drawGestureOverlay(context, width, height) {
 
 function drawViewportCanvas(context, source, width, height) {
   context.save();
-  context.filter = hologramEnabled ? 'none' : experience.classList.contains('colored-model') ? 'contrast(1.08)' : 'grayscale(1) contrast(1.08)';
   context.drawImage(source, 0, 0, width, height);
   context.restore();
 }
@@ -5093,8 +4995,7 @@ function renderClipFrame(now) {
     drawMediaCover(clipContext, video, clipCanvas.width, clipCanvas.height, true);
     drawGestureOverlay(clipContext, clipCanvas.width, clipCanvas.height);
   } else {
-    clipContext.fillStyle = hologramEnabled ? '#000' : '#080d10';
-    clipContext.fillRect(0, 0, clipCanvas.width, clipCanvas.height);
+    look.paint(clipContext, clipCanvas.width, clipCanvas.height);
   }
   drawViewportCanvas(clipContext, source, clipCanvas.width, clipCanvas.height);
   if (explainerVideoState?.caption) {
@@ -5279,8 +5180,7 @@ function captureScreenshot() {
     drawMediaCover(context, video, output.width, output.height, true);
     drawGestureOverlay(context, output.width, output.height);
   } else {
-    context.fillStyle = hologramEnabled ? '#000' : '#080d10';
-    context.fillRect(0, 0, output.width, output.height);
+    look.paint(context, output.width, output.height);
   }
   drawViewportCanvas(context, source, output.width, output.height);
   output.toBlob((blob) => {
@@ -5320,86 +5220,6 @@ function toggleClipRecording() {
   } catch (error) {
     showToast(error.message || 'Could not start recording.', true);
   }
-}
-
-function askPartByVoice() {
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Recognition) { showToast('Voice questions are not supported in this browser.', true); return; }
-  if (activeQuestionRecognizer) {
-    activeQuestionRecognizer.stop();
-    activeQuestionRecognizer = null;
-    $('#askPartButton span').textContent = 'Ask about this part';
-    return;
-  }
-  const part = components.find((item) => item.id === selectedId);
-  if (!part) { showToast('Select a part before asking a question.', true); return; }
-  const recognition = new Recognition();
-  recognition.lang = navigator.language || 'en-US';
-  recognition.continuous = false;
-  recognition.interimResults = false;
-  activeQuestionRecognizer = recognition;
-  $('#askPartButton span').textContent = 'Listening… tap to cancel';
-  $('#partAnswer').textContent = 'Ask a question about ' + part.name + '.';
-  $('#partAnswer').classList.remove('hidden');
-  recognition.onresult = async (event) => {
-    const question = event.results?.[0]?.[0]?.transcript?.trim();
-    if (!question) return;
-    const button = $('#askPartButton');
-    button.disabled = true;
-    button.querySelector('span').textContent = 'Researching…';
-    $('#partAnswer').textContent = `Question: “${question}” · checking sources…`;
-    const questionController = new AbortController();
-    activeQuestionController = questionController;
-    try {
-      const response = await fetch('/api/ask', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        signal: questionController.signal,
-        body: JSON.stringify({
-          object_name: projectInfo?.name || modelRoot.name,
-          object_summary: projectAnalysis?.summary || projectInfo?.notes || '',
-          part_name: part.name,
-          part_description: part.description || '',
-          question,
-        }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.detail || 'Could not get an answer.');
-      const paragraph = document.createElement('span');
-      paragraph.textContent = data.answer;
-      const answer = $('#partAnswer');
-      answer.replaceChildren(paragraph);
-      if (data.limitations?.length) {
-        const note = document.createElement('small');
-        note.textContent = data.limitations.join(' · ');
-        answer.append(note);
-      }
-      for (const source of data.sources || []) {
-        const sourceUrl = safeSourceUrl(source.url);
-        if (!sourceUrl) continue;
-        const link = document.createElement('a');
-        link.href = sourceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = source.title;
-        answer.append(link);
-      }
-      speakVoice(data.answer);
-    } catch (error) {
-      if (error.name !== 'AbortError') $('#partAnswer').textContent = error.message || 'Could not answer this question.';
-    } finally {
-      if (activeQuestionController === questionController) activeQuestionController = null;
-      button.disabled = false;
-      button.querySelector('span').textContent = 'Ask about this part';
-    }
-  };
-  recognition.onerror = (event) => {
-    $('#partAnswer').textContent = event.error === 'not-allowed' ? 'Microphone permission was denied.' : 'I could not hear that. Try again in a quieter place.';
-    $('#partAnswer').classList.remove('hidden');
-  };
-  recognition.onend = () => {
-    if (activeQuestionRecognizer !== recognition) return;
-    activeQuestionRecognizer = null;
-    if ($('#askPartButton').querySelector('span').textContent.startsWith('Listening')) $('#askPartButton').querySelector('span').textContent = 'Ask about this part';
-  };
-  try { recognition.start(); }
-  catch (error) { activeQuestionRecognizer = null; $('#askPartButton span').textContent = 'Ask about this part'; showToast('Could not start voice recognition.', true); }
 }
 
 function stopPartQuestion() {
@@ -5905,7 +5725,7 @@ $('#screenshotButton').addEventListener('click', captureScreenshot);
 $('#recordClipButton').addEventListener('click', toggleClipRecording);
 $('#explainerVideoButton').addEventListener('click', createExplainerVideo);
 $('#exportResearchSheetButton').addEventListener('click', exportResearchSheet);
-$('#askPartButton').addEventListener('click', askPartByVoice);
+$('#askPartButton').addEventListener('click', () => doubts.show());
 $('#sidebarCreateButton').addEventListener('click', openProjectDialog);
 $('#sidebarPartsButton').addEventListener('click', () => $('#partsButton').click());
 $('#sidebarGestureButton').addEventListener('click', () => $('#gestureButton').click());
@@ -5963,6 +5783,7 @@ $('#generateObjectButton').addEventListener('click', () => createAssemblyFromFor
 $('#imageShapeButton').addEventListener('click', createObjectFromForm);
 $('#exportStepButton').addEventListener('click', exportStep);
 $('#anotherModelButton').addEventListener('click', tryAnotherModel);
+const modelChooser = installChooser({ input: $('#projectNameInput'), panel: $('#liveBuildPanel'), submit: () => createAssemblyFromForm() });
 $('#schematicButton').addEventListener('click', () => createAssemblyFromForm('schematic'));
 $('#stopBuildButton').addEventListener('click', () => {
   if (assemblyJobId) fetch(`/api/assembly/${assemblyJobId}/cancel`, { method: 'POST' }).catch(() => showToast('The build could not be stopped. Check that FORM is running.', true));
@@ -6069,7 +5890,7 @@ document.addEventListener('visibilitychange', () => {
 upgrades = installUpgrades({
   scene, camera, renderer, controls, modelRoot,
   openPart: (id) => openPartView(id),
-  busy: () => partDetailMode || projectAwaitingModel || hologramMix > 0.3 || pepperGhostEnabled || !$('#projectOverlay').classList.contains('hidden'),
+  busy: () => partDetailMode || projectAwaitingModel || pepperGhostEnabled || !$('#projectOverlay').classList.contains('hidden'),
   apart: () => explosionAmount, inPart: () => partDetailMode,
   talking: () => !!(voiceAudio && !voiceAudio.paused) || !!(window.speechSynthesis?.speaking && !window.speechSynthesis.paused),
   /** Pause or carry on. Returns true when the voice is now paused. */
@@ -6082,7 +5903,8 @@ upgrades = installUpgrades({
     return true;
   },
   setVoicePace(value) { voicePace = value; if (voiceAudio) voiceAudio.playbackRate = value; },
-  components, geometryById, info: () => projectInfo, selected: () => selectedId, xray: () => xrayEnabled,
+  components, geometryById, artistMoves, restArtistClips, info: () => projectInfo, selected: () => selectedId, xray: () => xrayEnabled,
+  handsOn: () => !$('#gestureHud').classList.contains('hidden'), nightFrom: () => (look ? look.nightFrom() : 1),
   moving: () => engineMotion, setMotion, explode: setExploded, closePart: closePartView, closeGuide: () => showHowPanel(false),
   guideSteps: guideStepsForCurrentModel, guideIndex: () => guideStep, showStep: updateGuide,
   speak: speakVoice, stopSpeaking: stopVoicePlayback, toast: showToast, status: updateStatus,
@@ -6102,6 +5924,74 @@ upgrades = installUpgrades({
   },
   realScale(root) { restoreRealScale(root); return !!(projectInfo?.assembly && projectInfo.modelScale); },
 });
+
+look = installLook({
+  scene, camera, renderer, root: modelRoot, bounds: shownBounds, info: () => projectInfo, setView,
+  apart: () => exploded || explosionAmount > 0.001, inPart: () => partDetailMode, newObject: openProjectDialog, sample: loadV8Sample,
+  // Pictures for a mirror and for videos have the object in the middle.
+  controls, studying: () => !$('#howPanel').classList.contains('hidden') || !$('#gestureHud').classList.contains('hidden') || xrayEnabled,
+  centred: () => pepperGhostEnabled || clipRecorder?.state === 'recording',
+});
+
+modelMarks = installMarks({
+  info: () => projectInfo, wrong: wrongObject, toast: showToast,
+  renamed(part) { const group = geometryById.get(part.id); if (group) { group.name = part.name; if (group.userData.voirManifest) Object.assign(group.userData.voirManifest, { name: part.name, role: part.description }); } setMotion(false); upgrades.modelChanged(true); updatePartPanel(part); renderPartsDrawer(); },
+});
+modelChooser.suggest($('#formSearchInput'), () => $('#formSearch').requestSubmit(), $('#formSuggestions'));
+
+doubts = installDoubts({
+  opened: () => { soundBoard?.hide(); whatIf?.hide(); look?.refit(); }, closed: () => look?.refit(),
+  stage: experience, components, info: () => projectInfo, speak: speakVoice, pauseLesson: stopVoicePlayback,
+  selectedPart: () => (partDetailMode ? selectedPart() : null),
+  step: () => ($('#howPanel').classList.contains('hidden') ? null : upgrades.guideSteps()?.[guideStep] || null),
+  point(ids) { upgrades.teacher.look.emphasise(ids); if (ids.length && !partDetailMode) upgrades.teacher.fly(ids); },
+  remember: (object, question, check, why) => upgrades.progress.doubt(object, question, check, why),
+  answered: (object, question, right) => upgrades.progress.answer(object, question, 'doubt', right),
+});
+
+soundBoard = installSounds({
+  opened: () => { doubts.hide(); whatIf?.hide(); }, refit: () => look?.refit(),
+  stage: experience, scene, camera, components, geometryById, info: () => projectInfo, made: soundProfileForObject,
+  silent: () => soundProfileForObject().key === 'silent',
+  isOn: () => soundEnabled, busy: () => projectAwaitingModel || pepperGhostEnabled, guiding: () => !$('#howPanel').classList.contains('hidden'),
+  emphasise: (ids) => upgrades.teacher.look.emphasise(ids),
+  playRecording, stop: () => setSoundEnabled(false),
+  playMade() { clearObjectAudio(); setSoundEnabled(true); },
+  async find(name) {
+    try {
+      const response = await fetch(`/api/recording?name=${encodeURIComponent(name.slice(0, 90))}`), data = await response.json();
+      return response.ok ? { found: data.recordings, busy: '' } : { found: [], busy: data.detail };
+    } catch { return { found: [], busy: 'FORM could not look for a recording. Check the internet connection.' }; }
+  },
+  /** Give the waves something to listen to, once the sound exists. */
+  hook(listen) {
+    if (objectSound && audioContext) return listen(objectSound.master, audioContext);
+    if (!objectAudio?.crossOrigin) return;
+    const context = objectAudioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (context.state === 'suspended') context.resume().catch(() => {});
+    const node = objectAudio.formNode ||= context.createMediaElementSource(objectAudio);
+    node.connect(context.destination);
+    listen(node, context);
+  },
+});
+
+comparing = installCompare({
+  environment: scene.environment, info: () => projectInfo || { name: $('#sceneTitle').textContent.toLowerCase() }, speak: speakVoice, quiet: stopVoicePlayback,
+  blob: makeSavedModelBlob, manifest: createObjectManifest, bind: resolveManifestParts, saved: listSavedModels, savedFile: loadSavedModelFile, savedId: () => activeSavedModelId,
+  read: (buffer) => new Promise((resolve, reject) => new GLTFLoader().parse(buffer, '', resolve, reject)),
+  opened() { setMotion(false); stopVoicePlayback(); },
+});
+whatIf = installWhatIf({
+  opened: () => { doubts.hide(); soundBoard.hide(); if (partDetailMode) closePartView(); if (exploded) setExploded(false); stopVoicePlayback(); look?.refit(); }, closed: () => look?.refit(),
+  stage: experience, components, geometryById, info: () => projectInfo, selectedPart,
+  moving: () => (projectInfo?.assembly ? upgrades.movingParts() : components.filter((part) => /crank|piston/i.test(part.name)).map((part) => part.id)), run: (on) => { if (engineMotion !== on) setMotion(on); }, hold: (ids) => upgrades.hold(ids),
+  point: (ids, options) => upgrades.teacher.look.emphasise(ids, options),
+});
+// The lesson, the part card and these boards share one place, so opening one closes the other.
+for (const id of ['#howButton', '#learnButton', '#sidebarGuideButton', '#sidebarLearningButton', '#partsButton']) $(id)?.addEventListener('click', () => { doubts.hide(); soundBoard.hide(); whatIf.hide(); }, true);
+// Saving, sharing and exporting always use the model as it was made.
+$('#moreControlsButton').addEventListener('click', () => whatIf.hide(), true);
+document.querySelector('.look-extras')?.prepend($('#soundButton')); // sound is used too often to hide in More
 
 projectInfo = null;
 projectAnalysis = null;

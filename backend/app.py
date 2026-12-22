@@ -23,13 +23,13 @@ from collections import OrderedDict
 from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import JSONResponse, FileResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 from dotenv import load_dotenv
 
 from backend.assembly import jobs as assembly_jobs
-from backend.assembly import kinds, places, step_import, teacher
+from backend.assembly import compare, gentle, kinds, places, doubts, sounds, step_import, teacher, whatif
 
 load_dotenv()
 
@@ -39,7 +39,7 @@ MAX_IMAGES = 6
 ALLOWED_MIME_TYPES = {"image/jpeg", "image/png", "image/webp"}
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 GEMINI_IMAGE_MODEL = os.getenv("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3:latest")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3-vl:8b")
 OLLAMA_VISION_MODEL = os.getenv("OLLAMA_VISION_MODEL", "qwen3-vl:8b")
 PLANNER_MODEL = os.getenv("OLLAMA_PLANNER_MODEL", OLLAMA_VISION_MODEL)
 FREESOUND_API_KEY = os.getenv("FREESOUND_API_KEY", "").strip()
@@ -235,26 +235,15 @@ def _ollama_json(
         user_message["images"] = [image["data"] for image in images]
     payload: dict[str, object] = {
         "model": model or OLLAMA_MODEL,
-        "stream": False,
         "think": False,
         "format": output_schema or "json",
-        "options": {"temperature": 0.1, "num_predict": max_tokens},
+        "options": {"temperature": 0.1, "num_predict": max_tokens, "num_ctx": 8192},  # one size everywhere, or the model is loaded again
         "messages": [
             {"role": "system", "content": system},
             user_message,
         ],
     }
-    request = urllib.request.Request(
-        "http://127.0.0.1:11434/api/chat",
-        data=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
-        headers={"content-type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(request, timeout=180) as response:
-        result = json.loads(response.read())
-    message = result.get("message", {})
-    # qwen3-vl returns schema-constrained JSON in the thinking field and leaves content empty.
-    output = str(message.get("content") or message.get("thinking") or "").strip()
+    output = gentle.reply(payload, 180).strip()
     if not output:
         raise ValueError("The local model returned no final answer. Increase its output budget or check Ollama logs.")
     if output.startswith("```"):
@@ -524,6 +513,7 @@ async def start_hunyuan_worker(repo: Path, python: Path) -> dict[str, object]:
 @app.on_event("shutdown")
 async def stop_hunyuan_worker() -> None:
     assembly_jobs.stop_all()
+    await asyncio.to_thread(gentle.free)
     process = HUNYUAN_WORKER_PROCESS
     if process and process.returncode is None:
         process.terminate()
@@ -965,8 +955,9 @@ async def start_assembly(
     name: str = Form(..., min_length=1, max_length=90),
     description: str = Form(default="", max_length=1200),
     images: list[UploadFile] = File(default=[]),
-    style: str = Form(default="real", pattern="^(real|schematic)$"),
+    style: str = Form(default="real", pattern="^(real|schematic|find)$"),
     choice: int = Form(default=0, ge=0, le=50),
+    pick: str = Form(default="", pattern="^[0-9a-f]{0,40}$"),
 ) -> dict[str, object]:
     """Start a separate-part build. The work continues in the background; poll its status."""
     if not name.strip():
@@ -984,7 +975,35 @@ async def start_assembly(
         photos.append(content)
     if sum(map(len, photos)) > MAX_TOTAL_BYTES:
         raise HTTPException(status_code=413, detail="Reference photos must total no more than 18 MB.")
-    return assembly_jobs.start(name, description, photos, PLANNER_MODEL, style, choice).view()
+    return assembly_jobs.start(name, description, photos, PLANNER_MODEL, style, choice, pick).view()
+
+
+class ModelChoice(BaseModel):
+    name: str = Field(min_length=1, max_length=90)
+    picked: str = Field(default="", pattern="^[0-9a-f]{0,40}$")
+    wrong: str = Field(default="", pattern="^[0-9a-f]{0,40}$")
+
+
+@app.post("/api/model-choice")
+async def remember_model_choice(request: ModelChoice) -> dict[str, object]:
+    """Remember on this computer which model is right, or wrong, for a name."""
+    return assembly_jobs.remember(request.name, request.picked, request.wrong)
+
+
+@app.get("/api/recording")
+async def find_recording(name: str = Query(min_length=1, max_length=90)) -> dict[str, object]:
+    """Free recordings of this object from Wikimedia, each with its credit. No key is needed."""
+    try:
+        found = await asyncio.to_thread(sounds.recordings, name)
+        return {"recording": found[0] if found else None, "recordings": found}
+    except (OSError, ValueError):
+        raise HTTPException(status_code=503, detail="Wikimedia is busy or cannot be reached, so FORM could not look for a recording. Try again in a minute.") from None
+
+
+@app.get("/api/suggest")
+async def suggest_names(q: str = Query(min_length=1, max_length=90)) -> list[dict[str, object]]:
+    """Names from the library on this computer that go with what is being typed."""
+    return await asyncio.to_thread(assembly_jobs.realmodels.suggest, q)
 
 
 def _assembly_job(job_id: str) -> assembly_jobs.Job:
@@ -1040,12 +1059,27 @@ async def assembly_print_mesh(job_id: str, size: float = Query(default=180, ge=1
 
 
 @app.get("/api/assembly/{job_id}/{file_name}")
-async def assembly_file(job_id: str, file_name: str) -> FileResponse:
+async def assembly_file(job_id: str, file_name: str) -> Response:
     job = _assembly_job(job_id)
     path = job.folder / file_name
     if job.state != "done" or file_name not in assembly_jobs.FILES or not path.is_file():
         raise HTTPException(status_code=404, detail="That file is not available for this build.")
+    if file_name == "manifest.json":
+        return JSONResponse(await asyncio.to_thread(assembly_jobs.manifest_with_names, job))
     return FileResponse(path, media_type=assembly_jobs.FILES[file_name], filename=file_name)
+
+
+class PartName(BaseModel):
+    model: str = Field(pattern="^[0-9a-f]{8,40}$")
+    part: str = Field(pattern=r"^part-\d{1,4}$")
+    name: str = Field(default="", max_length=48)
+
+
+@app.post("/api/part-name")
+async def keep_part_name(request: PartName) -> dict[str, bool]:
+    """Remember on this computer what a person called one part of a model."""
+    await asyncio.to_thread(assembly_jobs.name_part, request.model, request.part, re.sub(r"\s+", " ", re.sub(r"[<>“”]", "", request.name)).strip())
+    return {"saved": True}
 
 
 @app.get("/api/reference-image")
@@ -1060,6 +1094,8 @@ async def get_open_reference_image(
 @app.post("/api/generate-image")
 async def generate_object_image(request: ImageRequest) -> dict[str, str]:
     global image_calls
+    if os.getenv("FORM_ALLOW_PAID_IMAGES", "").strip().casefold() != "yes":  # Google has no free allowance for making images
+        raise HTTPException(status_code=403, detail="Making a picture with Gemini costs money, so FORM keeps it off. Add your own picture, or set FORM_ALLOW_PAID_IMAGES=yes in .env.")
     if not os.getenv("GEMINI_API_KEY"):
         raise HTTPException(status_code=503, detail="Gemini is not configured. Add the server-side API key to .env and restart the backend.")
 
@@ -1124,7 +1160,63 @@ class LessonPart(BaseModel):
 
 class LessonRequest(BaseModel):
     name: str = Field(min_length=1, max_length=90)
-    parts: list[LessonPart] = Field(min_length=3, max_length=60)
+    complete: bool = False  # True when the model's parts are a full plan of the object, not what an artist chose to make
+    parts: list[LessonPart] = Field(default_factory=list, max_length=60)
+
+
+class Doubt(BaseModel):
+    name: str = Field(min_length=1, max_length=90)
+    question: str = Field(min_length=2, max_length=400)
+    way: str = Field(default="plain", pattern="^(plain|simpler|example|steps)$")
+    part: str = Field(default="", max_length=90)
+    step: str = Field(default="", max_length=500)
+    parts: list[str] = Field(default_factory=list, max_length=60)
+    before: str = Field(default="", max_length=1500)
+
+
+@app.post("/api/doubt")
+async def answer_doubt(request: Doubt) -> dict[str, object]:
+    """Answer one doubt on this computer, with the sentence that backs it up when there is one."""
+    if not ollama_model_ready():
+        raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
+    try:
+        return await asyncio.to_thread(doubts.answer, request.name, request.question, OLLAMA_MODEL, request.way, request.part, request.step, request.parts, request.before)
+    except (OSError, ValueError) as error:
+        raise HTTPException(status_code=502, detail=str(error)[:160] if type(error) is ValueError else "The local AI could not answer just now. Try again in a minute.") from None
+
+
+class Comparison(BaseModel):
+    a: str = Field(min_length=1, max_length=90)
+    b: str = Field(min_length=1, max_length=90)
+
+
+@app.post("/api/compare")
+async def compare_two(request: Comparison) -> dict[str, object]:
+    """What two objects share and what sets them apart, written on this computer."""
+    if not ollama_model_ready():
+        raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
+    try:
+        return await asyncio.to_thread(compare.answer, request.a, request.b, OLLAMA_MODEL)
+    except (OSError, ValueError) as error:
+        raise HTTPException(status_code=502, detail=str(error)[:160] if type(error) is ValueError else "The local AI could not answer just now. Try again in a minute.") from None
+
+
+class WhatIf(BaseModel):
+    name: str = Field(min_length=1, max_length=90)
+    part: str = Field(min_length=1, max_length=90)
+    change: str = Field(pattern="^(missing|jam|worn|bigger|smaller)$")
+    moving: list[str] = Field(default_factory=list, max_length=40)
+
+
+@app.post("/api/what-if")
+async def what_if(request: WhatIf) -> dict[str, object]:
+    """Estimate what a changed or broken part does to the whole object."""
+    if not ollama_model_ready():
+        raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
+    try:
+        return await asyncio.to_thread(whatif.answer, request.name, request.part, request.change, OLLAMA_MODEL, request.moving)
+    except (OSError, ValueError) as error:
+        raise HTTPException(status_code=502, detail=str(error)[:160] if type(error) is ValueError else "The local AI could not answer just now. Try again in a minute.") from None
 
 
 class SubjectRequest(BaseModel):
@@ -1153,7 +1245,7 @@ async def start_lesson(request: LessonRequest) -> dict[str, object]:
     """Write a checked lesson about an object. Poll the returned id until its state changes."""
     if not ollama_model_ready():
         raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
-    return await asyncio.to_thread(teacher.start, request.name, [part.model_dump() for part in request.parts], OLLAMA_MODEL)
+    return await asyncio.to_thread(teacher.start, request.name, [part.model_dump() for part in request.parts], OLLAMA_MODEL, request.complete)
 
 
 @app.get("/api/lesson/{lesson_id}")

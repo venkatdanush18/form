@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { HDRLoader } from '../vendor/three/addons/loaders/HDRLoader.js';
 
-// Neutral studio light for real materials. The default FORM look uses teal and orange lights, which tint
+// Daylight for real materials: a warm sun, blue light from behind, and a photographed studio to reflect. The default FORM look uses teal and orange lights, which tint
 // every surface and make detailed models look drawn. This swaps those lights for a photographed studio.
 export function createRealisticView(scene, renderer) {
   const tinted = scene.children.filter((item) => item.isLight);
@@ -14,17 +14,17 @@ export function createRealisticView(scene, renderer) {
 
   const lights = new THREE.Group();
   lights.name = 'Realistic studio lights';
-  const key = new THREE.DirectionalLight(0xfffaf2, 2.1);
-  key.position.set(-4, 6.5, 5);
+  const key = new THREE.DirectionalLight(0xffe6c4, 2.7);
+  key.position.set(-5.6, 5.6, 4.4);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -3.4, right: 3.4, top: 3.4, bottom: -3.4, near: 1, far: 18 });
   key.shadow.bias = -0.0003;
   key.shadow.normalBias = 0.012;
-  key.shadow.radius = 4;
-  const rim = new THREE.DirectionalLight(0xf2f6ff, 1.5);
-  rim.position.set(4.5, 4, -5);
-  const fill = new THREE.HemisphereLight(0xffffff, 0x8a8f96, 0.5); // keeps black rubber and engine parts readable
+  key.shadow.radius = 7;
+  const rim = new THREE.DirectionalLight(0xb9d4ff, 1.5);
+  rim.position.set(3.2, 2.6, -6.5);
+  const fill = new THREE.HemisphereLight(0xdcebff, 0xcfd8e6, 0.2); // keeps black rubber and engine parts readable
   lights.add(key, rim, fill);
   lights.visible = false;
   scene.add(lights);
@@ -60,7 +60,7 @@ export function createRealisticView(scene, renderer) {
     for (const light of tinted) light.visible = !active;
     lights.visible = active;
     scene.environment = active && studio ? studio : plainEnvironment;
-    scene.environmentIntensity = active && studio ? 1.2 * level : plainIntensity;
+    scene.environmentIntensity = active && studio ? 0.62 * level : plainIntensity;
     renderer.toneMapping = active ? THREE.NeutralToneMapping : plainTone;
   }
 

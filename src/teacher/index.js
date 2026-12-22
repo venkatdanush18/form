@@ -5,7 +5,7 @@ import { Look, hiddenParts } from './look.js';
 import { Labels } from './labels.js';
 import { BloodFlow, beatPhase } from './flow.js';
 import { heartSteps, isHeart } from './heart.js';
-import { ObjectSound, soundFor } from './sound.js';
+import { ANY_MACHINE, ObjectSound, soundFor } from './sound.js';
 import { writtenLesson } from './lessons.js';
 import { Pass, chain } from './pass.js';
 import { dateQuestion } from './progress.js';
@@ -67,7 +67,7 @@ export function installTeacher(app, mechanism) {
     const all = stage.getBoundingClientRect();
     let taken = 14;
     if (all.width < 760) return taken;
-    for (const node of stage.querySelectorAll('.how-panel, .part-panel, .parts-drawer, .lesson-panel, .gesture-hud, .app-sidebar')) {
+    for (const node of stage.querySelectorAll('.how-panel, .part-panel, .parts-drawer, .lesson-panel, .gesture-hud, .gesture-brightness, .app-sidebar')) {
       const box = node.getBoundingClientRect();
       if (!box.width || node.classList.contains('hidden') || getComputedStyle(node).visibility === 'hidden') continue;
       if (side === 'left' && box.left + box.width / 2 < all.left + all.width / 2) taken = Math.max(taken, box.right - all.left + 14);
@@ -79,7 +79,7 @@ export function installTeacher(app, mechanism) {
   const heading = document.querySelector('.scene-heading');
   const headingEdge = () => (heading && getComputedStyle(heading).opacity > 0.3 ? heading.getBoundingClientRect().bottom - stage.getBoundingClientRect().top + 22 : 0);
   /** On a phone the panel covers the bottom half, so labels stop above it. */
-  const floor = () => (stage.clientWidth < 760 && isOpen() ? stage.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + 24 : 0);
+  const floor = () => (stage.clientWidth < 760 && isOpen() ? stage.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + 24 : Number(stage.dataset.namesEnd) || 0);
   app.bottomEdge = () => edges[3];
   let edges = [14, 14, 0, 0], edgesAt = 0;
   app.headingEdge = () => edges[2];
@@ -164,7 +164,7 @@ export function installTeacher(app, mechanism) {
     labels.guesses = false;
     showLabels();
     const sure = app.components.some((part) => !isGuess(part) && !isUnknown(part));
-    app.toast(!labels.on ? 'Part names off' : guessed ? `${sure ? 'Certain part names on' : 'No part name is certain here'}. Press Labels again to see the guesses.` : 'Part names on');
+    app.toast(!labels.on ? 'Part names off. Point at a part to see its name.' : guessed ? `${sure ? 'Certain part names on' : 'No part name is certain here'}. Press Labels again to see the guesses.` : 'Main part names on');
   }
   function toggleInside() { const open = insideBar.classList.toggle('hidden'); insideButton.setAttribute('aria-expanded', String(!open)); if (!open && look.inside === 'solid') setInside('glass'); }
   showLabels();
@@ -191,11 +191,11 @@ export function installTeacher(app, mechanism) {
   }
   async function writeLesson() {
     // A failed lesson may be asked for again, for example after Ollama was started.
-    if ((lesson && lesson.state !== 'failed') || heart() || subject.touring || written() || !app.info()?.assembly || app.components.length < 3) return;
+    if ((lesson && lesson.state !== 'failed') || heart() || subject.touring || written() || !app.info()?.assembly) return;
     const mine = lesson = { state: 'running' };
     const read = async (response) => { const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.detail || 'The teacher is not available.'); return data; };
     try {
-      let job = await read(await fetch('/api/lesson', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: app.info().name.slice(0, 90), parts: app.components.filter((part) => !/^Unidentified part\b/.test(part.name)).slice(0, 60).map((part) => ({ name: part.name.slice(0, 90), role: String(part.description || '').slice(0, 300) })) }) }));
+      let job = await read(await fetch('/api/lesson', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: app.info().name.slice(0, 90), complete: !!app.info().assembly && app.info().assembly.kind === 'cad-assembly', parts: app.components.filter((part) => !isUnknown(part) && !isGuess(part)).slice(0, 60).map((part) => ({ name: part.name.slice(0, 90), role: String(part.description || '').slice(0, 300) })) }) }));
       while (job.state === 'running' && lesson === mine) {
         await new Promise((resolve) => { lessonTimer = setTimeout(resolve, 2500); });
         job = await read(await fetch(`/api/lesson/${job.id}`, { cache: 'no-store' }));
@@ -240,8 +240,9 @@ export function installTeacher(app, mechanism) {
       }
       return;
     }
-    if (step.source) note.replaceChildren('Written by the local AI. Closest sentence FORM found, in ', link(step.source), `: “${step.source.quote}”`);
-    else note.textContent = 'Not sure: written by the local AI, and FORM found no matching sentence in the articles it read. Check this step before relying on it.';
+    const unseen = step.missing?.length ? `FORM is not sure which part of this model is the ${list(step.missing.map((name) => name.toLowerCase()))}, so it does not point at one. ` : '';
+    if (step.source) note.replaceChildren(unseen, 'Written by the local AI. Closest sentence FORM found, in ', link(step.source), `: “${step.source.quote}”`);
+    else note.textContent = unseen + 'Not sure: written by the local AI, and FORM found no matching sentence in the articles it read. Check this step before relying on it.';
     note.classList.toggle('is-unsure', !step.source);
   }
 
@@ -383,7 +384,15 @@ export function installTeacher(app, mechanism) {
   app.noteTop = () => noteAt;
   const measureNote = () => { const box = motionBar.getBoundingClientRect(); noteAt = box.height && getComputedStyle(motionBar).visibility !== 'hidden' ? box.top - stage.getBoundingClientRect().top : Infinity; };
   stepButton.addEventListener('click', () => { inStep = !inStep; writeMotion(); });
-  const describe = () => soundFor(app.info()?.name || '', app.components.map((part) => part.name));
+  let anyMachine = false;
+  const describe = () => {
+    if (anyMachine) return ANY_MACHINE;
+    const own = soundFor(mechanism.kind(), app.components.map((part) => part.name));
+    if (own.key !== 'unknown') return own;
+    // "Royal Enfield Classic" says nothing, but its article calls it a motorcycle.
+    const said = subject.data?.description ? soundFor(subject.data.description) : own;
+    return said.recipe ? { ...said, label: `${said.label}, the sound of its kind` } : own;
+  };
   function startSound(context, output) { const { recipe } = describe(); if (!recipe) return null; sound = new ObjectSound(context, recipe, output); mechanism.plan(); writeMotion(); return sound; }
 
   addEventListener('keydown', (event) => {
@@ -396,6 +405,7 @@ export function installTeacher(app, mechanism) {
     look, labels, flow, steps, subject, setLevel, level: () => level, guideStep, guideClosed, showLevels, writeLesson, describe, startSound, setInside, fly,
     /** The lesson as written, for quizzes and other tools. */
     lesson: () => lesson,
+    useAnyMachine() { return anyMachine = true; },
     dropSound() { sound = null; writeMotion(); },
     motionChanged: () => writeMotion(),
     beforeMotion(on) {
@@ -408,6 +418,7 @@ export function installTeacher(app, mechanism) {
     /** Take away everything that is not part of the model, for saving and exporting. */
     pause() { look.clear(); pass.clear(); const mesh = flow.mesh; mesh?.parent?.remove(mesh); return () => { if (mesh && flow.mesh === mesh) app.modelRoot.add(mesh); look.apply(); }; },
     modelChanged(ready) {
+      anyMachine = false;
       clearTimeout(lessonTimer);
       flow.remove();
       flow.show(null);

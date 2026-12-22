@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { lungs } from './breath.js';
 import { machineFor, mightMove, motionNote, pistonDrop, planMotions } from './machines.js';
 import { LOOSE, hangOnHubs, stretch } from './rotors.js';
-import { isGuess } from '../teacher/names.js';
+import { findRotors, findWheels, turning } from './round.js';
+import { isGuess, isUnknown } from '../teacher/names.js';
 
 const GLOW = { heat: 0xff5a1c, light: 0xffe2a8, charge: 0x2fbf71 };
 
@@ -17,9 +18,9 @@ export function splitCopies(geometry, limit = 60) {
   const parent = new Int32Array(position.count).map((_, i) => i);
   const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
   const seen = new Map();
-  const grid = 1e5 / size;
+  const grid = 1e5 / size, { min } = geometry.boundingBox, place = (value, low) => Math.round((value - low) * grid);
   for (let i = 0; i < position.count; i += 1) {
-    const key = `${Math.round(position.getX(i) * grid)},${Math.round(position.getY(i) * grid)},${Math.round(position.getZ(i) * grid)}`;
+    const key = (place(position.getX(i), min.x) * 131072 + place(position.getY(i), min.y)) * 131072 + place(position.getZ(i), min.z);
     if (seen.has(key)) parent[find(i)] = find(seen.get(key)); else seen.set(key, i);
   }
   for (let i = 0; i < index.length; i += 3) { parent[find(index[i])] = find(index[i + 1]); parent[find(index[i + 1])] = find(index[i + 2]); }
@@ -73,6 +74,7 @@ export function surfaceCentre(geometry) {
   return area ? total.divideScalar(area) : total;
 }
 
+const wheelName = /wheel|ty?i?re|\brim/i;
 const beatCurve = (t) => { const x = ((t % 1) + 1) % 1; return x < 0.32 ? Math.sin((x / 0.32) * Math.PI) : 0; };
 export class Mechanism {
   constructor(app) { this.app = app; this.rigs = null; this.forget(); }
@@ -81,23 +83,112 @@ export class Mechanism {
 
   plan() {
     if (this.motions) return this.motions;
+    const kind = this.kind();
+    this.machine = machineFor(kind);
+    // The artist's own movement is always better than one worked out from names and shapes.
+    const shown = this.anatomy() ? [] : this.app.artistMoves?.() || [];
+    if (shown.length) { this.pistons = 0; this.hubs = new Map(); return this.motions = shown.map((id) => ({ id, kind: 'artist' })); }
     const parts = this.app.components.map((part) => {
       const group = this.app.geometryById.get(part.id);
       const box = localBox(group);
       const measured = { id: part.id, name: part.name, parent: part.parent, size: box.getSize(new THREE.Vector3()).toArray(), center: box.getCenter(new THREE.Vector3()).add(part.home || group.position).toArray() };
-      if (this.anatomy() || !group || !mightMove(part.name)) return measured;
+      if (this.anatomy() || !group || (!mightMove(part.name) && !this.machine.clock)) return measured;
       // Four wheels in one mesh are measured as one wheel, so they turn on their own axles.
       const pieces = this.split(group, part.id);
       const boxes = pieces.map(({ geometry }) => indexedBox(geometry).getSize(new THREE.Vector3()));
       const largest = boxes.sort((a, b) => b.length() - a.length())[0];
       if (largest) measured.piece = largest.toArray();
       measured.copies = pieces.length || 1;
+      const shapes = pieces.map((piece) => this.shapeOf(piece)).filter(Boolean).sort((a, b) => b.radius - a.radius);
+      if (shapes[0]?.round || shapes[0]?.blades > 2) measured.round = shapes[0].axis;
+      if (pieces.length) measured.axle = pieces.reduce((sum, { geometry }) => sum.add(surfaceCentre(geometry)), new THREE.Vector3()).divideScalar(pieces.length).add(part.home || group.position).toArray();
       return measured;
     });
-    this.motions = this.hang(planMotions(parts, this.anatomy(), this.app.info()?.name || ''));
+    this.motions = this.withHubs(this.hang(planMotions(parts, this.anatomy(), kind)));
     this.pistons = parts.filter((part) => /\bpistons?$/i.test(part.name) && this.motions.some((motion) => motion.id === part.id)).reduce((sum, part) => sum + part.copies, 0);
-    this.machine = machineFor(this.app.info()?.name || '');
+    if (!this.anatomy()) { const seen = this.byShape(); this.motions = [...this.motions, ...seen]; }
+    // A parts diagram does not have its rods in the right places, so nothing slides there.
+    if (this.app.info()?.assembly?.recognisable === false) this.motions = this.motions.filter((motion) => motion.kind !== 'slide');
     return this.motions;
+  }
+
+  /** What this object is, in words FORM knows: its own name, or the kind FORM found it to be. */
+  kind() {
+    const info = this.app.info(), name = info?.name || '', made = info?.assembly?.kind === 'artist-model' && info.assembly.title;
+    const own = [name, info?.assembly?.closest].filter(Boolean).find((item) => { const machine = machineFor(item); return machine.known || machine.still; });
+    // An artist's title may be a pet's name or a place, so it only counts when it names a machine.
+    return own || (made && machineFor(made).known ? made : name);
+  }
+
+  /** True for models FORM did not lay out itself, whose names and shapes can disagree. */
+  foreign() { const kind = this.app.info()?.assembly?.kind; return kind !== 'cad-assembly' && kind !== 'reference-anatomy'; }
+
+  shapeOf(piece, likely) {
+    if (likely) return turning(piece.geometry, likely);
+    if (piece.shape === undefined) piece.shape = turning(piece.geometry);
+    return piece.shape;
+  }
+
+  /** Wheels and rotors that nobody named, found from their shape. Only in models FORM did not lay out itself. */
+  byShape() {
+    this.found = '';
+    const { machine } = this;
+    if (!this.foreign() || machine.still) return [];
+    const rolls = machine.known ? !!(machine.road || machine.pedals) : true, flies = /propeller|rotor|blade|fan/i.test(String(machine.main));
+    if (!rolls && !flies) return [];
+    const busy = new Set(this.motions.map((motion) => motion.id)), pieces = [], boxes = [];
+    let budget = 1500000;
+    for (const part of this.app.components) {
+      const group = this.app.geometryById.get(part.id);
+      if (!group || part.userHidden) continue;
+      const home = part.home || group.position, box = localBox(group).translate(home);
+      const size = box.getSize(new THREE.Vector3());
+      boxes.push({ box, size });
+      const count = meshesOf(group).reduce((sum, mesh) => sum + (mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count) / 3, 0);
+      budget -= count;
+      if (budget < 0) continue;
+      this.split(group, part.id).forEach((piece, index) => {
+        const shape = this.shapeOf(piece);
+        pieces.push({ id: part.id, part, index, geometry: piece.geometry, home, low: indexedBox(piece.geometry).min.y + home.y, shape: shape && { ...shape, centre: shape.centre.clone().add(home) } });
+      });
+    }
+    // A flat floor, or a room built around the object for its picture, is not part of the object.
+    const spans = boxes.map(({ size }) => size.length()).sort((a, b) => a - b), usual = spans[Math.floor(spans.length * 0.75)] || 0;
+    const whole = new THREE.Box3();
+    for (const { box, size } of boxes) if (size.y > Math.max(size.x, size.z) * 0.02 && (boxes.length < 6 || size.length() < usual * 3)) whole.union(box);
+    if (whole.isEmpty()) return [];
+    const height = whole.max.y - whole.min.y, moving = new Map();
+    const wheelish = (part) => /wheel|ty?i?re|\brim/i.test(part?.name || '');
+    const add = (piece, turns) => {
+      // A part somebody named knows better than its shape: a named stand, guard or housing stays still.
+      if (busy.has(piece.id) || (!isUnknown(piece.part) && !isGuess(piece.part) && !/wheel|tyre|tire|rim|hub|rotor|blade|prop|fan|imported|object|mesh|part/i.test(piece.part.name))) return;
+      const motion = moving.get(piece.id) || { id: piece.id, kind: 'spin', axis: piece.shape.axis, turns, only: new Map() };
+      motion.only.set(piece.index, turns);
+      moving.set(piece.id, motion);
+    };
+    if (rolls) {
+      const wheels = findWheels(pieces, whole.min.y, height), widest = Math.max(0, ...wheels.map(([wheel]) => wheel.shape.radius));
+      const named = this.motions.find((motion) => motion.kind === 'spin' && wheelish(this.app.components.find((part) => part.id === motion.id)));
+      // Every wheel rolls over the same ground, so the shapes set the speeds, also for wheels with a name.
+      const replaced = new Set(wheels.flat().filter((piece) => busy.has(piece.id) && wheelish(piece.part)).map((piece) => piece.id));
+      this.motions = this.motions.filter((motion) => !replaced.has(motion.id));
+      replaced.forEach((id) => busy.delete(id));
+      for (const set of wheels) for (const piece of set) add(piece, (named?.turns || machine.road || 1) * Math.min(4, widest / set[0].shape.radius));
+      if ([...moving.keys()].some((id) => !replaced.has(id))) this.found = 'wheels';
+    }
+    if (flies && !this.motions.some((motion) => motion.kind === 'spin')) {
+      const before = moving.size;
+      for (const { items, pivot, way } of findRotors(pieces, height)) for (const piece of items) {
+        if (busy.has(piece.id) || !(isUnknown(piece.part) || isGuess(piece.part) || /rotor|blade|prop|fan|wing|imported|object|mesh|part/i.test(piece.part.name))) continue;
+        const axis = [0, 1, 2].reduce((top, i) => (Math.abs(way.getComponent(i)) > Math.abs(way.getComponent(top)) ? i : top), 0), home = piece.part.home || this.app.geometryById.get(piece.id).position;
+        const motion = moving.get(piece.id) || { id: piece.id, kind: 'spin', axis, turns: 1, only: new Map() };
+        motion.only.set(piece.index, 1);
+        moving.set(piece.id, motion);
+        this.hubs.set(piece.id, [...(this.hubs.get(piece.id) || []), [piece.index, pivot.clone().sub(home), way.getComponent(axis) < 0 ? way.clone().negate() : way]]);
+      }
+      if (moving.size > before) this.found = this.found ? 'wheels and blades' : 'blades';
+    }
+    return [...moving.values()];
   }
 
   /** Loose blades turn around their hub. What cannot be placed for certain stays still. */
@@ -119,15 +210,78 @@ export class Mechanism {
       this.hubs.set(motion.id, [...(this.hubs.get(motion.id) || []), [index, new THREE.Vector3(...hub.pivot.map((value, k) => value - home[k]))]]);
     });
     // A name that is only a guess may be shown as moving when the shape agrees: a round part turning around its own middle.
-    return motions.filter((motion) => !motion.unsure && !(isGuess(partOf.get(motion.id)) && !(motion.kind === 'spin' && this.round(motion))));
+    return motions.filter((motion) => !motion.unsure && !(this.foreign() && !this.steady(motion, partOf.get(motion.id))));
   }
 
-  round({ id, axis }) {
-    const pieces = this.split(this.app.geometryById.get(id), id);
-    return pieces.every(({ geometry }) => { const size = indexedBox(geometry).getSize(new THREE.Vector3()).toArray().filter((_, i) => i !== axis); return Math.min(...size) > Math.max(...size) * 0.9; });
+  /** What joins the blades to the hub turns with them: holders set around the hub as often as there are blades. */
+  withHubs(motions) {
+    const rotors = new Map();
+    for (const motion of motions) for (const [index, pivot] of this.hubs.get(motion.id) || []) {
+      const part = this.app.components.find((item) => item.id === motion.id), home = part.home || this.app.geometryById.get(motion.id).position;
+      const centre = pivot.clone().add(home), key = centre.toArray().map((value) => value.toFixed(3)).join();
+      const blade = surfaceCentre(this.split(this.app.geometryById.get(motion.id), motion.id)[index].geometry).add(home);
+      const rotor = rotors.get(key) || { centre, motion, count: 0, reach: 0 };
+      rotor.count += 1;
+      rotor.reach = Math.max(rotor.reach, blade.distanceTo(centre));
+      rotors.set(key, rotor);
+    }
+    const busy = new Set(motions.map((motion) => motion.id)), added = new Map();
+    for (const { centre, motion, count, reach } of rotors.values()) {
+      if (count < 2) continue;
+      const rings = new Map();
+      for (const part of this.app.components) {
+        const group = this.app.geometryById.get(part.id);
+        if (busy.has(part.id) || !group) continue;
+        const home = part.home || group.position;
+        if (localBox(group).getSize(new THREE.Vector3()).length() > reach * 12) continue;
+        this.split(group, part.id).forEach(({ geometry }, index) => {
+          const away = surfaceCentre(geometry).add(home).sub(centre), along = away.getComponent(motion.axis), across = away.clone().setComponent(motion.axis, 0).length();
+          if (across < reach * 0.05 || across > reach * 6 || Math.abs(along) > reach) return;
+          const ring = [...rings.values()].find((item) => Math.abs(item.across - across) < across * 0.06 && Math.abs(item.along - along) < across * 0.06) || { across, along, items: [], sum: new THREE.Vector3() };
+          ring.items.push({ id: part.id, index, pivot: centre.clone().sub(home) });
+          ring.sum.add(away.setComponent(motion.axis, 0));
+          rings.set(`${ring.across},${ring.along}`, ring);
+        });
+      }
+      for (const ring of rings.values()) {
+        if (ring.items.length % count || ring.sum.length() > ring.items.length * ring.across * 0.04) continue;
+        for (const { id, index, pivot } of ring.items) {
+          const own = added.get(id) || { id, kind: 'spin', axis: motion.axis, turns: motion.turns, only: new Map() };
+          own.only.set(index, motion.turns);
+          added.set(id, own);
+          this.hubs.set(id, [...(this.hubs.get(id) || []), [index, pivot]]);
+        }
+      }
+    }
+    return [...motions, ...added.values()];
   }
 
-  note() { return motionNote(this.app.info()?.name, this.plan(), this.anatomy()); }
+  /** Whether a movement planned from a name fits the shape of the part. Turning must not make it wobble. */
+  steady(motion, part) {
+    if (motion.kind === 'glow') return !isGuess(part);
+    if (motion.kind !== 'spin') return !isGuess(part);
+    if (motion.pivot || this.hubs.has(motion.id)) return !isGuess(part);
+    const likely = new THREE.Vector3().setComponent(motion.axis, 1);
+    const shapes = this.split(this.app.geometryById.get(motion.id), motion.id).map((piece) => piece.shape || (piece.shape = this.shapeOf(piece, likely)));
+    const only = new Map();
+    // Rotors are easy to see in a shape and are often guessed wrongly, so a guessed rotor is left to byShape().
+    if (isGuess(part) && /rotor|blade|prop|fan|impeller|turbine|hub/i.test(part.name)) return false;
+    const spoked = /wheel|ty?i?re|\brim|rotor|blade|prop|fan|impeller|turbine|gear|sprocket|cog|pulley|knob|valve/i.test(part.name);
+    const fits = (shape) => shape && (shape.round || spoked) && (!isGuess(part) || (shape.width < shape.radius * 1.7 && !(wheelName.test(part.name) && shape.axis === 1)));
+    shapes.forEach((shape, index) => { if (fits(shape)) only.set(index, motion.turns); });
+    // Some of its pieces may be fixed, such as the bracket that came with a wheel.
+    if (only.size && only.size < shapes.length) motion.only = only;
+    return only.size > 0 || (!isGuess(part) && /crank|cam ?shaft/i.test(part.name));
+  }
+
+  note() {
+    const motions = this.plan(), { machine } = this, nameOf = (motion) => String(this.app.components.find((part) => part.id === motion.id)?.name);
+    // A figure for the crankshaft says nothing about a model where only the wheels turn.
+    const measured = !machine.main || motions.some((motion) => motion.kind === 'slide' || machine.main.test(nameOf(motion))) || (/blades/.test(this.found) && /blade|prop|rotor/i.test(machine.main.source));
+    const turns = motions.some((motion) => motion.kind === 'spin' && !motion.rps);
+    const note = turns && machine.known && !measured ? 'The speed is chosen so you can see it. It is not the real speed.' : motionNote(this.app.info()?.name, motions, this.anatomy(), this.kind(), !this.found);
+    return this.found ? `FORM found the ${this.found} from their shape. ${note}` : note;
+  }
 
   /** The meshes of a part, each cut into its copies, in the part's own space. */
   split(group, id) {
@@ -152,7 +306,7 @@ export class Mechanism {
       if (!group) continue;
       const rig = { motion, group, part: partOf(motion), pieces: [], removed: [], glowing: [] };
       this.rigs.push(rig);
-      if (motion.kind === 'beat' || motion.kind === 'breathe') continue;
+      if (motion.kind === 'beat' || motion.kind === 'breathe' || motion.kind === 'artist') continue;
       if (motion.kind === 'glow') {
         for (const mesh of meshesOf(group)) {
           rig.removed.push({ mesh, material: mesh.material });
@@ -163,10 +317,13 @@ export class Mechanism {
         continue;
       }
       const middle = motion.pivot && new THREE.Vector3(...motion.pivot).sub(rig.part.home || group.position);
-      const hubs = new Map(this.hubs.get(motion.id));
-      for (const [index, { geometry, mesh }] of this.split(group, motion.id).entries()) {
-        const centre = surfaceCentre(geometry);
-        const hinge = hubs.get(index)?.clone() || (middle && !motion.level ? middle.clone() : centre);
+      const hubs = new Map((this.hubs.get(motion.id) || []).map(([index, pivot, line]) => [index, { pivot, line }]));
+      for (const [index, piece] of this.split(group, motion.id).entries()) {
+        const { geometry, mesh } = piece, centre = surfaceCentre(geometry);
+        // Artists tilt things. The shape says exactly which line it turns around.
+        const own = motion.kind === 'spin' && !motion.pivot && !hubs.has(index) && piece.shape;
+        const way = own && Math.abs(own.way.getComponent(motion.axis)) > 0.8 ? own.way : hubs.get(index)?.line || null;
+        const hinge = hubs.get(index)?.pivot.clone() || (middle && !motion.level ? middle.clone() : centre);
         const pivot = new THREE.Group();
         pivot.position.copy(hinge);
         const moving = new THREE.Mesh(geometry, mesh.material);
@@ -176,7 +333,7 @@ export class Mechanism {
         pivot.userData.formRig = true;
         pivot.add(moving);
         group.add(pivot);
-        rig.pieces.push({ pivot, home: hinge.clone(), centre, middle });
+        rig.pieces.push({ pivot, home: hinge.clone(), centre, middle, way, still: motion.only && !motion.only.has(index), turns: motion.only?.get(index) });
       }
       for (const mesh of new Set(this.split(group, motion.id).map((piece) => piece.mesh))) { rig.removed.push({ mesh, parent: mesh.parent }); mesh.parent.remove(mesh); }
       if (motion.kind === 'slide') this.order(rig);
@@ -203,11 +360,15 @@ export class Mechanism {
     if (!this.rigs) return;
     const axis = new THREE.Vector3(), turn = new THREE.Quaternion(), whole = Math.PI * 2;
     for (const { motion, group, part, pieces, glowing } of this.rigs) {
+      if (this.held?.has(motion.id)) continue;
       if (motion.kind === 'spin') {
-        const angle = (motion.rps ? this.time * motion.rps : this.turns * motion.turns) % 1 * whole;
-        turn.setFromAxisAngle(axis.set(0, 0, 0).setComponent(motion.axis, 1), angle);
         // Pedals go round with the crank but stay level.
-        for (const { pivot, centre, middle } of pieces) if (motion.level && middle) pivot.position.copy(centre).sub(middle).applyQuaternion(turn).add(middle); else pivot.quaternion.copy(turn);
+        for (const { pivot, centre, middle, way, still, turns } of pieces) {
+          if (still) continue;
+          const angle = (motion.rps ? this.time * motion.rps : this.turns * (turns ?? motion.turns)) % 1 * whole;
+          turn.setFromAxisAngle(way || axis.set(0, 0, 0).setComponent(motion.axis, 1), angle);
+          if (motion.level && middle) pivot.position.copy(centre).sub(middle).applyQuaternion(turn).add(middle); else pivot.quaternion.copy(turn);
+        }
       } else if (motion.kind === 'swing') {
         turn.setFromAxisAngle(axis.set(0, 0, 0).setComponent(motion.axis, 1), Math.sin(this.time / motion.period * whole) * motion.angle);
         for (const { pivot } of pieces) pivot.quaternion.copy(turn);
@@ -241,10 +402,12 @@ export class Mechanism {
   }
 
   forget() {
+    this.held = null;
     this.rigs = this.motions = null;
     this.cuts = new Map();
     this.hubs = new Map();
     this.machine = machineFor('');
+    this.found = '';
     this.time = this.turns = this.level = this.pistons = 0;
   }
 }
@@ -276,8 +439,9 @@ function localBox(group) {
   const inverse = group.matrixWorld.clone().invert();
   group.traverse((object) => {
     if (!object.isMesh || object.userData.isHologramShell || object.userData.formHelper) return;
-    object.geometry.computeBoundingBox();
-    box.union(object.geometry.boundingBox.clone().applyMatrix4(inverse.clone().multiply(object.matrixWorld)));
+    // Point by point: the box of a tilted mesh is larger than the mesh.
+    const { position } = object.geometry.attributes, place = inverse.clone().multiply(object.matrixWorld), point = new THREE.Vector3();
+    for (let i = 0; i < position.count; i += 1) box.expandByPoint(point.fromBufferAttribute(position, i).applyMatrix4(place));
   });
   return box;
 }

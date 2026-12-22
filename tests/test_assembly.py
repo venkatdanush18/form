@@ -279,9 +279,15 @@ class Teacher(unittest.TestCase):
         return {"title": "Step 2: Heating", "parts": ["Heating element"], "simple": "It gets hot.", "school": "The nichrome wires glow and radiate infrared heat onto the bread.", "expert": "Joule heating.", **changes}
 
     def test_steps_about_missing_parts_and_repeats_are_dropped(self):
-        lesson = teacher.check({"steps": [self.step(), self.step(), self.step(parts=["Warp drive"], school="It flies.")], "faults": [{"name": "x", "part": "Warp drive", "what_happens": "y"}]}, ["Heating element"], self.SENTENCES, "Toaster")
+        lesson = teacher.check({"steps": [self.step(), self.step(), self.step(parts=["Warp drive"], school="It flies.")], "faults": [{"name": "x", "part": "Warp drive", "what_happens": "y"}]}, ["Heating element", "Lever", "Spring", "Case"], self.SENTENCES, "Toaster")
         self.assertEqual([step["title"] for step in lesson["steps"]], ["Heating"])
         self.assertEqual(lesson["faults"], [])
+
+    def test_with_few_certain_names_a_step_says_which_part_cannot_be_shown(self):
+        many = teacher.check({"steps": [self.step(parts=["Engine", "Front wheels", "Pole"], school="The engine turns the wheels.")]}, ["Pole", "Triangle", "Alloys front", "Front wheel 2"], self.SENTENCES, "Car", complete=False)
+        self.assertEqual((many["steps"][0]["parts"], many["steps"][0]["missing"]), (["Front wheel 2"], ["Engine"]))
+        lesson = teacher.check({"steps": [self.step(parts=["Heating wire", "Lever"], simple="The lever turns the wire on.")]}, ["Lever"], self.SENTENCES, "Toaster")
+        self.assertEqual((lesson["steps"][0]["parts"], lesson["steps"][0]["missing"]), (["Lever"], ["Heating wire"]))
 
     def test_a_step_without_a_matching_sentence_is_marked(self):
         lesson = teacher.check({"steps": [self.step(), self.step(school="A lever lowers the carriage against a spring.", expert="It latches.")]}, ["Heating element"], self.SENTENCES, "Toaster")

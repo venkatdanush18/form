@@ -30,7 +30,7 @@ export const RECIPES = [
   ['helicopter', 'rotor blades', W('helicopter'), { beats: { every: 0.075, play: (sound, at) => sound.thump(at, 82, 48, 0.06, 0.9) }, tones: [[620, 'sawtooth', 0.012]], low: 1800, noise: [['lowpass', 700, 0.5, 0.1]] }],
   ['jet', 'jet engine', W('jet|jet engine|turbojet|turbofan|airliner|rocket|aeroplane|airplane|aircraft|gas turbine'), { tones: [[1240, 'sine', 0.018], [2480, 'sine', 0.007]], low: 5000, noise: [['lowpass', 900, 0.4, 0.42], ['bandpass', 2600, 0.7, 0.05]] }],
   ['motorcycle', 'motorcycle engine', W('motorcycle|motorbike|moped|scooter|lawn ?mower'), engine(15, 92, 0.7)],
-  ['electric-car', 'electric motor whine', W('electric car|electric vehicle|tesla|tram|electric motor|servo'), { tones: [[320, 'sine', 0.05], [960, 'sine', 0.025], [80, 'triangle', 0.04]], low: 2600, noise: [['lowpass', 500, 0.5, 0.06]] }],
+  ['electric-car', 'electric motor whine', /\b(?:electric (?:\w+ )?(?:car|truck|van|bus|scooter|motorcycle|vehicle)|tesla(?! coil)(?: (?:\w+ ){0,2}(?:car|truck|roadster)| model \w+)?|tram|electric motor|servo)s?\b/i, { tones: [[320, 'sine', 0.05], [960, 'sine', 0.025], [80, 'triangle', 0.04]], low: 2600, noise: [['lowpass', 500, 0.5, 0.06]] }],
   ['bicycle', 'chain and tires while pedalling', W('bicycle|bike'), { noise: [['lowpass', 520, 0.5, 0.09], ['bandpass', 2300, 1.2, 0.05]], tones: [[55, 'triangle', 0.02]], chop: [2.5, 0.55] }],
   ['engine', 'engine running', W('car|engine|truck|lorry|bus|tractor|van|jeep|vehicle|v8|excavator|bulldozer|diesel generator|boat|ship|tank'), engine(24, 74, 0.5)],
   ['train', 'wheels over rail joints', W('train|locomotive|railway'), { beats: { every: 0.42, play: (sound, at, i) => { sound.thump(at, 130, 70, 0.07, 0.8); if (i % 2) sound.thump(at + 0.11, 118, 64, 0.07, 0.7); } }, noise: [['lowpass', 520, 0.5, 0.14]] }],
@@ -69,6 +69,9 @@ export function soundFor(name, partNames = []) {
   for (const [pattern, key] of BY_PART) if (partNames.some((part) => pattern.test(part))) { const [, label, , recipe] = RECIPES.find(([item]) => item === key); return { key, label: `${label}, chosen from its parts`, recipe }; }
   return { key: 'unknown', label: '', recipe: null };
 }
+
+/** For a machine nobody recorded: said to be a stand-in, never passed off as its own sound. */
+export const ANY_MACHINE = { key: 'machine', label: 'an ordinary electric motor, because FORM has no recording of this machine', recipe: motor(98, 0.04, 0.015) };
 
 export class ObjectSound {
   constructor(context, recipe, output = context.destination) {

@@ -16,6 +16,8 @@
     <link rel="stylesheet" href="/src/teacher/teacher.css" />
     <link rel="stylesheet" href="/src/making/making.css" />
     <link rel="stylesheet" href="/src/space/space.css" />
+    <link rel="stylesheet" href="/src/look/look.css" />
+    <link rel="stylesheet" href="/src/look/film.css" />
     <script type="importmap">
       { "imports": {
         "three": "/vendor/three/three.module.js",
@@ -166,7 +168,7 @@
           <div><span>DATA STATUS</span><strong id="partAccuracy">Illustrative geometry</strong></div>
         </div>
         <div class="part-sources" id="partSources"></div>
-        <div class="part-ask"><button class="ask-part-button" id="askPartButton" type="button"><span>Ask about this part</span><i>VOICE</i></button><p class="part-answer hidden" id="partAnswer" aria-live="polite"></p></div>
+        <div class="part-ask"><button class="ask-part-button" id="askPartButton" type="button"><span>Ask about this part</span></button><p class="part-answer hidden" id="partAnswer" aria-live="polite"></p></div>
         <button class="back-button" id="backToAssemblyButton"><span>Back to full model</span><kbd>ESC</kbd></button>
       </aside>
 
@@ -186,12 +188,12 @@
               <button class="control-button xray-button" id="xrayButton" title="Toggle X-ray view (X)"><svg viewBox="0 0 24 24"><path d="M12 3C7 3 3 7 3 12s4 9 9 9 9-4 9-9-4-9-9-9Zm-5 9h10M12 7v10"/></svg><span>X-ray</span></button>
               <button class="control-button sound-button" id="soundButton" title="Play an illustrative sound for this object"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6l-5 4H4Zm12-1a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/></svg><span>Sound</span></button>
               <label class="sound-volume-control" for="soundVolumeSlider"><span>SOUND LEVEL</span><input id="soundVolumeSlider" type="range" min="15" max="100" value="100" aria-label="Sound level"><b id="soundVolumeValue">100%</b></label>
-              <button class="control-button" id="openSoundSearchButton" title="Find reusable recordings on Freesound"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5M8 10h5M10.5 7.5v5"/></svg><span>Find open sound</span></button>
+              <button class="control-button" id="openSoundSearchButton" hidden title="Find reusable recordings on Freesound"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5M8 10h5M10.5 7.5v5"/></svg><span>Find open sound</span></button>
               <div class="open-sound-panel hidden" id="openSoundPanel"><label><span>SEARCH FREESOUND</span><input id="objectSoundSearchInput" type="search" placeholder="e.g. heart beat" maxlength="100"></label><button class="open-sound-search-button" id="searchOpenSoundButton" type="button">Search recordings</button><div class="open-sound-results" id="openSoundResults" aria-live="polite"><small>Search Freesound for reusable recordings.</small></div></div>
               <button class="control-button" id="customSoundButton" title="Use your own sound recording"><svg viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg><span>Add sound file</span></button>
               <button class="control-button" id="pepperGhostButton" title="Toggle four-way Pepper's Ghost mirror layout"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M5 5l14 14M19 5 5 19"/></svg><span>Pepper's Ghost</span></button>
               <button class="control-button" id="qualityButton" title="Switch render quality"><svg viewBox="0 0 24 24"><path d="m12 3 2.2 5.1 5.5.5-4.2 3.6 1.3 5.3L12 14.6 7.2 17.5l1.3-5.3-4.2-3.6 5.5-.5L12 3Z"/></svg><span>Quality: high</span></button>
-              <button class="control-button" id="anotherModelButton" title="Load a different realistic model of the same object"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/></svg><span>Try another version</span></button>
+              <button class="control-button" id="anotherModelButton" title="Wrong object? Mark this one as wrong and see the other matches"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/></svg><span>Wrong object?</span></button>
               <span class="more-divider"></span>
               <button class="control-button" id="exportGlbButton" title="Export the current model as GLB"><svg viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5"/></svg><span>Export GLB</span></button>
               <button class="control-button" id="exportStepButton" title="Export real-size solids for CAD apps"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Export STEP</span></button>
@@ -214,7 +216,7 @@
       <section class="project-overlay hidden" id="projectOverlay" role="dialog" aria-modal="true" aria-labelledby="projectDialogTitle">
         <button class="project-scrim" id="closeProjectScrim" aria-label="Close new object dialog"></button>
         <div class="project-dialog">
-          <div class="project-dialog-head"><div><span class="project-eyebrow">OBJECT INPUT · RESEARCH FIRST</span><h2 id="projectDialogTitle">Create an object</h2><p id="projectDialogIntro">FORM researches the object, then builds each part as its own solid. One click runs it to the end.</p></div><button id="closeProjectButton" aria-label="Close dialog" title="Close dialog"><svg viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></svg></button></div>
+          <div class="project-dialog-head"><div><span class="project-eyebrow">NEW OBJECT</span><h2 id="projectDialogTitle">Create an object</h2><p id="projectDialogIntro">FORM researches the object, then builds each part as its own solid. One click runs it to the end.</p></div><button id="closeProjectButton" aria-label="Close dialog" title="Close dialog"><svg viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></svg></button></div>
           <div class="project-name-field"><label for="projectNameInput">OBJECT NAME</label><input id="projectNameInput" type="text" maxlength="90" placeholder="Human body, Hoover Dam, nuclear reactor…" /></div>
           <div class="project-name-field"><label for="projectBriefInput">DESCRIPTION</label><textarea id="projectBriefInput" rows="3" maxlength="1200" placeholder="What it looks like, what it does, and any details you want to see…"></textarea></div>
           <div class="prompt-examples" aria-label="Example prompts">
@@ -236,17 +238,17 @@
           <div class="project-analysis-row"><span id="referenceStatus" role="status">Nothing is sent until you create the object or generate an image.</span></div>
           <div class="analysis-result hidden" id="analysisResult" aria-live="polite"></div>
           <div class="recent-objects hidden" id="recentObjects"><span>RECENT STUDIES · SAVED ON THIS DEVICE</span><div id="recentObjectList"></div></div>
-          <div class="project-dialog-foot"><button class="model-link-button" id="chooseModelButton">Open source GLB + manifest</button><span class="local-preview-note">Quick preview · approximate, editable parts</span><button class="local-fallback-button" id="localFallbackButton" type="button">Quick local preview</button><button class="local-fallback-button" id="schematicButton" type="button" title="Simplified CAD parts, including inner parts and STEP export">Parts diagram with internals</button><button class="local-fallback-button" id="imageShapeButton" type="button">Image shape (one mesh)</button><button class="create-workspace-button" id="generateObjectButton">Build realistic model</button></div>
+          <div class="project-dialog-foot"><button class="model-link-button" id="chooseModelButton">Open source GLB + manifest</button><span class="local-preview-note">Quick preview · approximate, editable parts</span><button class="local-fallback-button" id="localFallbackButton" type="button">Quick local preview</button><button class="local-fallback-button" id="schematicButton" type="button" title="Simplified CAD parts, including inner parts and STEP export">Parts diagram with internals</button><button class="local-fallback-button" id="imageShapeButton" type="button" hidden>Image shape (one mesh)</button><button class="create-workspace-button" id="generateObjectButton">Build realistic model</button></div>
           <section class="live-build-panel hidden" id="liveBuildPanel" aria-label="Live model build progress" aria-live="polite">
             <div class="live-build-current"><span class="build-orbit"></span><div><strong id="liveBuildTitle">Preparing object</strong><small id="liveBuildDetail">Starting the build pipeline…</small></div></div>
             <div class="live-build-progress" role="progressbar" aria-label="Object build progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="liveBuildProgressFill"></i></div>
             <div class="live-build-steps">
-              <div class="live-build-step" data-step="1"><span>01</span><div><strong>Research</strong><small>Check visible details</small></div><i></i></div>
-              <div class="live-build-step" data-step="2"><span>02</span><div><strong>Build mesh</strong><small>Form the object</small></div><i></i></div>
+              <div class="live-build-step" data-step="1"><span>01</span><div><strong>Research</strong><small>Find the right model</small></div><i></i></div>
+              <div class="live-build-step" data-step="2"><span>02</span><div><strong>Separate the parts</strong><small>Split it and name each part</small></div><i></i></div>
               <div class="live-build-step" data-step="3"><span>03</span><div><strong>Check & load</strong><small>Prepare it to explore</small></div><i></i></div>
             </div>
-            <div class="live-build-parts"><span>PARTS TAKING SHAPE</span><ul id="liveBuildParts"><li class="build-empty">Waiting for the object plan…</li></ul></div>
-            <p class="live-build-note" id="liveBuildNote">The viewport updates as each solid is built.</p>
+            <div class="live-build-parts"><span>PARTS TAKING SHAPE</span><ul id="liveBuildParts"><li class="build-empty">Parts appear here once they are found</li></ul></div>
+            <p class="live-build-note" id="liveBuildNote">You can close this window. The model opens when it is ready.</p>
             <button class="local-fallback-button hidden" id="stopBuildButton" type="button">Stop build</button>
           </section>
         </div>

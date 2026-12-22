@@ -62,7 +62,7 @@ const head = (name) => String(name).toLowerCase().replace(/\(.*?\)/g, '').replac
 const ends = (words) => new RegExp(`(?:^|[\\s-])(?:${words})$`);
 const ROAD = ends('wheels?|tires?|tyres?|rims?|casters?|castors?|brake dis[ck]s?|brake rotors?|brake drums?|axles?|half shafts?');
 const SPIN = ends('rotors?|armature|fans?|blades?|propellers?|impellers?|gears?|sprockets?|pinions?|cogs?|shafts?|driveshaft|crankshaft|camshafts?|turbines?|runners?|chuck|bits?|beater bar|beaters?|whisks?|spinner|pulleys?|sheaves?|flywheel|agitator|brush ?roll|brushroll|rollers?|cassette|chainrings?|crankset|burrs?|hubs?|spindle|commutator|turntable|platters?|stirrer|auger|reel|spool|carousel|(?:cutting|grinding|saw|turbine|sanding|hard) dis[ck]s?|record|escape wheel|balance wheel');
-const NOT = /\b(steering|landing|spare|hand|guide|stator|fixed|base|bypass|wiper|usb|seat|support|focus|stationary|idle|yaw|swivel|valve stem|end|outlet|inlet|vanes?)\b/;
+const NOT = /\b(steering|landing|spare|hand|guide|stator|fixed|base|bypass|wiper|usb|seat|support|focus|stationary|idle|yaw|swivel|valve stem|valve gear|running gear|end|outlet|inlet|vanes?)\b/;
 const HEAT = ends('heating elements?|heating coils?|heaters?|filaments?|fuel rods?|fuel assemblies|reactor core|combustion chambers?|combustors?|burners?');
 const LIGHT = ends('bulbs?|leds?|lamps?|headlights?|headlamps?|tail ?lights?|lights?');
 const CHARGE = ends('batter(?:y|ies)|battery packs?|battery cells?');
@@ -114,19 +114,24 @@ export function planMotions(parts, anatomy = false, name = '') {
   const machine = machineFor(name);
   if (machine.still) return motions;
   const by = (pattern) => parts.find((part) => pattern.test(head(part.name)));
-  const one = (part) => part.piece || part.size;
+  const one = (part) => part.piece || part.size, axle = (part) => part.axle || part.center;
   const crank = by(ends('crankshaft|crank'));
   const burns = parts.some((part) => /fuel|engine|exhaust/i.test(part.name));
   const spinning = [];
-  const spin = (part, more = {}) => { const motion = { id: part.id, kind: 'spin', axis: spinAxis(one(part), part.name), turns: 1, ...more }; motions.push(motion); spinning.push({ part, motion, text: head(part.name) }); };
-  const face = by(ends('dial|face|clock face|faceplate'));
+  const spin = (part, more = {}) => { const motion = { id: part.id, kind: 'spin', axis: part.round ?? spinAxis(one(part), part.name), turns: 1, ...more }; motions.push(motion); spinning.push({ part, motion, text: head(part.name) }); };
+  const discs = parts.filter((part) => part.round !== undefined && Math.min(...part.size) < Math.max(...part.size) * 0.3).sort((a, b) => Math.max(...b.size) - Math.max(...a.size));
+  const face = by(ends('dial|face|clock face|faceplate')) || (machine.clock && discs[0]);
 
   for (const part of parts) {
     const text = head(part.name);
     const size = one(part), long = size.indexOf(Math.max(...size));
-    if (machine.clock && /\b(second|minute|hour)s? hand$/.test(text)) {
+    const hand = machine.clock && text.match(/^(?!.*(dial|face|mark|number|track)).*\b(second|minute|hour)s?( hands?)?$/);
+    if (hand) {
       // Hands turn around the middle of the dial. Without a dial there is no telling where that is.
-      if (face) motions.push({ id: part.id, kind: 'spin', axis: spinAxis(one(face)), pivot: face.center, rps: -1 / ({ s: 60, m: 3600, h: 43200 })[text.match(/(second|minute|hour)s? hand$/)[1][0]] });
+      if (face) {
+        const axis = face.round ?? spinAxis(one(face)), front = Math.sign(part.center[axis] - face.center[axis]) || 1;
+        motions.push({ id: part.id, kind: 'spin', axis, pivot: face.center, rps: -front / ({ s: 60, m: 3600, h: 43200 })[hand[2][0]] });
+      }
     } else if (/pendulum$|pendulum (rod|bob)$/.test(text)) {
       const others = parts.filter((item) => /pendulum/i.test(item.name));
       const top = Math.max(...others.map((item) => item.center[1] + item.size[1] / 2));
@@ -150,6 +155,11 @@ export function planMotions(parts, anatomy = false, name = '') {
     else if (SPIN.test(text) || (machine.turbine && /\bcompressors?$/.test(text)) || (machine.rpm === 33.3 && /^vinyl/.test(text))) spin(part);
   }
 
+  // A wheel lying flat cannot roll. The layout is wrong there, so the wheel keeps still.
+  for (const item of [...spinning]) if (item.motion.road && item.motion.axis === 1 && /wheel|ty?i?re|rim/.test(item.text)) { spinning.splice(spinning.indexOf(item), 1); motions.splice(motions.indexOf(item.motion), 1); }
+  // A piston and its rods are one line of parts, so they cannot slide in different directions.
+  const lead = motions.find((motion) => motion.piston && /pistons?$/.test(head(parts.find((part) => part.id === motion.id).name)));
+  if (lead) for (const motion of motions) if (motion.piston) motion.axis = lead.axis;
   // Parts that slide together, such as a needle and its bar, share one stroke that their case leaves room for.
   const needles = motions.filter((motion) => motion.needle);
   const stroke = Math.max(0, ...needles.map((motion) => { const part = parts.find((item) => item.id === motion.id); return part.size[motion.axis] * 0.12; }));
@@ -160,7 +170,7 @@ export function planMotions(parts, anatomy = false, name = '') {
 
   // Turning speeds. Parts on one centre line turn together unless gears or a second shaft part them.
   const radiusOf = ({ part, motion }) => Math.max(...[0, 1, 2].filter((axis) => axis !== motion.axis).map((axis) => one(part)[axis])) / 2;
-  const apart = (a, b) => Math.hypot(...[0, 1, 2].filter((axis) => axis !== a.motion.axis).map((axis) => a.part.center[axis] - b.part.center[axis]));
+  const apart = (a, b) => Math.hypot(...[0, 1, 2].filter((axis) => axis !== a.motion.axis).map((axis) => axle(a.part)[axis] - axle(b.part)[axis]));
   const main = spinning.find((item) => machine.main?.test(item.text) && !item.motion.road) || spinning.find((item) => machine.main?.test(item.text))
     || [...spinning].sort((a, b) => radiusOf(b) - radiusOf(a))[0];
   const own = (item) => machine.ratio?.find(([pattern]) => pattern.test(item.text))?.[1];
@@ -179,7 +189,7 @@ export function planMotions(parts, anatomy = false, name = '') {
     if (host && host.motion.axis === item.motion.axis && apart(item, host) < Math.max(radiusOf(item), radiusOf(host)) * 0.15) { settle(item, host.motion.turns); continue; }
     const line = spinning.filter((other) => known.has(other) && other.motion.axis === item.motion.axis && !other.motion.crank && apart(item, other) < Math.max(radiusOf(item), radiusOf(other)) * 0.15);
     // A fast shaft on the same line only sets the speed of parts that belong to it.
-    const plain = line.find((other) => !own(other)) || (pass > 2 && line[0]);
+    const plain = line.find((other) => !own(other));
     if (plain) { settle(item, plain.motion.turns); continue; }
     if (item.motion.road) continue;
     const gear = /gear|pinion|cog/.test(item.text) && spinning.find((other) => known.has(other) && /gear|pinion|cog/.test(other.text) && other.motion.axis === item.motion.axis && Math.abs(apart(item, other) - radiusOf(item) - radiusOf(other)) < (radiusOf(item) + radiusOf(other)) * 0.12);
@@ -221,15 +231,16 @@ function clearance(part, axis, parts) {
 const about = (value) => (value >= 100 ? Math.round(value / 50) * 50 : value >= 10 ? Math.round(value) : Math.round(value * 10) / 10).toLocaleString('en');
 
 /** One or two plain sentences on what moves, how fast it really is, and what FORM does not know. */
-export function motionNote(name, motions, anatomy = false) {
+export function motionNote(name, motions, anatomy = false, kind = name, extra = true) {
   const kinds = new Set(motions.map((motion) => motion.kind)), thing = String(name || 'object').toLowerCase();
   if (anatomy) return kinds.has('beat') ? '66 beats a minute, a normal resting heart rate.' : kinds.has('breathe') ? '15 breaths a minute, a normal resting rate.' : 'FORM does not animate this part of the body.';
-  const machine = machineFor(name);
-  if (!motions.length) return machine.still ? `A real ${thing} has no parts that run by themselves, so FORM only turns it round for you.` : `FORM does not know how the parts of this ${thing} move, so it only turns it round for you.`;
+  const machine = machineFor(kind);
+  if (kinds.has('artist')) return 'This is the movement the artist made for this model. Its speed is not a measurement.';
+  if (!motions.length) return machine.still ? `A real ${thing} has no parts that run by themselves, so its parts stay still and FORM only turns it round for you.` : `FORM cannot tell how the parts of this ${thing} move, so they stay still and FORM only turns it round for you.`;
   if (!kinds.has('spin') && !kinds.has('slide') && !kinds.has('swing')) return 'The glow shows where the energy is. Nothing in this model turns or slides.';
-  if (!machine.known) return 'Worked out from part names. FORM does not know the real speed.';
+  if (!machine.known) return 'Worked out from the names and shapes of the parts. FORM does not know the real speed.';
   if (!machine.real) return machine.note || '';
   const rate = machine.unit ? `about ${about(machine.real * 60)} ${machine.unit} a minute` : `about ${about(machine.real * 60)} turns a minute`;
   const slow = machine.slower > 1.05 ? `Slowed down ${about(Math.max(1.1, machine.slower))} times so you can see it. The real ${machine.what} ${/s$/.test(machine.what) ? 'do' : 'does'} ${rate}.` : `Real speed for the ${machine.what}: ${rate}.`;
-  return `${slow}${machine.note ? ` ${machine.note}` : ''}`;
+  return `${slow}${machine.note && extra ? ` ${machine.note}` : ''}`;
 }

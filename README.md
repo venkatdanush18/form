@@ -29,7 +29,7 @@ npm run dev
 
 Open `http://127.0.0.1:4173`. The Python backend starts by itself. `npm run setup` installs the Python packages, the 3D builder, the anatomy library, the textures, and the search list of realistic models (about 2 GB). It skips what is already there, so it is safe to run again.
 
-To plan new objects, write lessons, and answer questions, install [Ollama](https://ollama.com/download) and download the models with `npm run setup -- --models`. Text research and part questions use `llama3:latest`; reference-photo analysis uses `qwen3-vl:8b`. Object research adds public reference links from Wikimedia’s open MediaWiki search API. These paths use no cloud API credits. Generated concept images and natural speech still use Gemini when you explicitly request them. To add keys or choose other installed models, copy `.env.example` to `.env` and edit it.
+To plan new objects, write lessons, and answer questions, install [Ollama](https://ollama.com/download) and download the models with `npm run setup -- --models`. One free model, `qwen3-vl:8b`, does all of it on your computer. Object research adds public reference links from Wikimedia’s open MediaWiki search API. These paths use no cloud API credits. Natural speech can use a Gemini key if you add one. Making pictures with Gemini costs money, so it stays off unless you set `FORM_ALLOW_PAID_IMAGES=yes`. To add keys or choose other installed models, copy `.env.example` to `.env` and edit it.
 
 ### Build the desktop apps
 
@@ -73,7 +73,7 @@ What happens when the library lacks the name:
 | Nothing suitable exists | FORM researches the object and builds a parts diagram instead. It then draws the result and uses CLIP to check that the shape looks like the object. If it does not, the title area says "Parts diagram only". |
 | The name is a human organ or the human body | FORM uses the BodyParts3D anatomy meshes. |
 
-**More > Try another version** builds the next best match. Every model shows its creator and licence. Keep that credit when you share it.
+FORM shows pictures of the matching models, so you can tap the right one. **More > Wrong object?** marks the open model as wrong, remembers that, and shows the others. Every model shows its creator and licence. Keep that credit when you share it.
 
 **Parts diagram with internals** researches the object and builds simplified CAD parts, including inside parts that artists often leave out. It reads Wikipedia and Wikidata, chooses a layout, and builds each part as a solid at real scale with build123d. Common machines have a hand-written layout in `backend/assembly/blueprints.py`. Other objects are planned by the local model, which takes minutes and gives rougher results. Pages are cached in `.cache/research` for 14 days. A checker then looks for parts that overlap, stick out, or float, and repairs them. What it corrected is listed in the model's evidence.
 
@@ -107,7 +107,7 @@ GLB mesh extents are reported in source model units when a manifest does not pro
   - **Three levels** — **Simple**, **School**, and **Expert** change how each step is explained. **Pause**, **Repeat**, and **Slower** control the voice, and the camera moves to the parts being explained.
   - **Any object** — the first time you open it, the local model writes a lesson for that object from the articles FORM read, which takes a minute or two. Each step shows the closest sentence FORM found. When there is none, the step says **Not sure**, so check it before relying on it.
   - **The heart** — a lesson written by hand and checked against the linked articles. Blue beads show blood that is low in oxygen and red beads show blood that is rich in it. They stop at each valve while it is closed. It is a teaching animation, not a simulation or medical advice.
-- **Labels** — press **Labels** or `N` to show or hide part names. Names stay hidden during a quiz.
+- **Labels** — point at a part to see its name. Press **Labels** or `N` to show the names of up to six main parts beside the object. Names stay hidden during a quiz.
 - **Inside** — press **Inside** or `I` for a see-through or cut-open view. Slide **Depth** to move the cut and use **Turn cut** to change its direction.
 - **Learn** (or **L**) — a guided tour of the main parts, then a quiz that asks you to point at the right part or pick the right answer. Missed parts are listed at the end for review.
 - **More → Share and AR** — makes a link and QR code for phones and computers on the same Wi-Fi. Nothing is shared until you press the button. Only that one model is reachable, its address is unguessable, and **Stop sharing** or closing FORM ends it. **Save shareable file** makes one HTML file that opens in any modern browser without FORM.
@@ -125,7 +125,7 @@ Created and imported models are saved automatically to **Saved models** in this 
 
 ### Gesture guide
 
-Click **Gesture mode** to start local hand tracking. Choose **Full** for the camera behind the full-screen model or **Side** for a small camera picture-in-picture while the model stays on a dark canvas. The tracker is capped at 30 FPS and requests a 640 × 480 camera stream. A live cue highlights the gesture being recognized. Tracking stops when the page is hidden.
+Click **Hands** to start local hand tracking. Choose **Full** for the camera behind the full-screen model or **Side** for a small camera picture-in-picture while the model stays on a dark canvas. The tracker is capped at 30 FPS and requests a 640 × 480 camera stream. A live cue highlights the gesture being recognized. Tracking stops when the page is hidden.
 
 - Pinch and move one hand to rotate; point or open a hand over a part and pinch to inspect it.
 - Pinch with both hands to move and scale the view.
@@ -145,9 +145,17 @@ Mouse drag, scroll, and touch work in the viewport. Keyboard controls: **Space**
 
 ### Display and sound
 
-The controls are clear glass panels over soft coloured light, in the style of Apple's Liquid Glass. The theme lives in `src/glass.css`. It uses each system's own font, and becomes solid if you turn on **Reduce transparency** (macOS) or turn off **Transparency effects** (Windows). Hologram view switches to a black field with white scanlines, a radial HUD, an additive Fresnel rim, and a particle shell without reloading the model. Hand landmarks and the gesture cursor use a white glow. **Pepper’s Ghost** arranges four mirrored copies for a physical four-way reflection pyramid; a screen alone does not create a floating image.
+The object stands in a bright room with its name behind it and the tools in a ring on the floor around it. **Real**, **Hologram** and **Both** at the top change how it is drawn: Real uses sunlight, a floor shadow and studio reflections, Hologram draws every mesh in blue light with white edges in a dark room, and Both shows the two side by side with a line you can drag. All three work for any object, because they redraw the open model and never change it. In a small window the ring becomes a row at the bottom.
 
-Behind the panels is a slowly turning galaxy, with a new mix of objects drifting through it on every visit, and five small scenes of what FORM does: a motor coming apart, a hologram, a planet cut open, a camera with its parts named, and a 3D printer at work. They fly far back when a model opens. **Galaxy background** in the sidebar turns it off. It stands still when the system asks for reduced motion, and pauses while a model is being built. The code is in `src/space/`.
+A new person gets a guide of four short steps from **Show me how**. It also starts by itself, without the first step, when they open their first object. **Menu** then **Show me how** opens it again.
+
+FORM is staged like a film: the name appears out of light when it opens (click, press a key or choose **Skip** to go on), light gathers while an object is made, and the object then forms out of light before the room lights come up. **Film sounds** in the menu turns the quiet sound on or off. With reduced motion switched on in the system settings these scenes are left out.
+
+The code is in `src/look/`. It moves the existing buttons and panels to new places and keeps their ids. `setView('real' | 'hologram' | 'both')` in `src/main.js` is the one function that changes the view. Panels are light glass over `src/glass.css`, use each system's own font, and become solid if you turn on **Reduce transparency** (macOS) or turn off **Transparency effects** (Windows). Other features can fill these places: `#formSuggestions` under the search box, `#formTrust` and `#formWrongObject` at the top left, `#formNamePart` in the part panel and `#formStarters` on the home screen.
+
+**Pepper’s Ghost** arranges four mirrored copies for a physical four-way reflection pyramid; a screen alone does not create a floating image.
+
+**Galaxy background** in the menu replaces the room with a slowly turning galaxy, with a new mix of objects drifting through it on every visit, and five small scenes of what FORM does: a motor coming apart, a hologram, a planet cut open, a camera with its parts named, and a 3D printer at work. They fly far back when a model opens. It is off until you turn it on. It stands still when the system asks for reduced motion, and pauses while a model is being built. The code is in `src/space/`.
 
 Sound is made on this computer to match the object: a heart goes lub-dub in time with its valves, a drill whines, a clock ticks. These are not recordings. An object that makes no sound of its own, such as a chair, stays silent and says so. The sound gets quieter while the teacher talks. **Sound level** raises or lowers playback. **Find open sound** searches Wikimedia Commons for reusable recordings and shows the file license/artist; choosing one plays the recording. Internet access is required for that search, and the built-in sound remains available offline. **Add sound file** plays a recording you provide.
 
@@ -166,7 +174,6 @@ Open **More** for:
 - **Export research sheet** — save a printable HTML summary; use the browser’s print dialog to save it as PDF.
 - **Save screenshot** — capture the model view and, in gesture mode, the camera and hand overlay.
 - **Record clip** — record the 3D view as WebM.
-- **Make explainer video** — record a narrated object walkthrough with captions and individual part highlights. Natural voice needs the Gemini speech endpoint.
 - **Quality** — switch between high and fast rendering presets.
 
 Validate an exported GLB and its companion manifest with:

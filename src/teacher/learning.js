@@ -138,7 +138,7 @@ export function installLearning(app, { level, setLevel, steps, touring }, panel)
       const mine = topics.filter((item) => item.object.toLowerCase() === name.toLowerCase()), read = progress.data.objects[name.toLowerCase()]?.steps.filter((title) => !progress.topic(name, title)).length || 0;
       return `${name}: ${[mine.length && describeState(progress.summary(name, mine.map((item) => item.title))), read && `${read} read but not checked`].filter(Boolean).join(', ')}`;
     });
-    const ready = due.filter((item) => item.kind === 'idea').map((item) => ({ object: item.object, title: item.title, ...(({ ask, why }) => ({ question: ask, why }))(questionFor(item.object, item.title) || {}) })).filter((item) => item.question).slice(0, 10);
+    const ready = due.filter((item) => item.kind !== 'part').map((item) => item.kind === 'doubt' ? { object: item.object, title: item.title, question: item.check && [item.check.question, item.check.right, ...item.check.wrong], why: item.why } : { object: item.object, title: item.title, ...(({ ask, why }) => ({ question: ask, why }))(questionFor(item.object, item.title) || {}) }).filter((item) => item.question).slice(0, 10);
     const next = all[0] && progress.nextObject(all[0].name);
     panel.show({
       kicker: 'MY LEARNING', title: due.length ? `${count(due.length, 'topic')} to repeat` : 'Nothing to repeat now', list,

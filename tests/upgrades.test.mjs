@@ -71,7 +71,7 @@ test('things that do not run by themselves keep still, and FORM says what it doe
   assert.deepEqual(planMotions([part('Blades', [1, 0.1, 0.2]), part('Pivot', [0.1, 0.1, 0.1])], false, 'Scissors'), []);
   assert.deepEqual(planMotions([part('Casters', [1, 0.1, 1]), part('Piston rod', [0.1, 0.4, 0.1])], false, 'Office chair'), []);
   assert.match(motionNote('Office chair', []), /no parts that run by themselves/);
-  assert.match(motionNote('Flux gadget', []), /does not know/);
+  assert.match(motionNote('Flux gadget', []), /cannot tell/);
   assert.match(motionNote('Flux gadget', [{ kind: 'spin' }]), /does not know the real speed/);
   assert.match(motionNote('Desk fan', [{ kind: 'spin' }]), /1,250 turns a minute/);
   assert.equal(machineFor('Wind turbine').slower, 1);
@@ -161,4 +161,32 @@ test('loose blades turn around their hub, two rotors apart, and an unknown hub i
   assert.ok(Math.hypot(...pair[0].pivot) < 0.02, 'two opposite blades');
   const round = []; for (let k = 0; k < 90; k += 1) round.push([0, Math.cos(k / 14.3) , Math.sin(k / 14.3)]);
   assert.deepEqual(hangOnHubs([{ axis: 0, ...stretch(round) }]), [null], 'a whole rotor turns around its own middle');
+});
+
+test('a pet called "Golden House" does not make a dog silent', async () => {
+  const { soundFor } = await import('../src/teacher/sound.js');
+  const { machineFor } = await import('../src/upgrades/machines.js');
+  assert.equal(soundFor('dog').key, 'unknown');
+  assert.equal(machineFor('Ella of Golden House').known, false);
+  assert.equal(soundFor('Motorcycle model').key, 'motorcycle');
+});
+
+test('the trust mark never calls a guess checked', async () => {
+  const { trustOf } = await import('../src/choose/trust.js');
+  const of = (assembly) => trustOf({ name: 'Red Fort', assembly })?.key;
+  assert.equal(of({ kind: 'artist-model', closest: 'fort' }), 'similar');
+  assert.equal(of({ kind: 'artist-model' }), 'guess');
+  assert.equal(of({ kind: 'artist-model', chosen_by_person: true }), 'chosen');
+  assert.equal(of({ kind: 'cad-assembly', recognisable: false, checked: true }), 'similar');
+  assert.equal(trustOf(null), null);
+});
+
+test('a sound is shown on a part only when that part is certain', async () => {
+  const { sourceOf } = await import('../src/sounds/where.js');
+  const parts = [{ id: 'a', name: 'Engine block', description: '' }, { id: 'b', name: 'Horn', description: 'The name “Horn” is an AI guess, so check it.' }];
+  assert.deepEqual(sourceOf('Starting a car and driving', parts).ids, ['a']);
+  assert.deepEqual(sourceOf('Car horn', parts).ids, []);
+  assert.match(sourceOf('Car horn', parts).why, /horn/);
+  assert.equal(sourceOf('Barking of a dog', []).why.includes('throat'), true);
+  assert.deepEqual(sourceOf('Something odd', parts), { ids: [], why: '' });
 });

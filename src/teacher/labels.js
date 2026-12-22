@@ -1,9 +1,11 @@
-// Names beside the model with a line to each part. Labels sit in two columns, so they never overlap.
-import { isGuess } from './names.js';
+// Part names. Nothing floats beside the model until a person points at a part, which shows that one name.
+// The Labels button shows the few main parts, spaced out in two columns beside the model.
+import { isGuess, isUnknown } from './names.js';
 import * as THREE from 'three';
 import { Visible } from './visible.js';
 
-const ROW = 34;
+const ROW = 62;
+const MOST = 3; // names on each side
 
 /** Give each label a row near its part, in order, without overlaps. Pure, so it can be tested. */
 export function stack(wanted, low, high, gap = ROW) {
@@ -16,8 +18,8 @@ export function stack(wanted, low, high, gap = ROW) {
 export class Labels {
   constructor(app, stage) {
     this.app = app;
-    this.on = true;
-    try { this.on = localStorage.getItem('form-labels') !== 'off'; } catch (error) { /* the setting is optional */ }
+    this.on = false;
+    try { this.on = localStorage.getItem('form-part-names') === 'on'; } catch (error) { /* the setting is optional */ }
     this.layer = Object.assign(document.createElement('div'), { className: 'part-labels' });
     this.layer.setAttribute('aria-hidden', 'true');
     this.lines = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -28,12 +30,15 @@ export class Labels {
     this.score = () => 0;
     this.visible = new Visible(app);
     this.seeThrough = () => false;
-    this.tag = document.querySelector('#focusLabel');
+    this.pointer = null;
+    const canvas = app.renderer.domElement;
+    canvas.addEventListener('pointermove', (event) => { const box = canvas.getBoundingClientRect(); this.pointer = event.buttons || event.pointerType === 'touch' ? null : { x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height }; });
+    for (const kind of ['pointerleave', 'pointerdown']) canvas.addEventListener(kind, () => { this.pointer = null; });
   }
 
   set(value) {
     this.on = value;
-    try { localStorage.setItem('form-labels', value ? 'on' : 'off'); } catch (error) { /* the setting is optional */ }
+    try { localStorage.setItem('form-part-names', value ? 'on' : 'off'); } catch (error) { /* the setting is optional */ }
     if (!value) this.layer.hidden = true;
   }
 
@@ -92,27 +97,22 @@ export class Labels {
     return at && { item, x: at.x * width, y: at.y * height };
   }
 
-  /** The name of the chosen part, when the other labels are off. It sits on the part itself. */
-  placeTag(width, height, looked) {
-    const part = this.app.components.find((item) => item.id === this.app.selected());
-    if (!part || !this.tag || this.tag.classList.contains('hidden')) return;
-    const spot = this.app.geometryById.get(part.id)?.visible && this.spot(part, width, height, looked);
-    this.tag.style.visibility = spot ? '' : 'hidden';
-    if (!spot) return;
-    this.tag.classList.toggle('is-inside', spot.item.inside);
-    this.tag.style.left = `${Math.round(spot.x)}px`;
-    this.tag.style.top = `${Math.round(spot.y)}px`;
+  /** The one part a person points at, with the mouse or a hand. */
+  pointed() {
+    if (this.pointer) return this.visible.partAt(this.pointer.x, this.pointer.y);
+    return this.app.handsOn?.() ? this.app.components.find((part) => part.id === this.app.selected()) || null : null;
   }
 
   /** hidden is true during a quiz, when names would give the answers away. */
   tick(hidden = false) {
     const { app } = this;
-    const show = this.on && !hidden && app.components.length > 1 && !app.busy();
-    this.layer.hidden = !show;
-    if (!app.components.length || app.busy()) return;
+    if (!app.components.length || app.busy()) { this.layer.hidden = true; return; }
     const stage = this.layer.parentElement;
     const looked = this.visible.look(stage.clientWidth || 1, stage.clientHeight || 1, this.seeThrough());
-    if (!show) { this.placeTag(stage.clientWidth, stage.clientHeight, looked); return; }
+    const one = this.on ? null : this.pointed();
+    this.layer.hidden = hidden || app.components.length < 2 || !(this.on || (one && !isUnknown(one)));
+    this.layer.classList.toggle('is-one', !!one);
+    if (this.layer.hidden) return;
     const width = this.layer.clientWidth, height = this.layer.clientHeight;
     if (!width) return;
     const narrow = width < 760;
@@ -121,21 +121,23 @@ export class Labels {
     // The chosen part's name is at the bottom left. The note about speed is at the bottom right while the model runs.
     const lows = [narrow ? bottom : bottom - 18, narrow ? bottom : Math.min(bottom, app.noteTop() - 24)];
     // The title fills the top left corner, so fewer names fit on that side.
-    const room = lows.map((low, side) => Math.max(1, Math.floor((low - (side ? top : Math.max(top, app.headingEdge()))) / ROW) + 1));
+    const room = lows.map((low, side) => Math.min(MOST, Math.max(1, Math.floor((low - (side ? top : Math.max(top, app.headingEdge()))) / ROW) + 1)));
     const focus = this.focus?.length ? new Set(this.focus) : null;
-    const parts = app.components.filter((part) => !part.userHidden && !/^Unidentified part\b/.test(part.name) && app.geometryById.get(part.id)?.visible && (!focus || focus.has(part.id)))
-      .sort((a, b) => this.score(b) - this.score(a)).slice(0, Math.min(narrow ? 6 : 16, room[0] + room[1]));
+    const parts = one ? [one] : app.components.filter((part) => !part.userHidden && !/^Unidentified part\b/.test(part.name) && app.geometryById.get(part.id)?.visible && (!focus || focus.has(part.id)))
+      .sort((a, b) => this.score(b) - this.score(a)).slice(0, Math.min(narrow ? 4 : 2 * MOST, room[0] + room[1]));
     const placed = [];
     for (const part of parts) {
-      if (isGuess(part) && !this.guesses) continue; // these are sorted last, so they take no room
+      if (isGuess(part) && !this.guesses && !one) continue; // these are sorted last, so they take no room
       const spot = this.spot(part, width, height, looked);
       if (spot) placed.push({ part, ...spot });
     }
     const box = app.screenBox(width, height);
     const middle = (box.left + box.right) / 2;
-    const wide = narrow ? 112 : 240;
-    // With a panel open there may be room on one side only.
-    const only = narrow ? null : box.left - left < 120 && right - box.right > 150 ? 1 : right - box.right < 120 && box.left - left > 150 ? 0 : null;
+    const wide = Math.max(60, ...placed.map((entry) => { entry.item.node.style.display = ''; return entry.item.node.offsetWidth; })) + 6;
+    const night = app.nightFrom?.() ?? 1; // everything right of this is the dark room
+    // Names stay off the model, so a side without room is left empty.
+    const fits = [box.left - left > wide + 34, right - box.right > wide + 34];
+    const only = fits[0] === fits[1] ? null : fits[1] ? 1 : 0;
     const sides = [[], []];
     for (const entry of [...placed].sort((a, b) => a.x - b.x)) {
       // A part near the middle keeps its side while the model turns, so labels do not jump about.
@@ -155,7 +157,8 @@ export class Labels {
         const y = rows[i];
         item.node.style.transform = `translate(${x}px, ${y}px) translate(${side ? '0' : '-100%'}, -50%)`;
         item.line.setAttribute('d', `M${x + (side ? -4 : 4)} ${y} H${x + (side ? -16 : 16)} L${px} ${py}`);
-        for (const node of [item.node, item.line, item.dot]) node.classList.toggle('is-inside', !!item.inside);
+        const dark = [(side ? x + wide / 2 : x - wide / 2) / width >= night, px / width >= night];
+        [item.node, item.line, item.dot].forEach((node, k) => { node.classList.toggle('is-inside', !!item.inside); node.classList.toggle('is-night', dark[k ? 1 : 0]); });
         if (isGuess(part)) { item.node.textContent = `${part.name}?`; item.node.title = 'The local AI guessed this name from a picture, so it may be wrong.'; }
         else item.node.title = item.inside ? `${part.name} is inside or behind another part. Use Inside or Explode to see it.` : part.name;
         item.dot.setAttribute('cx', px);
