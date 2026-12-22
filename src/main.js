@@ -10,6 +10,7 @@ import { installChooser } from './choose/index.js';
 import { installMarks } from './choose/marks.js';
 import { installSounds } from './sounds/index.js';
 import { Pace } from './pace.js';
+import { installCompare } from './compare/index.js';
 import { installWhatIf } from './whatif/index.js';
 import { installDoubts } from './doubts/index.js';
 
@@ -233,6 +234,7 @@ let savedModelsCache = [];
 let activeSavedModelId = null;
 let heartFlowPaths = [];
 let heartFlowParticles = [];
+let comparing = null; // two models side by side
 let whatIf = null; // change something or break it
 let doubts = null; // questions a student asks
 let soundBoard = null; // the sounds of one object and where they come from
@@ -3180,6 +3182,7 @@ function setModelReady(ready) {
   soundBoard?.forget();
   doubts?.model(ready);
   whatIf?.model(ready);
+  comparing?.model(ready);
   experience.classList.toggle('no-model', !ready);
   look?.modelChanged(ready);
   modelRoot.visible = ready;
@@ -5965,6 +5968,12 @@ soundBoard = installSounds({
   },
 });
 
+comparing = installCompare({
+  environment: scene.environment, info: () => projectInfo || { name: $('#sceneTitle').textContent.toLowerCase() }, speak: speakVoice, quiet: stopVoicePlayback,
+  blob: makeSavedModelBlob, manifest: createObjectManifest, bind: resolveManifestParts, saved: listSavedModels, savedFile: loadSavedModelFile, savedId: () => activeSavedModelId,
+  read: (buffer) => new Promise((resolve, reject) => new GLTFLoader().parse(buffer, '', resolve, reject)),
+  opened() { setMotion(false); stopVoicePlayback(); },
+});
 whatIf = installWhatIf({
   opened: () => { doubts.hide(); soundBoard.hide(); if (partDetailMode) closePartView(); if (exploded) setExploded(false); stopVoicePlayback(); look?.refit(); }, closed: () => look?.refit(),
   stage: experience, components, geometryById, info: () => projectInfo, selectedPart,

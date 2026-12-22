@@ -1,0 +1,32 @@
+.compare-dialog { width: min(1180px, calc(100vw - 48px)); max-width: none; height: min(760px, calc(100vh - 48px)); max-height: none; padding: 0; border: 0; border-radius: 28px; overflow: hidden; background: linear-gradient(#5e9df0, #cfe3fb 55%, #dfe9f6); color: #08275c; box-shadow: 0 30px 80px rgb(4 21 58 / 40%); }
+.compare-dialog[open] { display: grid; grid-template-columns: 1fr 380px; }
+.compare-dialog::backdrop { background: rgb(5 20 54 / 55%); }
+.compare-dialog.is-choosing { width: min(520px, calc(100vw - 48px)); height: auto; max-height: calc(100vh - 48px); }
+.compare-dialog.is-choosing[open] { grid-template-columns: 1fr; }
+.compare-dialog.is-choosing .compare-stage { display: none; }
+.compare-stage { position: relative; min-width: 0; min-height: 0; }
+.compare-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
+.compare-names { position: absolute; inset: 0; pointer-events: none; }
+.compare-names span { position: absolute; top: 0; left: 0; padding: 5px 13px; border-radius: 99px; background: #fff; color: #0b4fc0; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.compare-side { display: flex; flex-direction: column; align-items: stretch; gap: 11px; padding: 24px; overflow-y: auto; background: #f8fbff; font-size: 14.5px; line-height: 1.5; }
+.compare-side h2 { margin: 0 40px 0 0; font-size: 21px; line-height: 1.25; }
+.compare-side h3 { margin: 8px 0 0; font-size: 15px; }
+.compare-side p { margin: 0; }
+.compare-side small { color: #46618a; font-size: 12.5px; }
+.compare-side .is-unsure { color: #7a4a00; }
+.compare-side a { color: #0b4fc0; }
+.compare-side button { min-height: 40px; padding: 0 15px; border: 1px solid #a9c3ea; border-radius: 12px; background: #fff; color: #08275c; font: inherit; cursor: pointer; }
+.compare-side button:hover, .compare-side button:focus-visible { background: #e6f0ff; }
+.compare-side button.is-main, .compare-side button[aria-pressed='true'] { border-color: #1463e0; background: #1463e0; color: #fff; }
+.compare-side form { display: flex; gap: 8px; }
+.compare-side input { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; border: 1px solid #a9c3ea; border-radius: 12px; background: #fff; color: #08275c; font: inherit; }
+.compare-list, .compare-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.compare-chips button { min-height: 34px; padding: 0 12px; border-radius: 99px; font-size: 13.5px; }
+.compare-pictures { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.compare-pictures button { display: grid; gap: 6px; padding: 8px; }
+.compare-pictures img { width: 100%; aspect-ratio: 4 / 3; border-radius: 8px; object-fit: cover; }
+.compare-side table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.compare-side :is(td, th) { padding: 7px 5px; border-top: 1px solid #c4d6f1; text-align: left; vertical-align: top; }
+.compare-explain { display: grid; gap: 9px; }
+.compare-close { position: absolute; z-index: 2; top: 16px; right: 16px; width: 38px; height: 38px; border: 0; border-radius: 50%; background: #e6f0ff; color: #08275c; font-size: 22px; cursor: pointer; }
+@media (max-width: 900px) { .compare-dialog[open]:not(.is-choosing) { grid-template: 45% 1fr / 1fr; } }
