@@ -1,67 +1,10 @@
 // Works out how each part of a model could move, and moves it. Motion is a teaching illustration:
-// it comes from part names and shapes, not from a physics simulation.
+// what turns, slides or swings is planned in machines.js, and nothing here is a physics simulation.
 import * as THREE from 'three';
+import { lungs } from './breath.js';
+import { machineFor, mightMove, motionNote, pistonDrop, planMotions } from './machines.js';
 
-const FIXED = /\b(stator|housing|case|casing|guard|cage|shield|cover|frame|fork|mount|bracket|support|bearing|holder|seat|arch|body|box|stand|plate|cap|cowl|nacelle|duct|manifold|guide|vanes?|hub cap|steering|base|key|reduction housing|belt)\b/i;
-const SPIN = /\b(rotor|armature|fans?|blades?|propellers?|impellers?|wheels?|tires?|tyres?|gears?|sprockets?|pinions?|shafts?|crankshaft|camshaft|cranks?|crankset|axles?|turbines?|chuck|drill bit|bit|casters?|beater bar|spinner|compressors?|pulleys?|flywheel|agitator|brush roll|roller|cassette|chainrings?|burrs?|discs?|rotors|hub|spindle|commutator)\b/i;
-const SLIDE = /\b(pistons?|plungers?|rams?|needle|needle bar|connecting rods?|ejector|pump rod|valve stems?|shock absorbers?|damper|lifter|carriage)\b/i;
-const GLOW = /\b(heating elements?|heater|filament|bulb|lamp|led|fuel rods?|fuel assemblies|reactor core|core|combustion chamber|combustor|burner|magnetron|battery|battery pack)\b/i;
-const ELECTRIC = /\b(batter\w*|led)\b/i;
-const HEART = /\b(atrium|ventricle|auricle|heart|papillary|myocardi\w*|interventricular|appendage|valve|coronary|cardiac|marginal vein)\b/i;
-const VESSEL = /\b(aorta|artery|arteries|vein|veins|vena|trunk|pulmonary)\b/i;
-const LUNG = /\b(lungs?|bronch\w*|lobe of (the )?(left|right) lung|diaphragm)\b/i;
-const LONG = /\b(shafts?|crankshaft|camshaft|axles?|spindle|chuck|drill bit|roller|brush roll|rotor|armature)\b/i;
-
-const spread = (a, b) => Math.min(a, b) / Math.max(a, b, 1e-9);
-
-/** The axis a part turns around, from its bounding size: the other two sides are alike. */
-export function spinAxis(size, name = '') {
-  const order = [0, 1, 2].sort((a, b) => size[a] - size[b]);
-  const [thin, middle, long] = order;
-  if (size[thin] < size[middle] * 0.72 && spread(size[middle], size[long]) > 0.7) return thin;
-  if (LONG.test(name) || size[long] > size[middle] * 1.5) return long;
-  return [0, 1, 2].map((axis) => {
-    const [a, b] = [0, 1, 2].filter((other) => other !== axis);
-    return { axis, score: spread(size[a], size[b]) };
-  }).sort((a, b) => b.score - a.score)[0].axis;
-}
-
-/** parts: [{ id, name, size: [x, y, z], center: [x, y, z] }]. Returns one motion for each part that moves. */
-export function planMotions(parts, anatomy = false) {
-  const motions = [];
-  for (const part of parts) {
-    const { id, name } = part;
-    if (anatomy) {
-      if (HEART.test(name)) motions.push({ id, kind: 'beat', phase: /atri|auric|appendage/i.test(name) ? 0 : 0.16, amount: 0.055 });
-      else if (LUNG.test(name)) motions.push({ id, kind: 'breathe', amount: 0.035 });
-      else if (VESSEL.test(name)) motions.push({ id, kind: 'beat', phase: 0.24, amount: 0.012 });
-      continue;
-    }
-    if (GLOW.test(name) && !/housing|holder|cover|case|barrel|shroud/i.test(name)) motions.push({ id, kind: 'glow' });
-    else if (SLIDE.test(name) && !/housing|cylinder/i.test(name)) motions.push({ id, kind: 'slide', axis: part.size.indexOf(Math.max(...part.size)), amount: 0.16 });
-    else if (/\bvalves\b/i.test(name)) motions.push({ id, kind: 'slide', axis: part.size.indexOf(Math.max(...part.size)), amount: 0.1 });
-    else if (SPIN.test(name) && !FIXED.test(name)) motions.push({ id, kind: 'spin', axis: spinAxis(part.size, name), speed: 1 });
-  }
-  // Parts on one centre line turn together. Others turn faster when smaller, as a drive would.
-  const spinning = motions.filter((motion) => motion.kind === 'spin');
-  const lines = [];
-  for (const motion of spinning) {
-    const part = parts.find((item) => item.id === motion.id);
-    const across = [0, 1, 2].filter((axis) => axis !== motion.axis);
-    const radius = Math.max(...across.map((axis) => part.size[axis])) / 2;
-    let line = lines.find((item) => item.axis === motion.axis && Math.hypot(...across.map((axis) => part.center[axis] - item.center[axis])) < Math.max(radius, item.radius) * 0.15);
-    if (!line) lines.push(line = { axis: motion.axis, center: part.center, radius: 0, motions: [], gear: false });
-    line.radius = Math.max(line.radius, radius);
-    line.gear ||= /gear|pinion/i.test(part.name);
-    line.motions.push(motion);
-  }
-  const main = [...lines].sort((a, b) => b.motions.length - a.motions.length || b.radius - a.radius)[0];
-  lines.forEach((line, index) => {
-    const ratio = line === main ? 1 : Math.min(2.5, Math.max(0.4, main.radius / line.radius));
-    for (const motion of line.motions) motion.speed = ratio * (line !== main && line.gear && index % 2 ? -1 : 1);
-  });
-  return motions;
-}
+const GLOW = { heat: 0xff5a1c, light: 0xffe2a8, charge: 0x2fbf71 };
 
 /** Split a mesh into its separate copies (four wheels in one mesh become four pieces). */
 export function splitCopies(geometry, limit = 60) {
@@ -129,83 +72,126 @@ export function surfaceCentre(geometry) {
 }
 
 const beatCurve = (t) => { const x = ((t % 1) + 1) % 1; return x < 0.32 ? Math.sin((x / 0.32) * Math.PI) : 0; };
-
 export class Mechanism {
-  constructor(app) { this.app = app; this.rigs = null; this.motions = null; this.time = 0; }
+  constructor(app) { this.app = app; this.rigs = null; this.forget(); }
+
+  anatomy() { return this.app.info()?.assembly?.kind === 'reference-anatomy'; }
 
   plan() {
     if (this.motions) return this.motions;
     const parts = this.app.components.map((part) => {
       const group = this.app.geometryById.get(part.id);
       const box = localBox(group);
-      const size = box.getSize(new THREE.Vector3()).toArray();
-      return { id: part.id, name: part.name, size, center: box.getCenter(new THREE.Vector3()).add(part.home || group.position).toArray() };
+      const measured = { id: part.id, name: part.name, parent: part.parent, size: box.getSize(new THREE.Vector3()).toArray(), center: box.getCenter(new THREE.Vector3()).add(part.home || group.position).toArray() };
+      if (this.anatomy() || !group || !mightMove(part.name)) return measured;
+      // Four wheels in one mesh are measured as one wheel, so they turn on their own axles.
+      const pieces = this.split(group, part.id);
+      const boxes = pieces.map(({ geometry }) => indexedBox(geometry).getSize(new THREE.Vector3()));
+      const largest = boxes.sort((a, b) => b.length() - a.length())[0];
+      if (largest) measured.piece = largest.toArray();
+      measured.copies = pieces.length || 1;
+      return measured;
     });
-    const info = this.app.info();
-    this.motions = planMotions(parts, info?.assembly?.kind === 'reference-anatomy');
+    this.motions = planMotions(parts, this.anatomy(), this.app.info()?.name || '');
+    this.pistons = parts.filter((part) => /\bpistons?$/i.test(part.name) && this.motions.some((motion) => motion.id === part.id)).reduce((sum, part) => sum + part.copies, 0);
+    this.machine = machineFor(this.app.info()?.name || '');
     return this.motions;
+  }
+
+  note() { return motionNote(this.app.info()?.name, this.plan(), this.anatomy()); }
+
+  /** The meshes of a part, each cut into its copies, in the part's own space. */
+  split(group, id) {
+    if (this.cuts.has(id)) return this.cuts.get(id);
+    group.updateWorldMatrix(true, true);
+    const inverse = group.matrixWorld.clone().invert(), pieces = [];
+    for (const mesh of meshesOf(group)) for (const piece of splitCopies(mesh.geometry.clone().applyMatrix4(inverse.clone().multiply(mesh.matrixWorld)))) pieces.push({ geometry: piece.geometry, mesh });
+    this.cuts.set(id, pieces);
+    return pieces;
   }
 
   /** Swap moving parts for pieces that can turn around their own centres. Undone by rest(). */
   start() {
     if (this.rigs) return;
     this.rigs = [];
-    const beating = this.plan().filter((motion) => motion.kind === 'beat').map((motion) => this.app.components.find((part) => part.id === motion.id)?.home).filter(Boolean);
+    this.level = 0;
+    const partOf = (motion) => this.app.components.find((part) => part.id === motion.id);
+    const beating = this.plan().filter((motion) => motion.kind === 'beat').map((motion) => partOf(motion)?.home).filter(Boolean);
     this.heart = beating.reduce((sum, home) => sum.add(home), new THREE.Vector3()).divideScalar(beating.length || 1);
     for (const motion of this.plan()) {
       const group = this.app.geometryById.get(motion.id);
       if (!group) continue;
-      const rig = { motion, group, part: this.app.components.find((part) => part.id === motion.id), pieces: [], removed: [], glowing: [] };
+      const rig = { motion, group, part: partOf(motion), pieces: [], removed: [], glowing: [] };
       this.rigs.push(rig);
       if (motion.kind === 'beat' || motion.kind === 'breathe') continue;
-      group.updateWorldMatrix(true, true);
-      const inverse = group.matrixWorld.clone().invert();
-      const meshes = [];
-      group.traverse((object) => { if (object.isMesh && !object.userData.isHologramShell && !object.userData.formRig && !object.userData.formHelper) meshes.push(object); });
-      for (const mesh of meshes) {
-        if (motion.kind === 'glow') {
+      if (motion.kind === 'glow') {
+        for (const mesh of meshesOf(group)) {
           rig.removed.push({ mesh, material: mesh.material });
           mesh.material = Array.isArray(mesh.material) ? mesh.material.map((item) => item.clone()) : mesh.material.clone();
           rig.glowing.push(...[mesh.material].flat().filter((item) => item.emissive));
-          continue;
         }
-        const matrix = inverse.clone().multiply(mesh.matrixWorld);
-        const baked = mesh.geometry.clone().applyMatrix4(matrix);
-        splitCopies(baked).forEach((piece, copy) => {
-          const centre = surfaceCentre(piece.geometry);
-          const pivot = new THREE.Group();
-          pivot.position.copy(centre);
-          const moving = new THREE.Mesh(piece.geometry, mesh.material);
-          moving.position.copy(centre).negate();
-          moving.castShadow = moving.receiveShadow = true;
-          moving.userData = { componentId: motion.id, formRig: true };
-          pivot.userData.formRig = true;
-          pivot.add(moving);
-          group.add(pivot);
-          rig.pieces.push({ pivot, home: centre.clone(), copy });
-        });
-        rig.removed.push({ mesh, parent: mesh.parent });
-        mesh.parent.remove(mesh);
+        for (const material of rig.glowing) material.emissive.setHex(GLOW[motion.colour]);
+        continue;
       }
-      if (motion.kind === 'slide') rig.travel = localBox(group).getSize(new THREE.Vector3()).getComponent(motion.axis) * motion.amount;
+      const middle = motion.pivot && new THREE.Vector3(...motion.pivot).sub(rig.part.home || group.position);
+      for (const { geometry, mesh } of this.split(group, motion.id)) {
+        const centre = surfaceCentre(geometry);
+        const hinge = middle && !motion.level ? middle.clone() : centre;
+        const pivot = new THREE.Group();
+        pivot.position.copy(hinge);
+        const moving = new THREE.Mesh(geometry, mesh.material);
+        moving.position.copy(hinge).negate();
+        moving.castShadow = moving.receiveShadow = true;
+        moving.userData = { componentId: motion.id, formRig: true };
+        pivot.userData.formRig = true;
+        pivot.add(moving);
+        group.add(pivot);
+        rig.pieces.push({ pivot, home: hinge.clone(), centre, middle });
+      }
+      for (const mesh of new Set(this.split(group, motion.id).map((piece) => piece.mesh))) { rig.removed.push({ mesh, parent: mesh.parent }); mesh.parent.remove(mesh); }
+      if (motion.kind === 'slide') this.order(rig);
     }
   }
 
-  /** Runs after the explode step has set each part's position for this frame. */
-  tick(delta, speed = 1) {
-    if (!this.rigs) return;
+  /** Copies in a row take their places along the row, so pistons rise in firing order. */
+  order({ motion, pieces }) {
+    if (pieces.length < 2) { for (const piece of pieces) piece.phase = motion.phases[0]; return; }
+    const spans = [0, 1, 2].map((axis) => { const at = pieces.map((piece) => piece.centre.getComponent(axis)); return Math.max(...at) - Math.min(...at); });
+    const row = spans.indexOf(Math.max(...spans));
+    [...pieces].sort((a, b) => a.centre.getComponent(row) - b.centre.getComponent(row)).forEach((piece, i) => { piece.phase = motion.phases[i % motion.phases.length]; });
+  }
+
+  /** Moves the clock on. turns counts how often the main shaft has gone round, for the sound as well. */
+  advance(delta, speed, running) {
+    this.level = running ? Math.min(1, this.level + delta / 1.2) : 0;
     this.time += delta * speed;
-    const axis = new THREE.Vector3();
-    for (const { motion, group, part, pieces, glowing, travel } of this.rigs) {
-      if (motion.kind === 'spin') for (const { pivot } of pieces) pivot.quaternion.setFromAxisAngle(axis.set(0, 0, 0).setComponent(motion.axis, 1), this.time * 2.4 * motion.speed);
-      else if (motion.kind === 'slide') for (const { pivot, home, copy } of pieces) pivot.position.copy(home).setComponent(motion.axis, home.getComponent(motion.axis) + Math.sin(this.time * 4 + copy * Math.PI * 0.75) * travel);
-      else if (motion.kind === 'glow') for (const material of glowing) { material.emissive.setHex(ELECTRIC.test(part.name) ? 0x2fbf71 : 0xff5a1c); material.emissiveIntensity = 0.45 + Math.sin(this.time * 3) * 0.3; }
+    this.turns += delta * speed * this.level * this.machine.shown;
+  }
+
+  /** Runs after the explode step has set each part's position for this frame. */
+  tick() {
+    if (!this.rigs) return;
+    const axis = new THREE.Vector3(), turn = new THREE.Quaternion(), whole = Math.PI * 2;
+    for (const { motion, group, part, pieces, glowing } of this.rigs) {
+      if (motion.kind === 'spin') {
+        const angle = (motion.rps ? this.time * motion.rps : this.turns * motion.turns) % 1 * whole;
+        turn.setFromAxisAngle(axis.set(0, 0, 0).setComponent(motion.axis, 1), angle);
+        // Pedals go round with the crank but stay level.
+        for (const { pivot, centre, middle } of pieces) if (motion.level && middle) pivot.position.copy(centre).sub(middle).applyQuaternion(turn).add(middle); else pivot.quaternion.copy(turn);
+      } else if (motion.kind === 'swing') {
+        turn.setFromAxisAngle(axis.set(0, 0, 0).setComponent(motion.axis, 1), Math.sin(this.time / motion.period * whole) * motion.angle);
+        for (const { pivot } of pieces) pivot.quaternion.copy(turn);
+      } else if (motion.kind === 'slide') for (const { pivot, home, phase } of pieces) {
+        const at = this.turns * (motion.half ? 0.5 : 1) + phase;
+        const shift = motion.half ? -Math.max(0, Math.sin(at * whole)) * motion.reach : motion.reach * (1 - 2 * pistonDrop(at));
+        pivot.position.copy(home).setComponent(motion.axis, home.getComponent(motion.axis) + shift);
+      } else if (motion.kind === 'glow') for (const material of glowing) material.emissiveIntensity = (0.55 + Math.sin(this.time * 2) * 0.12) * this.level;
       else if (motion.kind === 'beat') {
         const scale = 1 - beatCurve(this.time * 1.1 - motion.phase) * motion.amount;
         group.scale.setScalar(scale);
         // Chambers squeeze toward the middle of the heart, so they stay joined.
         group.position.addScaledVector(axis.copy(part.home).sub(this.heart), scale - 1);
-      } else if (motion.kind === 'breathe') group.scale.setScalar(1 + Math.sin(this.time * 1.4) * motion.amount);
+      } else if (motion.kind === 'breathe') group.scale.setScalar(1 + lungs(this.time) * motion.amount);
     }
   }
 
@@ -213,7 +199,8 @@ export class Mechanism {
   rest() {
     if (!this.rigs) return;
     for (const { group, pieces, removed } of this.rigs) {
-      for (const { pivot } of pieces) { group.remove(pivot); pivot.children[0].geometry.dispose(); }
+      for (const { pivot } of pieces) { group.remove(pivot); }
+      for (const { pivot } of pieces) pivot.children[0].geometry.dispose(); // the graphics copy only
       for (const { mesh, parent, material } of removed) {
         if (parent) parent.add(mesh);
         else { for (const copy of [mesh.material].flat()) copy.dispose(); mesh.material = material; }
@@ -223,7 +210,25 @@ export class Mechanism {
     this.rigs = null;
   }
 
-  forget() { this.rigs = null; this.motions = null; this.time = 0; }
+  forget() {
+    this.rigs = this.motions = null;
+    this.cuts = new Map();
+    this.machine = machineFor('');
+    this.time = this.turns = this.level = this.pistons = 0;
+  }
+}
+
+const meshesOf = (group) => {
+  const meshes = [];
+  group.traverse((object) => { if (object.isMesh && !object.userData.isHologramShell && !object.userData.formRig && !object.userData.formHelper) meshes.push(object); });
+  return meshes;
+};
+
+/** The box around the triangles a piece really uses: pieces of one mesh share its list of points. */
+function indexedBox(geometry) {
+  const box = new THREE.Box3(), point = new THREE.Vector3(), { position } = geometry.attributes, { index } = geometry;
+  for (let i = 0; i < (index ? index.count : position.count); i += 1) box.expandByPoint(point.fromBufferAttribute(position, index ? index.getX(i) : i));
+  return box;
 }
 
 function localBox(group) {

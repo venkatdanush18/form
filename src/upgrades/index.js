@@ -276,11 +276,13 @@ export function install(app) {
     guideSteps: () => { const steps = getStory(); return steps.length ? steps : null; },
     guideStep, guideClosed, voiceEnded, pick, pause, openLessons, closeLesson,
     learning: () => !panel.classList.contains('hidden'),
-    setMotion: (on) => { if (!isSpecial()) setMoving(on && mechanism.plan().length > 0); },
+    setMotion: (on) => { if (!isSpecial()) setMoving(on && mechanism.plan().length > 0); teacher.motionChanged(on); },
+    canMove: () => isSpecial() || mechanism.plan().length > 0,
     moves: () => !!mechanism.rigs?.length,
     teacher,
     teaching: () => !document.querySelector('#howPanel').classList.contains('hidden') && getStory().length > 0,
-    tick: (delta, speed) => { mechanism.tick(delta, speed); teacher.tick(delta, speed); },
+    motionNote: () => (isSpecial() || !app.components.length ? '' : mechanism.note()),
+    tick: (delta, speed) => { mechanism.advance(delta, speed, app.moving()); mechanism.tick(); teacher.tick(delta, speed); },
     /** Returns true when the chosen files include a STEP file, which this handles from start to finish. */
     openFiles(files) {
       const file = files.find(isStepFile);
