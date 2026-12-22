@@ -20,6 +20,15 @@ const windows = process.platform === 'win32';
 const flags = new Set(process.argv.slice(2));
 const PYTHON_VERSION = '3.11';
 const ATLAS_COMMIT = '1c38bf35c254a891200d3cedecfd57abebe83d8d';
+// CLIP files are pinned to one revision and checked before use.
+const CLIP = {
+  url: 'https://huggingface.co/Xenova/clip-vit-base-patch16/resolve/342fdf2f67aded64d138ff074745fb4a5d2bba5f',
+  files: {
+    'onnx/vision_model_quantized.onnx': '44eece4fe5fe4e0359a88268a327adf758633a1aade3917690b952bef1501f96',
+    'onnx/text_model_quantized.onnx': '9106b51e6c663a56b99182ec617c2b3d53577b037e7e24a7717eb78048a0c97a',
+    'tokenizer.json': '72ed5c96db5729294468543e4bc75fce14ca63f58e37300290189ba1c1e52b85',
+  },
+};
 const OLLAMA = 'http://127.0.0.1:11434';
 const thirdParty = join(root, '.third_party');
 
@@ -35,6 +44,8 @@ const STEPS = [
   { id: 'cad', label: '3D part builder', required: true, ready: () => environmentReady(environments.cad), install: (say) => installEnvironment(environments.cad, say) },
   { id: 'anatomy', label: 'Human anatomy (BodyParts3D)', ready: () => existsSync(join(thirdParty, 'human-atlas', 'public', 'models', 'atlas.json')), install: installAnatomy },
   { id: 'textures', label: 'Surface textures (ambientCG)', ready: () => existsSync(join(thirdParty, 'textures', 'steel', 'color.jpg')), install: (say) => run(pythonIn(environments.cad.folder), [join(root, 'tools', 'fetch_textures.py'), join(thirdParty, 'textures')], say) },
+  { id: 'clip', label: 'Picture checker (CLIP)', ready: () => Object.keys(CLIP.files).every((name) => existsSync(clipFile(name))), install: installClip },
+  { id: 'objaverse', label: 'Search list of realistic models (Objaverse)', ready: () => existsSync(join(thirdParty, 'objaverse', 'index.sqlite')), install: (say) => run(pythonIn(environments.cad.folder), [join(root, 'tools', 'build_model_index.py'), join(thirdParty, 'objaverse', 'index.sqlite')], say) },
 ];
 if (flags.has('--models')) {
   for (const model of modelNames()) STEPS.push({ id: `model:${model}`, label: `AI model ${model}`, ready: () => modelReady(model), install: (say) => pullModel(model, say) });
@@ -107,6 +118,21 @@ async function installAnatomy(say) {
   rmSync(target, { recursive: true, force: true });
   renameSync(join(work, `human-atlas-${ATLAS_COMMIT}`), target);
   rmSync(work, { recursive: true, force: true });
+}
+
+function clipFile(name) { return join(thirdParty, 'clip', name.split('/').pop()); }
+async function installClip(say) {
+  mkdirSync(join(thirdParty, 'clip'), { recursive: true });
+  for (const [name, sum] of Object.entries(CLIP.files)) {
+    const target = clipFile(name);
+    if (existsSync(target)) continue;
+    await download(`${CLIP.url}/${name}`, `${target}.part`, say);
+    if (createHash('sha256').update(readFileSync(`${target}.part`)).digest('hex') !== sum) {
+      rmSync(`${target}.part`);
+      throw new Error(`${name} did not match its checksum.`);
+    }
+    renameSync(`${target}.part`, target);
+  }
 }
 
 // Uses the same settings and defaults as backend/app.py.

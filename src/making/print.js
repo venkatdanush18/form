@@ -189,12 +189,13 @@ export function installPrint(app) {
       work();
       const { parts: ready, plates, repaired, open: broken } = arrange();
       const name = app.info()?.name || 'FORM model';
-      const note = `${name}, longest side ${plan.size} mm. ${app.info()?.assembly?.kind === 'reference-anatomy' ? 'Anatomy: BodyParts3D, © The Database Center for Life Science, CC BY 4.0.' : 'Sizes are for display and are not engineering tolerances.'}`;
+      const artist = app.info()?.assembly?.kind === 'artist-model';
+      const note = `${name}, longest side ${plan.size} mm. ${artist ? `Model: ${app.info().assetCredit} Sizes are for display and are not engineering tolerances.` : app.info()?.assembly?.kind === 'reference-anatomy' ? 'Anatomy: BodyParts3D, © The Database Center for Life Science, CC BY 4.0.' : 'Sizes are for display and are not engineering tolerances.'}`;
       const bytes = kind === 'stl' ? stl(ready) : threeMf({ name, parts: ready, colours: plan.colours.colours, together: !plan.kit, note });
       app.download(new Blob([bytes], { type: kind === 'stl' ? 'model/stl' : 'model/3mf' }), app.fileName(kind));
       report.textContent = [`Saved ${ready.length} parts${kind === 'stl' ? '' : ` in ${plan.colours.colours.length} ${plan.colours.colours.length === 1 ? 'colour' : 'colours'}`}${plan.kit ? ` for ${plates} ${plates === 1 ? 'bed' : 'beds'}. Press Arrange in your slicer to place them` : ''}.`,
         fine ? 'Curves were made smoother for printing.' : '', repaired ? `${repaired} ${repaired === 1 ? 'part had' : 'parts had'} a surface fault that FORM repaired.` : '',
-        broken.length ? `Check ${broken.join(', ')} in your slicer: the surface still has a fault.` : 'Every part is a closed solid.', kind === 'stl' ? '' : 'In Bambu Studio 2.5 or later, confirm the colours when it asks.'].filter(Boolean).join(' ');
+        broken.length ? `Check ${broken.join(', ')} in your slicer: the surface still has a fault.` : 'Every part is a closed solid.', kind === 'stl' ? '' : 'In Bambu Studio 2.5 or later, confirm the colours when it asks.', artist ? `If you share the print, credit the artist: ${app.info().assetCredit}` : ''].filter(Boolean).join(' ');
     } catch (error) {
       report.textContent = `The file could not be made. ${error.message || ''}`;
     } finally { buttons.forEach((button) => { button.disabled = false; }); }

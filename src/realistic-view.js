@@ -1,0 +1,101 @@
+import * as THREE from 'three';
+import { HDRLoader } from '../vendor/three/addons/loaders/HDRLoader.js';
+
+// Neutral studio light for real materials. The default FORM look uses teal and orange lights, which tint
+// every surface and make detailed models look drawn. This swaps those lights for a photographed studio.
+export function createRealisticView(scene, renderer) {
+  const tinted = scene.children.filter((item) => item.isLight);
+  const plainEnvironment = scene.environment;
+  const plainIntensity = scene.environmentIntensity;
+  const plainTone = renderer.toneMapping;
+  let studio = null;
+  let loading = null;
+  let active = false;
+
+  const lights = new THREE.Group();
+  lights.name = 'Realistic studio lights';
+  const key = new THREE.DirectionalLight(0xfffaf2, 2.1);
+  key.position.set(-4, 6.5, 5);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, { left: -3.4, right: 3.4, top: 3.4, bottom: -3.4, near: 1, far: 18 });
+  key.shadow.bias = -0.0003;
+  key.shadow.normalBias = 0.012;
+  key.shadow.radius = 4;
+  const rim = new THREE.DirectionalLight(0xf2f6ff, 1.5);
+  rim.position.set(4.5, 4, -5);
+  const fill = new THREE.HemisphereLight(0xffffff, 0x8a8f96, 0.5); // keeps black rubber and engine parts readable
+  lights.add(key, rim, fill);
+  lights.visible = false;
+  scene.add(lights);
+
+  const strength = { key: key.intensity, rim: rim.intensity, fill: fill.intensity };
+  let level = 1; // lower for pale objects, so white marble keeps its detail
+  const canvas = Object.assign(document.createElement('canvas'), { width: 8, height: 8 });
+  const pen = canvas.getContext('2d', { willReadFrequently: true });
+
+  /** How light a material is, from 0 to 1, with its texture taken into account. */
+  function paleness(material, known) {
+    if (known.has(material)) return known.get(material);
+    const tint = material.color || new THREE.Color(1, 1, 1);
+    let value = 0.2126 * tint.r + 0.7152 * tint.g + 0.0722 * tint.b;
+    try {
+      if (material.map?.image) {
+        pen.clearRect(0, 0, 8, 8);
+        pen.drawImage(material.map.image, 0, 0, 8, 8);
+        const data = pen.getImageData(0, 0, 8, 8).data;
+        let sum = 0;
+        for (let i = 0; i < data.length; i += 4) sum += 0.2126 * (data[i] / 255) ** 2.2 + 0.7152 * (data[i + 1] / 255) ** 2.2 + 0.0722 * (data[i + 2] / 255) ** 2.2;
+        value *= sum / 64;
+      }
+    } catch { value *= 0.4; } // a compressed texture cannot be drawn on a canvas
+    known.set(material, value);
+    return value;
+  }
+
+  function apply() {
+    key.intensity = strength.key * level;
+    rim.intensity = strength.rim * level;
+    fill.intensity = strength.fill * level;
+    for (const light of tinted) light.visible = !active;
+    lights.visible = active;
+    scene.environment = active && studio ? studio : plainEnvironment;
+    scene.environmentIntensity = active && studio ? 1.2 * level : plainIntensity;
+    renderer.toneMapping = active ? THREE.NeutralToneMapping : plainTone;
+  }
+
+  return {
+    set(enabled) {
+      if (enabled === active) return;
+      active = enabled;
+      apply();
+      if (active && !loading) {
+        loading = new HDRLoader().loadAsync('/vendor/environments/studio_small_09_1k.hdr').then((texture) => {
+          texture.mapping = THREE.EquirectangularReflectionMapping;
+          studio = texture;
+          apply();
+        }).catch(() => { loading = null; }); // offline or missing file: the plain studio still works
+      }
+    },
+    // Textures seen at a low angle blur without anisotropic filtering.
+    sharpen(root) {
+      const sharpness = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      root.traverse((object) => {
+        if (!object.isMesh) return;
+        for (const material of [object.material].flat()) {
+          for (const value of Object.values(material)) if (value?.isTexture && value.anisotropy < sharpness) { value.anisotropy = sharpness; value.needsUpdate = true; }
+        }
+      });
+      const known = new Map(), box = new THREE.Box3(), size = new THREE.Vector3();
+      let total = 0, light = 0;
+      root.traverse((object) => {
+        if (!object.isMesh) return;
+        const area = box.setFromObject(object).getSize(size).lengthSq();
+        total += area;
+        light += area * paleness([object.material].flat()[0], known);
+      });
+      level = 1 - 0.6 * THREE.MathUtils.clamp(((total ? light / total : 0) - 0.25) / 0.5, 0, 1);
+      apply();
+    },
+  };
+}

@@ -965,6 +965,8 @@ async def start_assembly(
     name: str = Form(..., min_length=1, max_length=90),
     description: str = Form(default="", max_length=1200),
     images: list[UploadFile] = File(default=[]),
+    style: str = Form(default="real", pattern="^(real|schematic)$"),
+    choice: int = Form(default=0, ge=0, le=50),
 ) -> dict[str, object]:
     """Start a separate-part build. The work continues in the background; poll its status."""
     if not name.strip():
@@ -982,7 +984,7 @@ async def start_assembly(
         photos.append(content)
     if sum(map(len, photos)) > MAX_TOTAL_BYTES:
         raise HTTPException(status_code=413, detail="Reference photos must total no more than 18 MB.")
-    return assembly_jobs.start(name, description, photos, PLANNER_MODEL).view()
+    return assembly_jobs.start(name, description, photos, PLANNER_MODEL, style, choice).view()
 
 
 def _assembly_job(job_id: str) -> assembly_jobs.Job:

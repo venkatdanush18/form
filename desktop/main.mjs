@@ -21,7 +21,7 @@ const stamp = join(data, 'studio.json');
 const setupStamp = join(data, 'setup-done');
 const logFile = join(data, 'form.log');
 const OLLAMA = 'http://127.0.0.1:11434';
-const SPACE_NEEDED = 3e9;
+const SPACE_NEEDED = 4e9;
 // Saved models belong to the page address, so the port has to stay the same between starts.
 const PORT = Number(process.env.FORM_PORT || 41730);
 

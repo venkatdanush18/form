@@ -9,7 +9,7 @@ FORM runs as an app on Apple silicon Macs and 64-bit Windows computers. Download
 - **Mac:** open the `.dmg` and drag FORM to Applications. The app has no Apple developer signature, so macOS blocks it the first time. Open **System Settings → Privacy & Security** and press **Open Anyway**.
 - **Windows:** run the `.exe`. It has no paid signature either, so SmartScreen may warn you. Choose **More info → Run anyway**.
 
-The first start downloads the 3D tools, about 1 GB. The local AI models are a separate choice of about 11 GB and need the free app [Ollama](https://ollama.com/download). Without them, FORM can still build its ready-made objects and human anatomy.
+The first start downloads the 3D tools, about 2 GB. The local AI models are a separate choice of about 11 GB and need the free app [Ollama](https://ollama.com/download). Without them, FORM can still build models from the open library, common machines, and human anatomy.
 
 The app does everything the browser version does, except voice commands and spoken questions: these need the speech service in Chrome or Edge. Choose **Help → Open in browser** to use them. The app and the browser version keep separate **Saved models**; use **Export GLB** to move one.
 
@@ -25,7 +25,7 @@ npm run setup
 npm run dev
 ```
 
-Open `http://127.0.0.1:4173`. The Python backend starts by itself. `npm run setup` installs the Python packages, the separate-part builder, the anatomy library, and the textures (about 1 GB). It skips what is already there, so it is safe to run again.
+Open `http://127.0.0.1:4173`. The Python backend starts by itself. `npm run setup` installs the Python packages, the 3D builder, the anatomy library, the textures, and the search list of realistic models (about 2 GB). It skips what is already there, so it is safe to run again.
 
 To plan new objects, write lessons, and answer questions, install [Ollama](https://ollama.com/download) and download the models with `npm run setup -- --models`. Text research and part questions use `llama3:latest`; reference-photo analysis uses `qwen3-vl:8b`. Object research adds public reference links from Wikimedia’s open MediaWiki search API. These paths use no cloud API credits. Generated concept images and natural speech still use Gemini when you explicitly request them. To add keys or choose other installed models, copy `.env.example` to `.env` and edit it.
 
@@ -55,13 +55,25 @@ Restart FORM after setup. The model weights download on the first Hunyuan3D gene
 
 ## Create and explore
 
-Enter an object name and press **Build separate parts**. One click runs research, layout, geometry, and loading in the background. **Stop build** cancels it, and a slow step no longer stops the build at a fixed time limit.
+Enter the name of any object and press **Build realistic model**. A name is enough. **Stop build** cancels at any time.
 
-1. **Research** reads the full Wikipedia articles and Wikidata measurements for the object. Pages are cached in `.cache/research` for 14 days.
-2. **Layout** chooses the parts and where they go. Desk fans, wind turbines, dams, nuclear reactors, motorcycles, bicycles, cars, cordless drills, office chairs, electric motors, and jet engines have a hand-written layout in `backend/assembly/blueprints.py`. Other objects are planned by the local `qwen3-vl:8b` model, which takes minutes and gives rougher results.
-3. **Geometry** builds each part as a separate solid at real scale with build123d. Human anatomy uses the segmented BodyParts3D meshes instead.
-   A checker then looks for parts that overlap, stick out, or float, and repairs them. It also turns slots and vents into real openings. What it corrected is listed in the model's evidence.
-4. **Loading** opens the textured parts in FORM, ready to explode, inspect, save, and export as GLB or STEP.
+1. **Search** looks through about 723,000 openly licensed models in [Objaverse 1.0](https://huggingface.co/datasets/allenai/objaverse) for that name. Models limited to non-commercial use are left out.
+2. **Choose** reads each candidate's parts and materials, then uses CLIP on this computer to check that the preview looks like the real object.
+3. **Separate** downloads one model and splits it into separate parts. Its own shapes, textures, and materials are kept.
+4. **Name** keeps the part names the creator gave. The local `qwen3-vl:8b` model suggests names for the rest, for at most 75 seconds. Suggestions are often wrong, so they are marked "please check".
+
+What happens when the library lacks the name:
+
+| Situation | Result |
+| --- | --- |
+| The object has another common name | FORM searches for that name. |
+| Only the general kind exists, such as a motorcycle for "Hero Splendor" | FORM builds the closest kind and says so under the title. |
+| Nothing suitable exists | FORM researches the object and builds a parts diagram instead. It then draws the result and uses CLIP to check that the shape looks like the object. If it does not, the title area says "Parts diagram only". |
+| The name is a human organ or the human body | FORM uses the BodyParts3D anatomy meshes. |
+
+**More > Try another version** builds the next best match. Every model shows its creator and licence. Keep that credit when you share it.
+
+**Parts diagram with internals** researches the object and builds simplified CAD parts, including inside parts that artists often leave out. It reads Wikipedia and Wikidata, chooses a layout, and builds each part as a solid at real scale with build123d. Common machines have a hand-written layout in `backend/assembly/blueprints.py`. Other objects are planned by the local model, which takes minutes and gives rougher results. Pages are cached in `.cache/research` for 14 days. A checker then looks for parts that overlap, stick out, or float, and repairs them. What it corrected is listed in the model's evidence.
 
 Each part shows what is known about it:
 
@@ -161,7 +173,8 @@ python3 tools/validate_asset_contract.py object.glb object.manifest.json
 
 ## Generation limits
 
-- Machine parts are simplified solids. A gear or housing has the right kind of shape and position, not the exact profile of a real product.
+- Realistic models are made by artists, not manufacturers. Shapes can differ from the real product, and inside parts exist only where the artist made them.
+- In a parts diagram, machine parts are simplified solids. A gear or housing has the right kind of shape and position, not the exact profile of a real product.
 - FORM marks a dimension as sourced only when it matches a figure in a source it read. A matching sentence is evidence, not certification.
 - Hunyuan3D-2 Mini infers one outer shape from an image. It adds no internals, dimensions, or texture.
 
@@ -169,6 +182,9 @@ python3 tools/validate_asset_contract.py object.glb object.manifest.json
 
 | Component | Use | License |
 | --- | --- | --- |
+| [Objaverse 1.0](https://huggingface.co/datasets/allenai/objaverse) | Realistic models | List ODC-By 1.0, each model CC BY, CC BY-SA, or CC0 |
+| [CLIP ViT-B/16](https://huggingface.co/Xenova/clip-vit-base-patch16) | Checks preview pictures | MIT |
+| [Poly Haven studio_small_09](https://polyhaven.com/a/studio_small_09) | Studio lighting | CC0 1.0 |
 | [build123d](https://github.com/gumyr/build123d) | CAD solids, STEP and GLB | Apache-2.0 |
 | [BodyParts3D 4.0](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html) through [human-atlas](https://github.com/ashemag/human-atlas) | Segmented human anatomy | Data CC BY 4.0, code MIT |
 | [ambientCG](https://ambientcg.com/license) | Surface textures | CC0 1.0 |

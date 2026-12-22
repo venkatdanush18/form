@@ -1,8 +1,8 @@
 // Installs and uses the packed app the way a person would: first-time setup, open FORM, build a
-// machine and an organ, close. Needs internet. Run: node smoke.mjs <path to FORM> [results folder]
+// parts diagram, an organ, and a realistic model, close. Needs internet. Run: node smoke.mjs <path to FORM> [results folder]
 // FORM_DATA_DIR keeps it away from a real FORM installation.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { _electron as electron } from 'playwright-core';
@@ -18,7 +18,13 @@ app.process().stderr.on('data', (chunk) => process.stderr.write(chunk));
 let url = '';
 try {
   let window = await app.firstWindow();
-  if (await window.title() === 'Set up FORM') {
+  const update = existsSync(join(data, 'setup-done'));
+  if (update) {
+    // After an update, setup runs and FORM opens without anyone pressing a button.
+    window = window.url().startsWith('http') ? window : await app.waitForEvent('window', { timeout: 1500000 });
+    await window.waitForURL(/^http/, { timeout: 60000 });
+    log('the update finished by itself');
+  } else {
     log('setup window is open');
     await window.screenshot({ path: join(results, '1-setup.png') });
     const opened = app.waitForEvent('window', { timeout: 1500000 });
@@ -37,14 +43,16 @@ try {
   const problems = [];
   window.on('pageerror', (error) => problems.push(error.message));
   const health = await window.evaluate(async () => (await fetch('/api/health')).json());
+  assert.ok(health.assembly, JSON.stringify(health));
   assert.equal(health.assembly.ready, true, health.assembly.message);
   assert.ok(!/missing/i.test(health.assembly.message), health.assembly.message);
   assert.equal(await window.evaluate(() => typeof window.webkitSpeechRecognition), 'undefined');
   log('the engine is ready');
-  for (const name of ['desk fan', 'human heart']) {
-    const job = await window.evaluate(async (subject) => {
+  for (const [name, style] of [['desk fan', 'schematic'], ['human heart', 'real'], ['motorcycle', 'real']]) {
+    const job = await window.evaluate(async ([subject, kind]) => {
       const form = new FormData();
       form.set('name', subject);
+      form.set('style', kind);
       let view = await (await fetch('/api/assembly', { method: 'POST', body: form })).json();
       for (let attempt = 0; attempt < 600 && ['queued', 'running'].includes(view.state); attempt++) {
         await new Promise((next) => setTimeout(next, 1000));
@@ -52,10 +60,10 @@ try {
       }
       const model = view.state === 'done' ? await (await fetch(`/api/assembly/${view.id}/model.glb`)).arrayBuffer() : new ArrayBuffer(0);
       return { state: view.state, error: view.error, detail: view.detail, bytes: model.byteLength, start: new TextDecoder().decode(model.slice(0, 4)) };
-    }, name);
-    assert.equal(job.state, 'done', `${name}: ${job.error || job.detail || JSON.stringify(job)}`);
+    }, [name, style]);
+    assert.equal(job.state, 'done', `${name} (${style}): ${job.error || job.detail || JSON.stringify(job)}`);
     assert.equal(job.start, 'glTF');
-    log(`built ${name}: ${(job.bytes / 1e6).toFixed(1)} MB`);
+    log(`built ${name} (${style}): ${(job.bytes / 1e6).toFixed(1)} MB`);
   }
   await window.screenshot({ path: join(results, '3-form.png') });
   assert.deepEqual(problems, []);

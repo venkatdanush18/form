@@ -3,3 +3,5 @@ trimesh==5.2.6
 pillow
 numpy
 scipy
+onnxruntime==1.32.0
+tokenizers<1
