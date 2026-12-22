@@ -101,7 +101,7 @@ export function installCompare(app) {
   function label() {
     const at = new THREE.Vector3(), { width, height } = stage.getBoundingClientRect();
     [...names.children].forEach((name, i) => {
-      at.setFromMatrixPosition(models[i].holder.matrixWorld).project(view.camera);
+      at.set(0, 0, models[i].size.z / 2).applyMatrix4(models[i].holder.matrixWorld).project(view.camera);
       name.style.transform = `translate(${(at.x + 1) / 2 * width}px, ${Math.min(height - 46, (1 - at.y) / 2 * height + 12)}px) translateX(-50%)`;
     });
   }
@@ -213,7 +213,7 @@ export function installCompare(app) {
     const table = element('table'), row = (kind, cells) => element('tr', {}, ...cells.map((cell) => element(kind, { textContent: cell })));
     table.append(row('th', ['', a.name, b.name]));
     for (const [what, axis] of [['Width', 'x'], ['Height', 'y'], ['Depth', 'z']]) table.append(row('td', [what, ...models.map((model) => (sure(model) ? length(model.metres[axis]) : 'not known'))]));
-    table.append(row('td', ['How the size is known', ...models.map(({ metres, source }) => (!metres ? 'this file does not say' : !sure({ metres, source }) ? 'only guessed by the AI, so not shown' : source.info.assembly.overall || (source.info.assembly.kind === 'reference-anatomy' ? 'measured on real anatomy' : 'from its CAD plan')))]));
+    table.append(row('td', ['How the size is known', ...models.map(({ metres, source }) => (!metres ? 'this file does not say' : !sure({ metres, source }) ? 'only guessed by the AI, so not shown' : source.info.assembly.overall || (source.info.assembly.kind === 'reference-anatomy' ? 'measured on real anatomy' : 'a typical size, from FORM’s own plan')))]));
     table.append(row('td', ['Separate parts in the model', a.parts.length, b.parts.length]));
     const larger = known && timesBigger(Math.max(...a.metres), Math.max(...b.metres));
     const rows = [element('h2', { textContent: `${a.name} and ${b.name}` })];

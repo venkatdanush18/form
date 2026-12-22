@@ -108,6 +108,7 @@ def shape_guide() -> str:
     return "; ".join(f"{name} = {meaning}" for name, meaning in SHAPES.items())
 
 
+WHOLE = {"object", "architectural height", "height to pinnacle", "total", "overall"}
 DATA_SHEET = re.compile(r"(?:overall |total )?(?:height|length|width)\b\W*\d", re.IGNORECASE)  # "Height 1090 mm (without mirrors)"
 
 
@@ -119,7 +120,7 @@ def overall_measurements(research: Research, name: str) -> list[Measurement]:
     for item in research.measurements:
         about = terms(item.about)
         # "statue" is the whole of "statue of liberty", and "pedestal" is not.
-        whole = item.about == "object" or (head and about[-1:] == [head]) or (about and set(about) <= set(terms(name)))
+        whole = item.about in WHOLE or (head and about[-1:] == [head]) or (about and set(about) <= set(terms(name)))
         if item.title.startswith("Wikidata:") and whole:
             result.append(item)
         elif item.title == "Your description":
