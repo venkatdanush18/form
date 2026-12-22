@@ -107,7 +107,7 @@ GLB mesh extents are reported in source model units when a manifest does not pro
   - **Three levels** — **Simple**, **School**, and **Expert** change how each step is explained. **Pause**, **Repeat**, and **Slower** control the voice, and the camera moves to the parts being explained.
   - **Any object** — the first time you open it, the local model writes a lesson for that object from the articles FORM read, which takes a minute or two. Each step shows the closest sentence FORM found. When there is none, the step says **Not sure**, so check it before relying on it.
   - **The heart** — a lesson written by hand and checked against the linked articles. Blue beads show blood that is low in oxygen and red beads show blood that is rich in it. They stop at each valve while it is closed. It is a teaching animation, not a simulation or medical advice.
-- **Labels** — press **Labels** or `N` to show or hide part names. Names stay hidden during a quiz.
+- **Labels** — point at a part to see its name. Press **Labels** or `N` to show the names of up to six main parts beside the object. Names stay hidden during a quiz.
 - **Inside** — press **Inside** or `I` for a see-through or cut-open view. Slide **Depth** to move the cut and use **Turn cut** to change its direction.
 - **Learn** (or **L**) — a guided tour of the main parts, then a quiz that asks you to point at the right part or pick the right answer. Missed parts are listed at the end for review.
 - **More → Share and AR** — makes a link and QR code for phones and computers on the same Wi-Fi. Nothing is shared until you press the button. Only that one model is reachable, its address is unguessable, and **Stop sharing** or closing FORM ends it. **Save shareable file** makes one HTML file that opens in any modern browser without FORM.
@@ -172,7 +172,6 @@ Open **More** for:
 - **Export research sheet** — save a printable HTML summary; use the browser’s print dialog to save it as PDF.
 - **Save screenshot** — capture the model view and, in gesture mode, the camera and hand overlay.
 - **Record clip** — record the 3D view as WebM.
-- **Make explainer video** — record a narrated object walkthrough with captions and individual part highlights. Natural voice needs the Gemini speech endpoint.
 - **Quality** — switch between high and fast rendering presets.
 
 Validate an exported GLB and its companion manifest with:
