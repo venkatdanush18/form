@@ -123,7 +123,7 @@ export class Labels {
     // The title fills the top left corner, so fewer names fit on that side.
     const room = lows.map((low, side) => Math.max(1, Math.floor((low - (side ? top : Math.max(top, app.headingEdge()))) / ROW) + 1));
     const focus = this.focus?.length ? new Set(this.focus) : null;
-    const parts = app.components.filter((part) => !part.userHidden && app.geometryById.get(part.id)?.visible && (!focus || focus.has(part.id)))
+    const parts = app.components.filter((part) => !part.userHidden && !/^Unidentified part\b/.test(part.name) && app.geometryById.get(part.id)?.visible && (!focus || focus.has(part.id)))
       .sort((a, b) => this.score(b) - this.score(a)).slice(0, Math.min(narrow ? 6 : 16, room[0] + room[1]));
     const placed = [];
     for (const part of parts) {

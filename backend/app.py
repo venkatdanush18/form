@@ -534,17 +534,25 @@ async def stop_hunyuan_worker() -> None:
             await process.wait()
 
 
+@app.get("/api/live")
+async def live() -> dict[str, bool]:
+    """Answers at once. /api/health also asks other programs, which takes seconds on Windows when they are closed."""
+    return {"form": True}
+
+
 @app.get("/api/health")
 async def health() -> dict[str, object]:
     hunyuan_repo, hunyuan_python, hunyuan_message = hunyuan_configuration()
-    worker_status = await asyncio.to_thread(hunyuan_worker_health)
+    worker_status, model_ready, planner_ready = await asyncio.gather(
+        asyncio.to_thread(hunyuan_worker_health), asyncio.to_thread(ollama_model_ready), asyncio.to_thread(ollama_model_ready, PLANNER_MODEL),
+    )
     assembly_ready, assembly_message = assembly_jobs.ready()
     hunyuan_configured = hunyuan_repo is not None and hunyuan_python is not None
     if worker_status.get("state") == "error":
         hunyuan_message = str(worker_status.get("error") or "The Hunyuan3D model failed to load.")
     return {
         "provider": "Ollama (local)",
-        "configured": ollama_model_ready(),
+        "configured": model_ready,
         "model": OLLAMA_MODEL,
         "freesound_configured": bool(FREESOUND_API_KEY),
         "gemini_configured": bool(os.getenv("GEMINI_API_KEY")),
@@ -561,7 +569,7 @@ async def health() -> dict[str, object]:
             "ready": assembly_ready,
             "message": assembly_message,
             "planner_model": PLANNER_MODEL,
-            "planner_ready": await asyncio.to_thread(ollama_model_ready, PLANNER_MODEL),
+            "planner_ready": planner_ready,
         },
         "image_to_3d": {
             "provider": "Hunyuan3D-2 Mini",
@@ -957,6 +965,8 @@ async def start_assembly(
     name: str = Form(..., min_length=1, max_length=90),
     description: str = Form(default="", max_length=1200),
     images: list[UploadFile] = File(default=[]),
+    style: str = Form(default="real", pattern="^(real|schematic)$"),
+    choice: int = Form(default=0, ge=0, le=50),
 ) -> dict[str, object]:
     """Start a separate-part build. The work continues in the background; poll its status."""
     if not name.strip():
@@ -974,7 +984,7 @@ async def start_assembly(
         photos.append(content)
     if sum(map(len, photos)) > MAX_TOTAL_BYTES:
         raise HTTPException(status_code=413, detail="Reference photos must total no more than 18 MB.")
-    return assembly_jobs.start(name, description, photos, PLANNER_MODEL).view()
+    return assembly_jobs.start(name, description, photos, PLANNER_MODEL, style, choice).view()
 
 
 def _assembly_job(job_id: str) -> assembly_jobs.Job:

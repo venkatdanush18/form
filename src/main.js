@@ -3,6 +3,7 @@ import { loadSculta } from 'sculta-3d/edge';
 import { OrbitControls } from '../vendor/three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 import { GLTFExporter } from '../vendor/three/addons/exporters/GLTFExporter.js';
+import { createRealisticView } from './realistic-view.js';
 import { install as installUpgrades } from './upgrades/index.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -106,6 +107,7 @@ scene.add(warm);
 const frontFill = new THREE.PointLight(0x72ddd7, 10, 9, 2);
 frontFill.position.set(-2, -1, 4);
 scene.add(frontFill);
+const realisticView = createRealisticView(scene, renderer);
 
 const floor = new THREE.Mesh(
   new THREE.PlaneGeometry(100, 100),
@@ -218,6 +220,7 @@ let liveBuildPreviewRoot = null;
 let liveBuildOriginalVisibility = true;
 let liveBuildPercent = 0;
 let assemblyJobId = '';
+let lastAssemblyRequest = null;
 let generationEngineState = null;
 let savedModelDbPromise = null;
 let savedModelsCache = [];
@@ -1951,7 +1954,7 @@ async function researchObjectPlan(name, description, signature, button) {
   $('#referenceStatus').className = data.sources?.length ? 'research-status is-ready' : 'research-status is-warning';
 }
 
-async function createAssemblyFromForm() {
+async function createAssemblyFromForm(style = 'real', choice = 0) {
   const name = $('#projectNameInput').value.trim();
   const status = $('#referenceStatus');
   if (!name) {
@@ -1969,15 +1972,17 @@ async function createAssemblyFromForm() {
     const payload = new FormData();
     payload.append('name', name);
     payload.append('description', $('#projectBriefInput').value.trim());
+    payload.append('style', style);
+    payload.append('choice', String(choice));
     for (const file of referenceFiles) payload.append('images', file);
     beginLiveBuild(name);
-    setLiveBuildProgress({ title: 'Researching the object', detail: 'Reading public articles and measurements…', progress: 1, step: 1, note: 'Objects FORM has no layout for take about 3 to 5 minutes to plan. You can close this window; the model opens when it is ready.' });
+    setLiveBuildProgress({ title: style === 'real' ? 'Finding a realistic model' : 'Researching the object', detail: 'Reading public articles and measurements…', progress: 1, step: 1, note: 'This usually takes 1 to 3 minutes the first time. You can close this window; the model opens when it is ready.' });
     const started = await fetch('/api/assembly', { method: 'POST', body: payload });
     let job = await started.json().catch(() => ({}));
     if (!started.ok) throw new Error(typeof job.detail === 'string' ? job.detail : 'The build could not start.');
     assemblyJobId = job.id;
     $('#stopBuildButton').classList.remove('hidden');
-    const titles = { 1: 'Researching and planning parts', 2: 'Building separate parts', 3: 'Saving and loading the model' };
+    const titles = { 1: style === 'real' ? 'Finding a realistic model' : 'Researching and planning parts', 2: 'Building separate parts', 3: 'Saving and loading the model' };
     let listed = 0;
     let missed = 0;
     while (job.state === 'queued' || job.state === 'running') {
@@ -2008,6 +2013,7 @@ async function createAssemblyFromForm() {
     const file = new File([await glbResponse.blob()], `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'object'}.glb`, { type: 'model/gltf-binary' });
     clearLiveBuildPreview(false);
     if (handTracking) stopHandTracking(false);
+    lastAssemblyRequest = { name, description: $('#projectBriefInput').value.trim() };
     if (!await importModel(file, null, manifest)) throw new Error('The finished model could not be opened.');
     closeProjectDialog();
   } catch (error) {
@@ -2026,13 +2032,22 @@ async function createAssemblyFromForm() {
     assemblyJobId = '';
     $('#stopBuildButton').classList.add('hidden');
     button.disabled = false;
-    button.textContent = 'Build separate parts';
+    button.textContent = 'Build realistic model';
   }
+}
+
+function tryAnotherModel() {
+  const current = projectInfo?.assembly;
+  if (current?.kind !== 'artist-model' || !(current.choices > 1)) return showToast('Another version is available only for realistic models with more than one match.', true);
+  $('#createObjectButton').click();
+  $('#projectNameInput').value = lastAssemblyRequest?.name || projectInfo.name;
+  $('#projectBriefInput').value = lastAssemblyRequest?.description || '';
+  createAssemblyFromForm('real', (current.choice + 1) % current.choices);
 }
 
 async function exportStep() {
   const job = projectInfo?.assembly?.step ? projectInfo.assembly.job : '';
-  if (!job) return showToast('STEP export is available for models made with Build separate parts.', true);
+  if (!job) return showToast('STEP export is available for models made with Parts diagram with internals.', true);
   const response = await fetch(`/api/assembly/${encodeURIComponent(job)}/model.step`).catch(() => null);
   if (!response?.ok) return showToast('The STEP file has expired. Build this object again to export it.', true);
   downloadBlob(await response.blob(), exportFilename('step'));
@@ -3148,7 +3163,7 @@ function openProjectDialog() {
   $('#imageShapeButton').disabled = false;
   $('#imageShapeButton').textContent = 'Image shape (one mesh)';
   $('#generateObjectButton').disabled = assemblyBuildActive;
-  $('#generateObjectButton').textContent = assemblyBuildActive ? 'Build running…' : 'Build separate parts';
+  $('#generateObjectButton').textContent = assemblyBuildActive ? 'Build running…' : 'Build realistic model';
   $('#localFallbackButton').disabled = false;
   $('#localFallbackButton').textContent = 'Quick local preview';
   $('#projectOverlay').classList.remove('is-building');
@@ -3636,6 +3651,7 @@ function animate() {
   const delta = Math.min((now - lastFrame) / 1000, 0.05);
   lastFrame = now;
   controls.update();
+  realisticView.set(!!projectInfo?.assembly && !hologramEnabled);
   if (engineMotion) {
     engineTime += delta * (2.8 + throttle * 5.2);
     if (modelMixer) modelMixer.update(delta * (1 + throttle * 1.85));
@@ -3925,7 +3941,7 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
         part.userHidden = !!source.hidden;
         if (projectInfo?.assembly && Array.isArray(source.explode_vector) && source.explode_vector.length === 3 && source.explode_vector.every(Number.isFinite)) {
           part.explode = new THREE.Vector3(...source.explode_vector);
-          part.source = projectInfo.assembly.kind === 'reference-anatomy' ? 'BodyParts3D reference mesh' : projectInfo.assembly.kind === 'maker-cad' ? 'Maker CAD file (STEP)' : 'Local CAD solid (build123d)';
+          part.source = { 'reference-anatomy': 'BodyParts3D reference mesh', 'maker-cad': 'Maker CAD file (STEP)', 'artist-model': `Model by ${projectInfo.assembly.author}` }[projectInfo.assembly.kind] || 'Local CAD solid (build123d)';
         }
         if (group) {
           group.name = part.name;
@@ -3968,6 +3984,7 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
         return action;
       });
     }
+    if (projectInfo?.assembly) realisticView.sharpen(root);
     selectedId = components[0].id;
     exploded = false;
     explosionAmount = 0;
@@ -3976,13 +3993,22 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
     setModelReady(true);
     setMotion(false); // a model opened over a running one starts from rest
     $('#emptyProject').classList.add('hidden');
-    $('#sceneTitle').textContent = (projectInfo?.name || file.name.replace(/.glb$/i, '').replace(/[_-]+/g, ' ')).toUpperCase();
+    $('#sceneTitle').textContent = (projectInfo?.assembly?.closest || projectInfo?.name || file.name.replace(/.glb$/i, '').replace(/[_-]+/g, ' ')).toUpperCase();
     $('#sceneTitle').dataset.imported = 'true';
     $('#sceneType').textContent = projectInfo?.generator === 'hunyuan3d-shape' ? 'HUNYUAN3D SHAPE' : sourceRecord?.id ? 'SAVED MODEL' : projectInfo?.generator === 'source-assembly' ? 'SOURCE ASSEMBLY' : projectInfo ? 'PROJECT MODEL' : 'IMPORTED GLB';
     const evidence = projectInfo?.assembly;
-    if (evidence) $('#sceneType').textContent = evidence.kind === 'reference-anatomy' ? 'REFERENCE ANATOMY' : evidence.kind === 'maker-cad' ? 'MAKER CAD' : 'SEPARATE-PART CAD';
-    $('#sceneSubtitle').textContent = evidence
-      ? evidence.kind === 'reference-anatomy'
+    if (evidence) $('#sceneType').textContent = { 'reference-anatomy': 'REFERENCE ANATOMY', 'maker-cad': 'MAKER CAD', 'artist-model': 'REALISTIC MODEL' }[evidence.kind] || 'SEPARATE-PART CAD';
+    const unlike = evidence?.recognisable === false;
+    if (unlike) {
+      $('#sceneType').textContent = 'PARTS DIAGRAM ONLY';
+      updateStatus('Not a true likeness', 'Use this for part names, not for the shape');
+    }
+    $('#sceneSubtitle').textContent = unlike
+      ? `FORM found no realistic model, and this drawing does not look like a real ${projectInfo.name}. Use it only for the part names.`
+      : evidence
+      ? evidence.kind === 'artist-model'
+        ? `${evidence.closest ? `No realistic “${projectInfo.name}” found, so this is a similar object · ` : ''}${components.length} separate parts · “${evidence.title}” by ${evidence.author} · ${evidence.license}${evidence.named_by_model ? ' · AI guessed some part names' : ''}`
+        : evidence.kind === 'reference-anatomy'
         ? `${components.length} real anatomy parts · BodyParts3D, CC BY 4.0`
         : evidence.kind === 'maker-cad' ? `${components.length} parts · exact sizes from the CAD file · ${evidence.overall}`
         : `${components.length} parts · ${evidence.named_in_sources || 0} named in sources · ${evidence.sized_from_sources || 0} with sourced sizes · the rest estimated`
@@ -3994,7 +4020,7 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
     updateSelection();
     focusModel();
     syncSoundButton();
-    showToast(projectInfo?.assembly ? `${projectInfo.name} ready · ${components.length} separate parts` : file.name + ' ready for gesture control');
+    showToast(unlike ? `${projectInfo.name}: parts diagram only, not a true likeness` : projectInfo?.assembly ? `${projectInfo.name} ready · ${components.length} separate parts` : file.name + ' ready for gesture control');
     return true;
   } catch (error) {
     showToast(error.message || 'This GLB could not be opened.', true);
@@ -5933,9 +5959,11 @@ $('#refreshGeneratorStatus').addEventListener('click', checkGenerationEngines);
 $('#chooseModelButton').addEventListener('click', () => { closeProjectDialog(); $('#modelFileInput').click(); });
 $('#emptyImportButton').addEventListener('click', () => $('#modelFileInput').click());
 $('#emptyCreateButton').addEventListener('click', openProjectDialog);
-$('#generateObjectButton').addEventListener('click', createAssemblyFromForm);
+$('#generateObjectButton').addEventListener('click', () => createAssemblyFromForm());
 $('#imageShapeButton').addEventListener('click', createObjectFromForm);
 $('#exportStepButton').addEventListener('click', exportStep);
+$('#anotherModelButton').addEventListener('click', tryAnotherModel);
+$('#schematicButton').addEventListener('click', () => createAssemblyFromForm('schematic'));
 $('#stopBuildButton').addEventListener('click', () => {
   if (assemblyJobId) fetch(`/api/assembly/${assemblyJobId}/cancel`, { method: 'POST' }).catch(() => showToast('The build could not be stopped. Check that FORM is running.', true));
 });
