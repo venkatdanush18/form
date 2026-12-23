@@ -27,3 +27,6 @@ Each object gets a folder `library/<id>/`. Models, manifests and pictures are ad
 - `missing` names parts a step needs that the model does not have.
 - `source` must really support the step. Use `null` when nothing does: FORM then marks the step as not checked.
 - Facts are never invented, and names guessed by an AI are never taught as facts.
+- Two optional fields: `question` is `[question, right answer, wrong, wrong]` as in `src/teacher/lessons.js`, and `"checked": true` marks a step a person or a source check approved. FORM keeps both and does not show "Written by the local AI" for these steps.
+
+`shows` in `first-25.json` says what the model looks like from its preview pictures. It is confirmed after the test build.

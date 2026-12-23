@@ -25,7 +25,8 @@
   "name": "Human lung",
   "group": "Science",
   "kind": "living",
-  "model": "FORM anatomy or own layout"
+  "model": "FORM anatomy or own layout",
+  "shows": "Airways and blood vessels only: no windpipe, lung surface, air sacs or diaphragm"
  },
  {
   "id": "human-skeleton",
@@ -39,91 +40,104 @@
   "name": "Plant cell",
   "group": "Science",
   "kind": "living",
-  "model": "b25653c367904a3898604363035205ab"
+  "model": "b25653c367904a3898604363035205ab",
+  "shows": "A cell cut open"
  },
  {
   "id": "animal-cell",
   "name": "Animal cell",
   "group": "Science",
   "kind": "living",
-  "model": "ddc40bb0900544959f02d3ff83c32615"
+  "model": "ddc40bb0900544959f02d3ff83c32615",
+  "shows": "A cell cut open"
  },
  {
   "id": "dna",
   "name": "DNA",
   "group": "Science",
   "kind": "living",
-  "model": "3e78c4697cd44d949db99d72733369c2"
+  "model": "3e78c4697cd44d949db99d72733369c2",
+  "shows": "A short piece of the double helix"
  },
  {
   "id": "virus",
   "name": "Virus",
   "group": "Science",
   "kind": "living",
-  "model": "362ca23f5a584c5bb84dc9d9a25ff73e"
+  "model": "362ca23f5a584c5bb84dc9d9a25ff73e",
+  "shows": "A coronavirus with spikes, seen from outside"
  },
  {
   "id": "volcano",
   "name": "Volcano",
   "group": "Science",
   "kind": "nature",
-  "model": "494afac4f3024d7e93124771632f5009"
+  "model": "494afac4f3024d7e93124771632f5009",
+  "shows": "A volcano cut open: magma, vent and layers"
  },
  {
   "id": "microscope",
   "name": "Microscope",
   "group": "Science",
   "kind": "machine",
-  "model": "20f74d0ddc3b458ea4bc3bd05fb1cf43"
+  "model": "20f74d0ddc3b458ea4bc3bd05fb1cf43",
+  "shows": "An old light microscope with one eyepiece and a tilting stand"
  },
  {
   "id": "telescope",
   "name": "Telescope",
   "group": "Science",
   "kind": "machine",
-  "model": "385fa9f09a064c8b8d81e5085e2d76f4"
+  "model": "385fa9f09a064c8b8d81e5085e2d76f4",
+  "shows": "A brass reflecting telescope (Gregorian, 1700s) on a table stand"
  },
  {
   "id": "v8-engine",
   "name": "V8 engine",
   "group": "Engines and mechanisms",
   "kind": "machine",
-  "model": "1bfb4e21f366456d9ca429d40d4fb146"
+  "model": "1bfb4e21f366456d9ca429d40d4fb146",
+  "shows": "A complete closed car engine with red covers and a fan, not cut open"
  },
  {
   "id": "electric-motor",
   "name": "Electric motor",
   "group": "Engines and mechanisms",
   "kind": "machine",
-  "model": "f1234b63306c44aeb32fbbe0661275f9"
+  "model": "f1234b63306c44aeb32fbbe0661275f9",
+  "shows": "A closed industrial motor with a shaft"
  },
  {
   "id": "jet-engine",
   "name": "Jet engine",
   "group": "Engines and mechanisms",
   "kind": "machine",
-  "model": "74c6aceed86b4a41aaad3b93afc3e262"
+  "model": "74c6aceed86b4a41aaad3b93afc3e262",
+  "shows": "A turbofan cut open"
  },
  {
   "id": "steam-engine",
   "name": "Steam engine",
   "group": "Engines and mechanisms",
   "kind": "machine",
-  "model": "c2ac2b3c366b4354ba34507fb16103f3"
+  "model": "c2ac2b3c366b4354ba34507fb16103f3",
+  "shows": "A small standing engine on a wooden base, not a locomotive"
  },
  {
   "id": "gearbox",
   "name": "Gearbox",
   "group": "Engines and mechanisms",
   "kind": "machine",
-  "model": "7c9a82e633e5460298032b6d195b236c"
+  "model": "7c9a82e633e5460298032b6d195b236c",
+  "shows": "A plain reducer: an open red housing with its shafts and gears, not a car gearbox"
  },
  {
   "id": "bicycle",
   "name": "Bicycle",
   "group": "Machines",
   "kind": "machine",
-  "model": "5ebd3720da554fa2a60e0fa280c5ae7a"
+  "model": "5ebd3720da554fa2a60e0fa280c5ae7a",
+  "shows": "An ordinary bicycle with chain and pedals"
  },
  {
   "id": "helicopter",
@@ -137,28 +151,32 @@
   "name": "Wind turbine",
   "group": "Engines and mechanisms",
   "kind": "machine",
-  "model": "FORM anatomy or own layout"
+  "model": "FORM anatomy or own layout",
+  "shows": "FORM's own layout with the inside parts"
  },
  {
   "id": "ceiling-fan",
   "name": "Ceiling fan",
   "group": "Home",
   "kind": "machine",
-  "model": "105b2927193149ceb7dec74908264fee"
+  "model": "105b2927193149ceb7dec74908264fee",
+  "shows": "A three-blade ceiling fan"
  },
  {
   "id": "light-bulb",
   "name": "Light bulb",
   "group": "Home",
   "kind": "machine",
-  "model": "553f292157bf40f99dfb20979bf14d5f"
+  "model": "553f292157bf40f99dfb20979bf14d5f",
+  "shows": "A clear glass bulb with a visible filament, not an LED module"
  },
  {
   "id": "satellite",
   "name": "Satellite",
   "group": "Space",
   "kind": "machine",
-  "model": "f8bd72434281441db77e85ce830f89c1"
+  "model": "f8bd72434281441db77e85ce830f89c1",
+  "shows": "A satellite with a large round dish antenna and solar panels, no named mission"
  },
  {
   "id": "taj-mahal",
@@ -172,6 +190,7 @@
   "name": "Great Pyramid of Giza",
   "group": "Places",
   "kind": "place",
-  "model": "4a251113722f4d969b6cf2ca5f35c502"
+  "model": "4a251113722f4d969b6cf2ca5f35c502",
+  "shows": "A scan of the outside with its surroundings, no rooms inside"
  }
 ]
