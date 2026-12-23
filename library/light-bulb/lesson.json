@@ -1,0 +1,163 @@
+{
+  "steps": [
+    {
+      "title": "Electricity comes in at the base",
+      "parts": [
+        "Screw base",
+        "Bottom contact"
+      ],
+      "missing": [],
+      "simple": "The metal end of the bulb touches the lamp. Electricity goes in at one place and out at another.",
+      "school": "A bulb needs a full circuit. One contact is the small spot at the bottom, and the other is the metal screw. A ring of insulation keeps them apart, so the current must go through the bulb.",
+      "expert": "The common large screw bases are E27 and E26: the letter E stands for Edison, and the number is the diameter in millimetres. In a correctly wired lamp the live wire goes to the bottom contact, so the screw is safer to touch.",
+      "source": {
+        "quote": "Contact wires and a base with two (or more) conductors provide electrical connections to the filament.",
+        "title": "Incandescent light bulb",
+        "url": "https://en.wikipedia.org/wiki/Incandescent_light_bulb"
+      },
+      "question": [
+        "How many contacts does the base need?",
+        "Two",
+        "One",
+        "None"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Wires carry it to the middle",
+      "parts": [
+        "Lead wires",
+        "Glass stem",
+        "Support wires"
+      ],
+      "missing": [],
+      "simple": "Two stiff wires carry the electricity up. A piece of glass holds them.",
+      "school": "The wires go through a glass stem that is sealed airtight. They carry the current to the thin wire at the top. Small extra wires hold that thin wire in place.",
+      "expert": "Where a wire passes through the glass, both must expand by the same amount when they get hot, or the seal would crack. A special wire with a copper surface and a nickel-iron core is used there.",
+      "source": {
+        "quote": "Small wires embedded in the stem in turn support the filament and its lead wires.",
+        "title": "Incandescent light bulb",
+        "url": "https://en.wikipedia.org/wiki/Incandescent_light_bulb"
+      },
+      "question": [
+        "Why must the glass be sealed around the wires?",
+        "To keep air out",
+        "To keep light in",
+        "To hold water"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The thin wire glows",
+      "parts": [
+        "Filament"
+      ],
+      "missing": [],
+      "simple": "A very thin wire in the middle gets so hot that it glows. That is the light you see.",
+      "school": "The thin wire is the filament. The current has to push through it, and this heats it to more than 2,000 degrees Celsius. Anything that hot gives off light. It is made of tungsten, which melts only at about 3,400 degrees.",
+      "expert": "Resistance turns electrical energy into heat, called Joule heating. The hot filament radiates over a wide, continuous range of wavelengths. It is wound as a coil and often coiled again, so that it is compact and loses less heat to the gas.",
+      "source": {
+        "quote": "An electric current heats the filament to typically 2,000 to 3,300 K (1,730 to 3,030 °C; 3,140 to 5,480 °F), well below tungsten's melting point of 3,695 K (3,422 °C; 6,191 °F).",
+        "title": "Incandescent light bulb",
+        "url": "https://en.wikipedia.org/wiki/Incandescent_light_bulb"
+      },
+      "question": [
+        "Why does the filament glow?",
+        "It gets extremely hot",
+        "It is painted yellow",
+        "It burns like a candle"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The glass keeps air out",
+      "parts": [
+        "Glass bulb"
+      ],
+      "missing": [],
+      "simple": "There is no ordinary air inside. With air, the hot wire would burn up at once.",
+      "school": "Oxygen in the air would destroy the hot filament in a moment. So the bulb is emptied and usually filled with a gas that does not react, such as argon. The gas also slows the wear of the filament.",
+      "expert": "Tungsten evaporates slowly from the hot filament. An inert gas sends some of the atoms back, so the filament can run hotter for the same life. The price is some heat lost through the gas.",
+      "source": {
+        "quote": "Most modern bulbs are filled with an inert gas to reduce evaporation of the filament and prevent its oxidation.",
+        "title": "Incandescent light bulb",
+        "url": "https://en.wikipedia.org/wiki/Incandescent_light_bulb"
+      },
+      "question": [
+        "What is inside the bulb?",
+        "A gas that does not react, or nothing",
+        "Ordinary air",
+        "Water vapour"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Most of the energy is heat",
+      "parts": [
+        "Filament",
+        "Glass bulb"
+      ],
+      "missing": [],
+      "simple": "This bulb makes much more heat than light. That is why it gets too hot to touch.",
+      "school": "Less than 5 percent of the energy becomes light that we can see. The rest is heat. An LED lamp gives the same light with a small part of the electricity, so many countries no longer allow ordinary filament bulbs to be sold.",
+      "expert": "At filament temperatures most of the radiation is infrared. A hotter filament would be more efficient but would not last. LEDs make light in a different way, when electrons and holes meet in a semiconductor, and use much less energy.",
+      "source": {
+        "quote": "Less than 5% of the energy they consume is converted into visible light; the rest is released as heat.",
+        "title": "Incandescent light bulb",
+        "url": "https://en.wikipedia.org/wiki/Incandescent_light_bulb"
+      },
+      "question": [
+        "Where does most of the energy go?",
+        "Into heat",
+        "Into light",
+        "Into sound"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Why a bulb burns out",
+      "parts": [
+        "Filament"
+      ],
+      "missing": [],
+      "simple": "The thin wire slowly gets thinner. One day it breaks, and the light goes out.",
+      "school": "Hot tungsten slowly evaporates and can darken the glass. The thinnest spot gets hottest and so wears fastest. Often it breaks just when you switch the lamp on.",
+      "expert": "Cold tungsten has roughly a tenth to a fifteenth of its hot resistance, so a large current flows for an instant at switch-on, and a thin spot can melt. An ordinary bulb lasts about 1,000 hours.",
+      "source": {
+        "quote": "During ordinary operation, the tungsten of the filament evaporates; hotter, more-efficient filaments evaporate faster.",
+        "title": "Incandescent light bulb",
+        "url": "https://en.wikipedia.org/wiki/Incandescent_light_bulb"
+      },
+      "question": [
+        "Why does the bulb stop working in the end?",
+        "The filament breaks",
+        "The glass melts",
+        "The electricity runs out"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Many people invented it",
+      "parts": [
+        "Glass bulb",
+        "Filament"
+      ],
+      "missing": [],
+      "simple": "Thomas Edison is famous for the light bulb, but he was not the only one who worked on it.",
+      "school": "Many inventors made lamps with glowing wires before Edison. Joseph Swan in England showed his own around the same time. In 1879 Edison's team made a bulb that lasted long enough to be useful, and a whole system to power it.",
+      "expert": "Edison's success came from a better vacuum, a thin carbon filament with a high resistance, and a supply network to go with it. High resistance kept the current small, so thinner copper wires could be used. Tungsten filaments came in the early 1900s.",
+      "source": {
+        "quote": "They conclude that Edison's version was the first practical implementation, able to outstrip the others because of a combination of four factors: an effective incandescent material; a vacuum higher than other implementations; a high resistance that made power distribution from a centralized source economically viable; and the development of the associated components required for a large-scale lighting system.",
+        "title": "Incandescent light bulb",
+        "url": "https://en.wikipedia.org/wiki/Incandescent_light_bulb"
+      },
+      "question": [
+        "What was the filament of Edison's early bulbs made of?",
+        "Carbon",
+        "Gold",
+        "Plastic"
+      ],
+      "checked": true
+    }
+  ]
+}

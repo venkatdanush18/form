@@ -1,0 +1,167 @@
+{
+  "steps": [
+    {
+      "title": "Fire boils water",
+      "parts": [
+        "Firebox",
+        "Boiler"
+      ],
+      "missing": [],
+      "simple": "A fire heats water in a big closed tank. The water boils and turns into steam.",
+      "school": "The boiler is a strong closed tank. Water that turns into steam wants to take up far more space, about 1,700 times as much at normal pressure. In a closed boiler it cannot, so the pressure rises.",
+      "expert": "Boiling at a higher pressure happens at a higher temperature: at 10 bar it is about 180 degrees Celsius. A safety valve lets steam out if the pressure gets too high, because a burst boiler releases a huge amount of energy.",
+      "source": {
+        "quote": "Boilers are pressure vessels that contain water to be boiled, and features that transfer the heat to the water as effectively as possible.",
+        "title": "Steam engine",
+        "url": "https://en.wikipedia.org/wiki/Steam_engine"
+      },
+      "question": [
+        "Why does the pressure in the boiler rise?",
+        "Steam needs far more space than water",
+        "The fire pushes on the tank",
+        "Air is pumped in"
+      ],
+      "checked": true
+    },
+    {
+      "title": "A valve sends the steam in",
+      "parts": [
+        "Slide valve",
+        "Steam pipe",
+        "Cylinder"
+      ],
+      "missing": [],
+      "simple": "A sliding valve lets steam in, first on one side of the piston and then on the other.",
+      "school": "Steam flows to a chest beside the cylinder. A valve slides back and forth. It opens the way for fresh steam at one end and lets used steam out at the other. The engine moves the valve itself.",
+      "expert": "In a double-acting engine both sides of the piston do work. The valve usually closes before the stroke ends, called cut-off. The trapped steam then expands and keeps pushing, which saves steam.",
+      "source": {
+        "quote": "These events are controlled by valves often working inside a steam chest adjacent to the cylinder; the valves distribute the steam by opening and closing steam ports communicating with the cylinder end(s) and are driven by valve gear, of which there are many types.",
+        "title": "Steam engine",
+        "url": "https://en.wikipedia.org/wiki/Steam_engine"
+      },
+      "question": [
+        "What does the valve do?",
+        "Sends steam to one end and then the other",
+        "Lights the fire",
+        "Fills the boiler"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Steam pushes the piston",
+      "parts": [
+        "Cylinder",
+        "Piston",
+        "Piston rod"
+      ],
+      "missing": [],
+      "simple": "The steam pushes hard on the piston. The piston slides back and forth.",
+      "school": "Steam under pressure pushes on the piston, a round plate that fits closely in the cylinder. When it reaches the end, steam comes in on the other side and pushes it back.",
+      "expert": "The force is the pressure difference across the piston times its area. A piston 200 millimetres wide with a difference of 10 bar is pushed with about 31 kilonewtons, the weight of about three tonnes.",
+      "source": {
+        "quote": "The steam engine uses the force produced by steam pressure to push a piston back and forth inside a cylinder.",
+        "title": "Steam engine",
+        "url": "https://en.wikipedia.org/wiki/Steam_engine"
+      },
+      "question": [
+        "What moves the piston?",
+        "The pressure of the steam",
+        "A magnet",
+        "The flywheel only"
+      ],
+      "checked": true
+    },
+    {
+      "title": "A rod and crank turn the wheel",
+      "parts": [
+        "Connecting rod",
+        "Crankshaft",
+        "Flywheel"
+      ],
+      "missing": [],
+      "simple": "A rod joins the piston to a wheel. Back and forth becomes round and round.",
+      "school": "The connecting rod pushes a crank, which turns the shaft. At each end of the stroke the piston cannot turn the crank. The heavy flywheel keeps moving and carries it past these points.",
+      "expert": "These two places are called dead centres. The flywheel stores energy in proportion to the square of its speed and evens out the torque. Locomotives use two or more cylinders set at different angles, so that they can always start.",
+      "source": {
+        "quote": "This pushing force can be transformed by a connecting rod and crank into rotational force for work.",
+        "title": "Steam engine",
+        "url": "https://en.wikipedia.org/wiki/Steam_engine"
+      },
+      "question": [
+        "Why is the flywheel heavy?",
+        "It keeps the engine turning between pushes",
+        "It holds the water",
+        "It stops the engine"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The governor holds the speed",
+      "parts": [
+        "Governor"
+      ],
+      "missing": [],
+      "simple": "Two spinning balls watch the speed. If the engine runs too fast, they let in less steam.",
+      "school": "As the engine speeds up, the spinning balls swing outwards. They pull a lever that partly closes the steam valve. When it slows down, the balls drop and the valve opens. So the engine controls itself.",
+      "expert": "This is an early example of negative feedback. James Watt used the centrifugal governor on steam engines in 1788, although it was already known from windmills. Locomotives do not have one, because the driver sets the speed.",
+      "source": {
+        "quote": "A centrifugal governor is a specific type of governor with a feedback system that controls the speed of an engine by regulating the flow of fuel or working fluid, so as to maintain a near-constant speed.",
+        "title": "Centrifugal governor",
+        "url": "https://en.wikipedia.org/wiki/Centrifugal_governor"
+      },
+      "question": [
+        "What happens when the engine runs too fast?",
+        "The balls swing out and less steam comes in",
+        "The fire goes out",
+        "The balls fall off"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Used steam leaves",
+      "parts": [
+        "Exhaust pipe",
+        "Condenser",
+        "Chimney"
+      ],
+      "missing": [],
+      "simple": "The used steam puffs out. On a train, that makes the \"choo choo\" sound.",
+      "school": "Some engines let the used steam out into the air. Others cool it in a condenser, where it turns back into water and leaves almost no pressure behind. Then the fresh steam on the other side has less to push against.",
+      "expert": "James Watt's separate condenser kept the cylinder hot all the time and so saved a great deal of coal. Even so, most of the heat is lost. Good piston engines turn perhaps 10 to 20 percent of it into work.",
+      "source": {
+        "quote": "In 1764, James Watt made a critical improvement by removing spent steam to a separate vessel for condensation, greatly improving the amount of work obtained per unit of fuel consumed.",
+        "title": "Steam engine",
+        "url": "https://en.wikipedia.org/wiki/Steam_engine"
+      },
+      "question": [
+        "What happens in a condenser?",
+        "Steam turns back into water",
+        "Water turns into steam",
+        "Coal is burnt"
+      ],
+      "checked": true
+    },
+    {
+      "title": "It changed the world",
+      "parts": [
+        "Flywheel"
+      ],
+      "missing": [],
+      "simple": "Steam engines ran pumps, factories, trains and ships. People no longer had to rely on wind, water or animals.",
+      "school": "Thomas Newcomen built an engine to pump water out of mines in 1712. James Watt made it much better from the 1760s. Factories could then stand anywhere, and railways and steamships followed. Most power stations still use steam, but in turbines.",
+      "expert": "Steam gave work on demand at almost any place with fuel, which helped the Industrial Revolution to spread. In turbines, steam pushes on blades and not on a piston. This allows far more power and a better efficiency.",
+      "source": {
+        "quote": "Newcomen engines were used throughout Britain and Europe, principally to pump water out of mines.",
+        "title": "Newcomen atmospheric engine",
+        "url": "https://en.wikipedia.org/wiki/Newcomen_atmospheric_engine"
+      },
+      "question": [
+        "What was the Newcomen engine used for?",
+        "Pumping water out of mines",
+        "Flying",
+        "Making electricity for homes"
+      ],
+      "checked": true
+    }
+  ]
+}

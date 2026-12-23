@@ -1,0 +1,288 @@
+{
+  "steps": [
+    {
+      "title": "A muscle pulls air in",
+      "parts": [],
+      "missing": [
+        "Diaphragm"
+      ],
+      "simple": "A big muscle under your lungs moves down. This makes more room, so air flows in.",
+      "school": "The main breathing muscle is the diaphragm. When it tightens, it moves down, and muscles between the ribs lift the chest. The chest gets bigger, the pressure inside drops, and air flows in.",
+      "expert": "The lungs have no muscle that can pull air in. They follow the chest wall because the pressure in the thin space between them is below the pressure of the air. A larger volume lowers the pressure in the air sacs slightly below that outside, and air flows in.",
+      "source": {
+        "quote": "The diaphragm is the most important muscle of respiration, and separates the thoracic cavity, containing the heart and lungs, from the abdominal cavity: as the diaphragm contracts, the volume of the thoracic cavity increases, creating a negative pressure there, which draws air into the lungs.",
+        "title": "Thoracic diaphragm",
+        "url": "https://en.wikipedia.org/wiki/Thoracic_diaphragm"
+      },
+      "question": [
+        "What makes air flow into the lungs?",
+        "The chest gets bigger and its pressure drops",
+        "The lungs suck by themselves",
+        "The heart pushes air in"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Air goes down branching tubes",
+      "parts": [
+        "Inferior lingular bronchial tree",
+        "Lateral segmental bronchial tree",
+        "Left anterior basal segmental bronchial tree",
+        "Left anterior segmental bronchial tree",
+        "Left apical segmental bronchial tree",
+        "Left lateral basal segmental bronchial tree",
+        "Left medial basal segmental bronchial tree",
+        "Left posterior basal segmental bronchial tree",
+        "Left posterior segmental bronchial tree",
+        "Left superior segmental bronchial tree",
+        "Medial segmental bronchial tree",
+        "Right anterior basal segmental bronchial tree",
+        "Right anterior segmental bronchial tree",
+        "Right apical segmental bronchial tree",
+        "Right lateral basal segmental bronchial tree",
+        "Right medial basal segmental bronchial tree",
+        "Right posterior basal segmental bronchial tree",
+        "Right posterior segmental bronchial tree",
+        "Right superior segmental bronchial tree",
+        "Superior lingular bronchial tree"
+      ],
+      "missing": [
+        "Windpipe"
+      ],
+      "simple": "Air goes down tubes that split again and again, like the branches of a tree.",
+      "school": "The windpipe splits into two main tubes, the bronchi, one for each lung. These branch again and again into thinner tubes. Sticky mucus catches dust, and tiny moving hairs carry it back up.",
+      "expert": "The airways divide about 23 times between the windpipe and the air sacs. Each segment of the lung has its own bronchus and artery, so a surgeon can remove one segment and leave the rest working.",
+      "source": {
+        "quote": "The main bronchi branch into narrower secondary bronchi or lobar bronchi, and these branch into narrower tertiary bronchi or segmental bronchi.",
+        "title": "Bronchus",
+        "url": "https://en.wikipedia.org/wiki/Bronchus"
+      },
+      "question": [
+        "What do the airways look like?",
+        "A tree that branches again and again",
+        "One straight pipe",
+        "A flat plate"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Air reaches tiny air sacs",
+      "parts": [
+        "Inferior lingular bronchial tree",
+        "Lateral segmental bronchial tree",
+        "Left anterior basal segmental bronchial tree",
+        "Left anterior segmental bronchial tree",
+        "Left apical segmental bronchial tree",
+        "Left lateral basal segmental bronchial tree",
+        "Left medial basal segmental bronchial tree",
+        "Left posterior basal segmental bronchial tree",
+        "Left posterior segmental bronchial tree",
+        "Left superior segmental bronchial tree",
+        "Medial segmental bronchial tree",
+        "Right anterior basal segmental bronchial tree",
+        "Right anterior segmental bronchial tree",
+        "Right apical segmental bronchial tree",
+        "Right lateral basal segmental bronchial tree",
+        "Right medial basal segmental bronchial tree",
+        "Right posterior basal segmental bronchial tree",
+        "Right posterior segmental bronchial tree",
+        "Right superior segmental bronchial tree",
+        "Superior lingular bronchial tree"
+      ],
+      "missing": [
+        "Air sacs"
+      ],
+      "simple": "At the end of the tubes are millions of tiny air bags. Each one is about as small as a fine grain of sand.",
+      "school": "The air sacs are called alveoli. The two lungs have several hundred million of them. Together their walls have an area of about 50 to 75 square metres, so a lot of oxygen can pass at once.",
+      "expert": "Each alveolus is about 0.2 to 0.3 millimetres wide. Some of its cells make surfactant, which lowers the surface tension of the water film inside, so that small alveoli do not collapse when you breathe out.",
+      "source": {
+        "quote": "Together, the lungs contain approximately 2,400 kilometers (1,500 mi) of airways and 300 to 500 million alveoli.",
+        "title": "Lung",
+        "url": "https://en.wikipedia.org/wiki/Lung"
+      },
+      "question": [
+        "Why are there so many air sacs?",
+        "To give a large area for oxygen to pass",
+        "To make the lungs heavy",
+        "To store food"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Oxygen goes in, waste gas comes out",
+      "parts": [
+        "Accessory subsuperior branch of right posterior basal segmental artery",
+        "Anterior branch of lateral segmental artery",
+        "Anterior branch of right anterior segmental artery",
+        "Anterior part of right apical segmental artery",
+        "Apical part of right apical segmental artery",
+        "Apical part of right posterior segmental artery",
+        "Basal branch of right anterior basal segmental artery",
+        "Inferior branch of medial segmental artery",
+        "Inferior lingular artery",
+        "Lateral branch of right anterior basal segmental artery",
+        "Lateral branch of right lateral basal segmental artery",
+        "Lateral branch of right superior segmental artery",
+        "Laterobasal branch of right posterior basal segmental artery",
+        "Left anterior basal segmental artery",
+        "Left anterior segmental artery",
+        "Left apical segmental artery",
+        "Left lateral basal segmental artery",
+        "Left medial basal segmental artery",
+        "Left posterior basal segmental artery",
+        "Left posterior segmental artery",
+        "Left superior segmental artery",
+        "Medial branch of right superior segmental artery",
+        "Mediobasal branch of right posterior basal segmental artery",
+        "Posterior branch of lateral segmental artery",
+        "Posterior branch of right anterior segmental artery",
+        "Posterior part of right posterior segmental artery",
+        "Right anterior segmental artery",
+        "Right upper lobar artery",
+        "Superior branch of medial segmental artery",
+        "Superior branch of right superior segmental artery",
+        "Superior lingular artery",
+        "Anterior part of lateral segmental vein",
+        "Anterior part of right apical segmental vein",
+        "Apical part of right apical segmental vein",
+        "Inferior lingular vein",
+        "Inferior part of medial segmental vein",
+        "Inferior part of right anterior segmental vein",
+        "Left anterior basal segmental vein",
+        "Left anterior segmental vein",
+        "Left apical segmental vein",
+        "Left lateral basal segmental vein",
+        "Left posterior basal segmental vein",
+        "Left posterior segmental vein",
+        "Posterior part of lateral segmental vein",
+        "Right anterior basal segmental vein",
+        "Right anterior segmental vein",
+        "Right lateral basal segmental vein",
+        "Right medial basal segmental vein",
+        "Right posterior basal segmental vein",
+        "Right posterior segmental vein",
+        "Right superior segmental vein",
+        "Superior lingular vein",
+        "Superior part of medial segmental vein",
+        "Superior part of right anterior segmental vein",
+        "Trunk of right apical segmental vein"
+      ],
+      "missing": [
+        "Air sacs"
+      ],
+      "simple": "Oxygen moves from the air into your blood. Waste gas moves from your blood into the air.",
+      "school": "Tiny blood vessels are wrapped round each air sac. Oxygen passes through the thin wall into the blood, and carbon dioxide passes the other way. Each gas moves from where there is more of it to where there is less.",
+      "expert": "This is diffusion along differences in partial pressure. The wall between air and blood is less than a thousandth of a millimetre thick in most places. Most of the oxygen is then carried by haemoglobin in the red blood cells.",
+      "source": {
+        "quote": "A high oxygen concentration in the alveoli and low oxygen concentration in the capillaries causes oxygen to move into the capillaries.",
+        "title": "Gas exchange",
+        "url": "https://en.wikipedia.org/wiki/Gas_exchange"
+      },
+      "question": [
+        "What leaves the blood in the lungs?",
+        "Carbon dioxide",
+        "Oxygen",
+        "Sugar"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Blood comes from the heart and goes back",
+      "parts": [
+        "Accessory subsuperior branch of right posterior basal segmental artery",
+        "Anterior branch of lateral segmental artery",
+        "Anterior branch of right anterior segmental artery",
+        "Anterior part of right apical segmental artery",
+        "Apical part of right apical segmental artery",
+        "Apical part of right posterior segmental artery",
+        "Basal branch of right anterior basal segmental artery",
+        "Inferior branch of medial segmental artery",
+        "Inferior lingular artery",
+        "Lateral branch of right anterior basal segmental artery",
+        "Lateral branch of right lateral basal segmental artery",
+        "Lateral branch of right superior segmental artery",
+        "Laterobasal branch of right posterior basal segmental artery",
+        "Left anterior basal segmental artery",
+        "Left anterior segmental artery",
+        "Left apical segmental artery",
+        "Left lateral basal segmental artery",
+        "Left medial basal segmental artery",
+        "Left posterior basal segmental artery",
+        "Left posterior segmental artery",
+        "Left superior segmental artery",
+        "Medial branch of right superior segmental artery",
+        "Mediobasal branch of right posterior basal segmental artery",
+        "Posterior branch of lateral segmental artery",
+        "Posterior branch of right anterior segmental artery",
+        "Posterior part of right posterior segmental artery",
+        "Right anterior segmental artery",
+        "Right upper lobar artery",
+        "Superior branch of medial segmental artery",
+        "Superior branch of right superior segmental artery",
+        "Superior lingular artery",
+        "Anterior part of lateral segmental vein",
+        "Anterior part of right apical segmental vein",
+        "Apical part of right apical segmental vein",
+        "Inferior lingular vein",
+        "Inferior part of medial segmental vein",
+        "Inferior part of right anterior segmental vein",
+        "Left anterior basal segmental vein",
+        "Left anterior segmental vein",
+        "Left apical segmental vein",
+        "Left lateral basal segmental vein",
+        "Left posterior basal segmental vein",
+        "Left posterior segmental vein",
+        "Posterior part of lateral segmental vein",
+        "Right anterior basal segmental vein",
+        "Right anterior segmental vein",
+        "Right lateral basal segmental vein",
+        "Right medial basal segmental vein",
+        "Right posterior basal segmental vein",
+        "Right posterior segmental vein",
+        "Right superior segmental vein",
+        "Superior lingular vein",
+        "Superior part of medial segmental vein",
+        "Superior part of right anterior segmental vein",
+        "Trunk of right apical segmental vein"
+      ],
+      "missing": [],
+      "simple": "The heart sends blood to the lungs to pick up oxygen. Then the blood goes back to the heart.",
+      "school": "Pulmonary arteries bring blood that is low in oxygen from the right side of the heart. Pulmonary veins take blood rich in oxygen back to the left side, which pumps it to the body. In most of the body it is the other way round: arteries carry the oxygen-rich blood.",
+      "expert": "The arteries follow the airways, while the veins run between the segments. The pulmonary circulation has a low pressure and a low resistance. Where a part of the lung gets little oxygen, its small arteries narrow and send the blood to better-aired parts.",
+      "source": {
+        "quote": "The pulmonary circulation carries deoxygenated blood from the heart to the lungs and returns the oxygenated blood to the heart to supply the rest of the body.",
+        "title": "Lung",
+        "url": "https://en.wikipedia.org/wiki/Lung"
+      },
+      "question": [
+        "What is special about the arteries of the lungs?",
+        "They carry blood that is low in oxygen",
+        "They carry air",
+        "They carry no blood"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Breathing out is mostly rest",
+      "parts": [],
+      "missing": [
+        "Diaphragm"
+      ],
+      "simple": "When the muscle relaxes, your lungs get smaller, like a balloon that lets its air out.",
+      "school": "When you breathe out quietly, the diaphragm relaxes and the stretchy lungs spring back, so the air is pushed out. When you run or cough, muscles of the belly and chest push as well.",
+      "expert": "Quiet expiration is passive and driven by elastic recoil. Some air, the residual volume of a little over one litre, always stays in and keeps the alveoli open. The drive to breathe depends mainly on carbon dioxide in the blood, not on a lack of oxygen.",
+      "source": {
+        "quote": "When the diaphragm relaxes (moves in the superior direction), air is exhaled by elastic recoil process of the lung and the tissues lining the thoracic cavity.",
+        "title": "Thoracic diaphragm",
+        "url": "https://en.wikipedia.org/wiki/Thoracic_diaphragm"
+      },
+      "question": [
+        "What pushes the air out when you breathe quietly?",
+        "The stretchy lungs spring back",
+        "The heart",
+        "The windpipe squeezes"
+      ],
+      "checked": true
+    }
+  ]
+}

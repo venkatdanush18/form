@@ -1,0 +1,121 @@
+{
+  "steps": [
+    {
+      "title": "The fan pulls in air",
+      "parts": [
+        "Fan",
+        "Fan case",
+        "Bypass vanes"
+      ],
+      "missing": [],
+      "simple": "A big fan at the front pulls in air. Most of it goes round the outside and pushes the plane.",
+      "school": "The fan speeds up a lot of air. Most goes past the core of the engine through the bypass duct and gives most of the thrust. The rest goes into the core.",
+      "expert": "Thrust is mass flow times the change in speed. Moving more air by a smaller change in speed wastes less energy in the jet, so a high bypass ratio saves fuel and is quieter.",
+      "source": {
+        "quote": "In a high-bypass design, the ducted fan and nozzle produce most of the thrust.",
+        "title": "Turbofan",
+        "url": "https://en.wikipedia.org/wiki/Turbofan"
+      },
+      "question": [
+        "Where does most of the air go?",
+        "Round the outside of the core",
+        "Into the fuel",
+        "Back out of the front"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Compressors squeeze it",
+      "parts": [
+        "Low-pressure compressor",
+        "High-pressure compressor"
+      ],
+      "missing": [],
+      "simple": "Rows of small blades squeeze the air tighter and tighter.",
+      "school": "Each row of turning blades pushes the air into a smaller space. The pressure goes up, and the air gets hot. High pressure lets the burnt gas give back more energy.",
+      "expert": "The efficiency of the Brayton cycle rises with the pressure ratio. The compressor has many stages, because air flowing against rising pressure breaks away from a blade if one stage tries to do too much.",
+      "source": {
+        "quote": "They are more intricate and expensive relative to other designs, requiring several rows of airfoils to achieve a large pressure rise.",
+        "title": "Axial compressor",
+        "url": "https://en.wikipedia.org/wiki/Axial_compressor"
+      },
+      "question": [
+        "What happens to air in the compressor?",
+        "It is squeezed and gets hotter",
+        "It is cooled",
+        "It is mixed with water"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Fuel burns in it",
+      "parts": [
+        "Fuel nozzles",
+        "Combustion chamber"
+      ],
+      "missing": [],
+      "simple": "Fuel is sprayed in and burns. The gas gets very hot and wants to spread out.",
+      "school": "The nozzles spray fuel as a fine mist, which burns all the time in the compressed air. The hot gas expands and rushes towards the back.",
+      "expert": "Combustion happens at almost constant pressure. Only part of the air burns. The rest cools the walls, because the flame is hotter than the metal could stand.",
+      "source": {
+        "quote": "The combustor then heats this air at constant pressure as the fuel/air mix burns.",
+        "title": "Combustor",
+        "url": "https://en.wikipedia.org/wiki/Combustor"
+      },
+      "question": [
+        "When does the fuel burn?",
+        "All the time while the engine runs",
+        "Once every turn",
+        "Only at take-off"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Turbines take some power",
+      "parts": [
+        "High-pressure turbine",
+        "Low-pressure turbine",
+        "Main shaft"
+      ],
+      "missing": [],
+      "simple": "The hot gas turns blades like wind turns a windmill. They turn the parts at the front.",
+      "school": "The high-pressure turbine drives the high-pressure compressor. The low-pressure turbine drives the fan through the main shaft in the middle. So the engine keeps itself running.",
+      "expert": "The two spools run on separate shafts, one inside the other, each near its best speed. High-pressure turbine blades are hollow and cooled by air from the compressor.",
+      "source": {
+        "quote": "In a bypass design, extra turbines drive a ducted fan that accelerates air rearward from the front of the engine.",
+        "title": "Turbofan",
+        "url": "https://en.wikipedia.org/wiki/Turbofan"
+      },
+      "question": [
+        "What does the low-pressure turbine drive?",
+        "The fan",
+        "The fuel nozzles",
+        "The wheels"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Gas rushes out",
+      "parts": [
+        "Exhaust nozzle",
+        "Exhaust cone"
+      ],
+      "missing": [],
+      "simple": "The gas shoots out of the back. The engine is pushed the other way: forwards.",
+      "school": "The nozzle gets narrower, so the gas speeds up. For every push backwards on the gas there is an equal push forwards on the engine. That is Newton's third law.",
+      "expert": "The nozzle turns pressure and heat into speed. In a modern airliner the core jet gives a smaller share of the thrust than the bypass air.",
+      "source": {
+        "quote": "All jet engines are reaction engines that generate thrust by emitting a jet of fluid rearwards at relatively high speed.",
+        "title": "Jet engine",
+        "url": "https://en.wikipedia.org/wiki/Jet_engine"
+      },
+      "question": [
+        "Why does the plane move forwards?",
+        "Gas and air are pushed backwards",
+        "The engine pulls on the clouds",
+        "The wheels drive it"
+      ],
+      "checked": true
+    }
+  ]
+}

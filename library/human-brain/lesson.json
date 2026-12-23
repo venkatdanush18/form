@@ -1,0 +1,177 @@
+{
+  "steps": [
+    {
+      "title": "Mission control",
+      "parts": [],
+      "missing": [],
+      "simple": "Your brain is soft and weighs about as much as a big bottle of water. It lets you think, feel, move and remember.",
+      "school": "The brain receives signals from the whole body, decides what they mean and sends signals back. It is only about 2 percent of your weight, but it uses about a fifth of your energy.",
+      "expert": "An adult brain weighs about 1.2 to 1.4 kilograms and takes about 20 percent of the body's oxygen at rest. Most of that energy keeps the ion gradients that let neurons signal. Neurons store little fuel, so a few minutes without blood flow does lasting harm.",
+      "source": {
+        "quote": "The brain consumes up to 20% of the energy used by the human body, more than any other organ.",
+        "title": "Human brain",
+        "url": "https://en.wikipedia.org/wiki/Human_brain"
+      },
+      "question": [
+        "About how much of the body's energy does the brain use?",
+        "About a fifth",
+        "Almost none",
+        "More than half"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Messages run along nerve cells",
+      "parts": [
+        "Left internal capsule",
+        "Right internal capsule",
+        "White matter of left cerebral hemisphere",
+        "White matter of right cerebral hemisphere"
+      ],
+      "missing": [],
+      "simple": "The brain is full of tiny cells that pass messages to each other, a bit like a huge network of wires.",
+      "school": "Nerve cells are called neurons. A signal runs along a neuron as a small electrical pulse. At the end it releases chemicals that carry the message to the next cell. The white matter is made of bundles of these long wires.",
+      "expert": "An action potential travels along the axon and triggers the release of neurotransmitter at a synapse. White matter looks pale because many of its axons are wrapped in myelin, a fatty layer that speeds conduction. The internal capsule carries fibres between the cortex and the parts below.",
+      "source": {
+        "quote": "These are specialized connections that commonly use minute amounts of chemical neurotransmitters to pass the electric signal from the presynaptic neuron to the target cell through the synaptic gap.",
+        "title": "Neuron",
+        "url": "https://en.wikipedia.org/wiki/Neuron"
+      },
+      "question": [
+        "How does a signal pass from one neuron to the next?",
+        "By chemicals released at the end",
+        "By a tiny drop of blood",
+        "By sound"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The front plans and moves",
+      "parts": [
+        "Left inferior frontal gyrus",
+        "Left middle frontal gyrus",
+        "Left precentral gyrus",
+        "Left superior frontal gyrus",
+        "Right inferior frontal gyrus",
+        "Right middle frontal gyrus",
+        "Right precentral gyrus",
+        "Right superior frontal gyrus"
+      ],
+      "missing": [],
+      "simple": "The front of the brain helps you plan, choose and pay attention. A strip behind it tells your muscles to move.",
+      "school": "The frontal lobe is used for planning, attention and self-control. At its back is the precentral gyrus, which sends out commands to move. Most of these signals cross over, so the left side of the brain moves the right side of the body.",
+      "expert": "The primary motor cortex lies in the precentral gyrus and is laid out as a map of the body, with large areas for the hands and face. Most corticospinal fibres cross in the lower medulla.",
+      "source": {
+        "quote": "Gross movement – such as locomotion and the movement of arms and legs – is generated in the motor cortex, divided into three parts: the primary motor cortex, found in the precentral gyrus and has sections dedicated to the movement of different body parts.",
+        "title": "Human brain",
+        "url": "https://en.wikipedia.org/wiki/Human_brain"
+      },
+      "question": [
+        "Which side of the body does the left motor area move?",
+        "The right side",
+        "The left side",
+        "Only the head"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Touch, sight and hearing arrive",
+      "parts": [
+        "Left occipital lobe",
+        "Left postcentral gyrus",
+        "Left superior parietal lobule",
+        "Right occipital lobe",
+        "Right postcentral gyrus",
+        "Right superior parietal lobule"
+      ],
+      "missing": [],
+      "simple": "Different areas handle different senses. The back of the brain works on what you see.",
+      "school": "Touch from the body arrives in the postcentral gyrus. The occipital lobe at the back works on what the eyes send. Hearing is handled in the temporal lobe at the side. Other areas join these signals into one picture of the world.",
+      "expert": "The primary somatosensory cortex is in the postcentral gyrus and the primary visual cortex is in the occipital lobe. Nearly all sensory signals are relayed through the thalamus. Smell is the exception, because it reaches the cortex without passing through the thalamus first.",
+      "source": {
+        "quote": "The frontal lobe is associated with executive functions including self-control, planning, reasoning, and abstract thought, while the occipital lobe is dedicated to vision.",
+        "title": "Human brain",
+        "url": "https://en.wikipedia.org/wiki/Human_brain"
+      },
+      "question": [
+        "Which part of the brain works on what you see?",
+        "The occipital lobe at the back",
+        "The frontal lobe",
+        "The cerebellum"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Memories are made",
+      "parts": [
+        "Left hippocampus",
+        "Left parahippocampal gyrus",
+        "Right hippocampus",
+        "Right parahippocampal gyrus"
+      ],
+      "missing": [],
+      "simple": "A small curved part deep inside helps you make new memories.",
+      "school": "The hippocampus helps turn what happens to you into memories that last. There is one on each side. It does not hold all your memories itself. Over time, many of them come to depend on other parts of the brain.",
+      "expert": "The hippocampus is needed to form new declarative memories, which are facts and events. Damage on both sides stops new ones from forming but largely spares skills such as riding a bicycle. It is also one of the first areas harmed in Alzheimer's disease.",
+      "source": {
+        "quote": "The hippocampus plays important roles in the consolidation of information from short-term memory to long-term memory, and in spatial memory that enables navigation.",
+        "title": "Hippocampus",
+        "url": "https://en.wikipedia.org/wiki/Hippocampus"
+      },
+      "question": [
+        "What does the hippocampus help you do?",
+        "Make new memories",
+        "Digest food",
+        "Keep your balance"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The cerebellum makes you smooth",
+      "parts": [
+        "Cerebellum"
+      ],
+      "missing": [],
+      "simple": "The small, wrinkled part at the back helps you balance and move smoothly.",
+      "school": "The cerebellum does not start a movement. It compares what you meant to do with what is happening and corrects it. This helps with balance, timing and learning skills.",
+      "expert": "The cerebellum gets a copy of motor commands together with feedback from the body and corrects errors in timing and force. It holds more than half of the brain's neurons. Damage causes ataxia, which is clumsy, unsteady movement, and not paralysis.",
+      "source": {
+        "quote": "The human cerebellum does not initiate movement, but contributes to motor coordination, precision, and accurate timing: it receives input from sensory systems of the spinal cord and from other parts of the brain, and integrates these inputs to fine-tune motor activity.",
+        "title": "Cerebellum",
+        "url": "https://en.wikipedia.org/wiki/Cerebellum"
+      },
+      "question": [
+        "What does the cerebellum do?",
+        "Makes movement smooth and balanced",
+        "Stores your name",
+        "Pumps blood"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The brainstem keeps you alive",
+      "parts": [
+        "Medulla oblongata",
+        "Midbrain",
+        "Pons",
+        "Hypothalamus"
+      ],
+      "missing": [],
+      "simple": "The stalk at the bottom keeps your heart and breathing going, even when you sleep.",
+      "school": "The brainstem joins the brain to the spinal cord. It controls breathing, heart rate and blood pressure without you having to think. Just above it, the hypothalamus watches body temperature, hunger and thirst.",
+      "expert": "The brainstem is made of the midbrain, pons and medulla. Centres in the medulla and pons set the rhythm of breathing and adjust heart rate. The hypothalamus controls the pituitary gland, and so links the nervous system with hormones.",
+      "source": {
+        "quote": "The brain controls the rate of breathing, mainly by respiratory centres in the medulla and pons.",
+        "title": "Human brain",
+        "url": "https://en.wikipedia.org/wiki/Human_brain"
+      },
+      "question": [
+        "Which part keeps you breathing while you sleep?",
+        "The brainstem",
+        "The frontal lobe",
+        "The hippocampus"
+      ],
+      "checked": true
+    }
+  ]
+}

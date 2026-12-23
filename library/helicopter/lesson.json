@@ -1,0 +1,144 @@
+{
+  "steps": [
+    {
+      "title": "The engine turns the rotors",
+      "parts": [
+        "Engine",
+        "Gearbox",
+        "Rotor mast"
+      ],
+      "missing": [],
+      "simple": "The engine spins the big blades on top. Gears slow the turn down and make it stronger.",
+      "school": "Most helicopters have one or two turbine engines. They spin very fast, so a gearbox brings the speed down to a few hundred turns a minute for the main rotor. It also drives the tail rotor.",
+      "expert": "A turboshaft puts most of its power into a shaft and not into jet thrust. The main rotor turns slowly enough for the blade tips to stay below the speed of sound, because drag and noise rise steeply near it.",
+      "source": {
+        "quote": "The transmission is a mechanical system that transmits power from the engine(s) to the rotors.",
+        "title": "Helicopter",
+        "url": "https://en.wikipedia.org/wiki/Helicopter"
+      },
+      "question": [
+        "Why is there a gearbox?",
+        "The engine spins much faster than the rotor should",
+        "To make the helicopter heavier",
+        "To carry fuel"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Spinning wings make lift",
+      "parts": [
+        "Main rotor blades",
+        "Rotor hub"
+      ],
+      "missing": [],
+      "simple": "Each blade is a thin wing. When the blades spin, they push air down, and the helicopter goes up.",
+      "school": "An aeroplane must move forwards so that air flows over its wings. A helicopter moves its wings round instead, so it can lift off straight up and stand still in the air.",
+      "expert": "The rotor speeds up a large mass of air downwards, and the reaction is the lift. In a hover, lift equals weight. A large rotor that moves much air slowly needs less power than a small one that moves little air fast.",
+      "source": {
+        "quote": "The rotor system, or more simply rotor, is the rotating part of a helicopter that generates lift.",
+        "title": "Helicopter",
+        "url": "https://en.wikipedia.org/wiki/Helicopter"
+      },
+      "question": [
+        "Why can a helicopter hover?",
+        "Its wings move even when it stands still",
+        "It is lighter than air",
+        "It hangs on the clouds"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The tail rotor stops the spin",
+      "parts": [
+        "Tail rotor",
+        "Tail boom"
+      ],
+      "missing": [],
+      "simple": "When the big blades turn one way, the body wants to turn the other way. The small tail rotor stops this.",
+      "school": "The engine turns the rotor, and the rotor pushes back on the body. Without help, the body would spin in the opposite direction. The tail rotor pushes sideways at the end of a long tail and holds the body straight.",
+      "expert": "This is Newton's third law for torque. The long boom gives the tail rotor leverage. The pilot's pedals change the pitch of its blades to turn the nose. Some helicopters use two main rotors that turn in opposite directions instead.",
+      "source": {
+        "quote": "The tail rotor pushes or pulls against the tail to counter the torque effect, and this has become the most common configuration for helicopter design, usually at the end of a tail boom.",
+        "title": "Helicopter",
+        "url": "https://en.wikipedia.org/wiki/Helicopter"
+      },
+      "question": [
+        "What would happen without the tail rotor?",
+        "The body would spin round",
+        "The engine would stop",
+        "Nothing"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Going up and down",
+      "parts": [
+        "Main rotor blades",
+        "Swashplate"
+      ],
+      "missing": [],
+      "simple": "The pilot tilts all the blades a little more. They push more air, and the helicopter goes up.",
+      "school": "A lever called the collective changes the angle of all the blades together. A larger angle gives more lift. The rotor speed stays almost the same, so the engine must give more power.",
+      "expert": "The collective raises the whole swashplate, and rods pass this on to the blades. More pitch means more drag and more torque, so the pilot also needs the pedals. If the angle is too large, the blades stall.",
+      "source": {
+        "quote": "The collective changes the pitch angle of all the main rotor blades collectively (i.e., all at the same time) and is independent of their position in the rotational cycle.",
+        "title": "Helicopter flight controls",
+        "url": "https://en.wikipedia.org/wiki/Helicopter_flight_controls"
+      },
+      "question": [
+        "How does the helicopter climb?",
+        "All the blades are tilted more",
+        "The blades get longer",
+        "The tail rotor stops"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Going forwards and sideways",
+      "parts": [
+        "Swashplate",
+        "Main rotor blades",
+        "Rotor hub"
+      ],
+      "missing": [],
+      "simple": "The pilot tips the spinning blades forward. Then they pull the helicopter forward as well as up.",
+      "school": "A stick called the cyclic changes the angle of each blade as it goes round. One side of the circle then lifts more, so the whole rotor disc tilts. The helicopter moves in the direction of the tilt.",
+      "expert": "Tilting the swashplate changes the pitch once per turn. The blades respond about a quarter of a turn later, so the controls are set ahead to allow for it. The tilted thrust has a horizontal part that moves the aircraft.",
+      "source": {
+        "quote": "Thus, If the pilot pushes the cyclic forward, the rotor disk tilts forward, and the helicopter is drawn straight ahead.",
+        "title": "Helicopter flight controls",
+        "url": "https://en.wikipedia.org/wiki/Helicopter_flight_controls"
+      },
+      "question": [
+        "How does a helicopter fly forwards?",
+        "The rotor disc tilts forwards",
+        "A propeller on the nose pulls it",
+        "The wheels push it"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Landing without an engine",
+      "parts": [
+        "Main rotor blades",
+        "Landing skids"
+      ],
+      "missing": [],
+      "simple": "If the engine stops, the falling helicopter's blades keep spinning in the air. The pilot can still land.",
+      "school": "The rotor can turn freely when the engine stops. Air coming up from below keeps it spinning, a bit like a falling maple seed. Near the ground the pilot tilts the blades and uses that spin for a soft landing. Pilots practise this.",
+      "expert": "This is autorotation. A freewheeling unit uncouples the engine. The pilot lowers the collective at once to keep up the rotor speed, and then spends that stored energy in a last burst of lift.",
+      "source": {
+        "quote": "Autorotation is a state of flight in which the main rotor system of a helicopter or other rotary-wing aircraft turns by the action of air moving up through the rotor, as with an autogyro, rather than engine power driving the rotor.",
+        "title": "Autorotation",
+        "url": "https://en.wikipedia.org/wiki/Autorotation"
+      },
+      "question": [
+        "What keeps the rotor turning without the engine?",
+        "Air flowing up through it",
+        "A spare battery",
+        "The tail rotor"
+      ],
+      "checked": true
+    }
+  ]
+}
