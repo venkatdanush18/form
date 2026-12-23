@@ -5,10 +5,10 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell, systemPrefer
 import { spawn } from 'node:child_process';
 import { closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { homedir } from 'node:os';
+import { constants, homedir, setPriority, totalmem } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const windows = process.platform === 'win32';
@@ -21,6 +21,7 @@ const stamp = join(data, 'studio.json');
 const setupStamp = join(data, 'setup-done');
 const logFile = join(data, 'form.log');
 const OLLAMA = 'http://127.0.0.1:11434';
+const aiWanted = join(data, 'ai-wanted'); // exists while a chosen AI still has to be downloaded
 const SPACE_NEEDED = 4e9;
 // Saved models belong to the page address, so the port has to stay the same between starts.
 const PORT = Number(process.env.FORM_PORT || 41730);
@@ -68,15 +69,23 @@ function updateStudio() {
 /** Closing the channel makes setup stop the step that is running, and then itself. */
 function stopSetup() { if (setupProcess?.connected) setupProcess.disconnect(); }
 
+/** FORM draws very little while setup works in the window in front of it. It is smooth again as soon as a person goes back to it. */
+function shareComputer() {
+  if (main && !main.isDestroyed()) main.webContents.send('studio:rest', Boolean(setupWindow && setupProcess) && !main.isFocused());
+}
+
 function runSetup(args, report) {
   return new Promise((done) => {
     const child = spawn(process.execPath, [join(studio, 'tools', 'setup.mjs'), '--json', ...args], { cwd: studio, env: nodeEnvironment(), stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true });
     setupProcess = child;
+    shareComputer();
+    // Downloads and unpacking stay behind what the person is doing. Windows would give them almost nothing on a busy computer, so not there.
+    if (!windows) try { setPriority(child.pid, constants.priority.PRIORITY_BELOW_NORMAL); } catch (error) { /* it already ended */ }
     let problem = '';
     child.stderr.on('data', (chunk) => { problem = (problem + chunk).slice(-1200); });
     createInterface({ input: child.stdout }).on('line', (line) => { try { report(JSON.parse(line)); } catch (error) { /* not a progress line */ } });
     child.once('error', (error) => done({ ok: false, problem: error.message }));
-    const ended = (code) => { if (setupProcess === child) setupProcess = null; done({ ok: code === 0, problem }); };
+    const ended = (code) => { if (setupProcess === child) setupProcess = null; shareComputer(); done({ ok: code === 0, problem }); };
     child.once('close', ended);
     // Node sends no `close` after the channel was closed from this side. The wait lets the last lines arrive.
     child.once('exit', (code) => setTimeout(ended, 500, code));
@@ -106,6 +115,25 @@ async function startOllama() {
     await new Promise((next) => setTimeout(next, 250));
   }
   return false;
+}
+
+// The AI is a large download, so it runs while FORM is already open. When FORM is closed first, it continues at the next start.
+const setupTools = () => import(pathToFileURL(join(studio, 'tools', 'setup.mjs')).href);
+let aiDownload = null;
+function downloadAi(report = () => {}) {
+  aiDownload ||= (async () => {
+    if (!await startOllama()) return false;
+    let complete = true; // setup also ends well when an optional step failed
+    const { ok } = await runSetup(['--models'], (event) => {
+      if (!event.id.startsWith('model:')) return;
+      if (event.state === 'failed') complete = false;
+      report(event);
+      if (main && !main.isDestroyed()) main.setProgressBar(event.state === 'working' ? event.part ?? 2 : -1);
+    });
+    if (ok && complete) rmSync(aiWanted, { force: true });
+    return ok && complete;
+  })().catch(() => false).finally(() => { aiDownload = null; if (main && !main.isDestroyed()) main.setProgressBar(-1); });
+  return aiDownload;
 }
 
 // Server
@@ -175,8 +203,11 @@ async function openStudio() {
   main = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, title: 'FORM', backgroundColor: '#101a2e', show: false, webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, sandbox: true } });
   openLinksOutside(main);
   main.once('ready-to-show', () => { main?.show(); setupWindow?.close(); });
+  main.on('focus', shareComputer);
+  main.on('blur', shareComputer);
   main.once('closed', () => { main = null; if (!quitting) app.quit(); });
   await main.loadURL(address);
+  if (existsSync(aiWanted)) downloadAi();
 }
 /** The page that sets FORM up. It stands alone after an update, or beside FORM when a person wants to download more. */
 async function openSetup(automatic) {
@@ -184,17 +215,20 @@ async function openSetup(automatic) {
   setupWindow = new BrowserWindow({ width: 620, height: 640, resizable: false, maximizable: false, fullscreenable: false, title: 'Set up FORM', backgroundColor: '#101a2e', webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, sandbox: true } });
   updating = automatic;
   openLinksOutside(setupWindow);
-  // Closing the window stops the download. What is finished is kept, so it goes on from there next time.
-  setupWindow.once('closed', () => { setupWindow = null; stopSetup(); if (!main && !quitting) app.quit(); });
+  // Closing the window stops the download of the tools. What is finished is kept, so it goes on from there next time. The AI goes on.
+  setupWindow.once('closed', () => { setupWindow = null; shareComputer(); if (!aiDownload) stopSetup(); if (!main && !quitting) app.quit(); });
   await setupWindow.loadFile(join(here, 'setup.html'));
 }
 function handleSetup(build) {
   const send = (event) => { if (setupWindow && !setupWindow.isDestroyed()) setupWindow.webContents.send('setup:event', event); };
   let running = false;
   ipcMain.handle('studio:tools', () => openSetup(false));
-  ipcMain.handle('setup:state', async () => ({ automatic: updating, beside: Boolean(main), tools: existsSync(setupStamp), ollama: await ollamaRunning() || Boolean(ollamaProgram()), space: freeSpace() }));
+  ipcMain.handle('setup:state', async () => {
+    const { AI_SIZES, suitableAi } = await setupTools();
+    return { automatic: updating, beside: Boolean(main), tools: existsSync(setupStamp), ollama: await ollamaRunning() || Boolean(ollamaProgram()), space: freeSpace(), sizes: AI_SIZES, suitable: suitableAi(totalmem()) };
+  });
   ipcMain.handle('setup:ollama', () => shell.openExternal('https://ollama.com/download'));
-  ipcMain.handle('setup:start', async (_, { models }) => {
+  ipcMain.handle('setup:start', async (_, { ai }) => {
     if (running) return { ok: false, problem: '' };
     running = true;
     try {
@@ -202,12 +236,12 @@ function handleSetup(build) {
       if (!tools.ok) return tools;
       rmSync(join(data, 'download-cache'), { recursive: true, force: true });
       writeFileSync(setupStamp, build);
-      let note = '';
-      if (models) {
-        if (!await startOllama()) note = 'Ollama did not start, so the AI models were not downloaded.';
-        else if (!(await runSetup(['--models'], send)).ok) note = 'The AI models did not finish downloading.';
+      if (ai) {
+        (await setupTools()).chooseAi(ai);
+        writeFileSync(aiWanted, ai);
+        downloadAi(send);
       }
-      return { ok: true, note };
+      return { ok: true, ai: Boolean(ai) };
     } finally { running = false; }
   });
   // FORM's server has to start again to use the new tools.

@@ -9,7 +9,7 @@
   h1 { margin: 0 0 6px; font-size: 26px; }
   p { margin: 0 0 14px; color: #d3dae6; }
   .panel { padding: 16px 18px; border: 1px solid rgb(255 255 255 / .2); border-radius: 20px; background: rgb(52 70 108 / .45); margin-bottom: 14px; }
-  label { display: flex; gap: 10px; align-items: flex-start; }
+  label { display: flex; gap: 10px; align-items: flex-start; padding: 4px 0; }
   label small, .step small { display: block; color: #b4bfd0; font-size: 13px; }
   .step { display: flex; gap: 12px; padding: 5px 0; min-width: 0; }
   .step > b { width: 18px; text-align: center; }
@@ -19,16 +19,17 @@
   #steps:empty { display: none; }
   footer { margin-top: auto; display: flex; gap: 10px; justify-content: flex-end; align-items: center; }
   footer p { margin: 0 auto 0 0; font-size: 13px; }
-  button { font: inherit; color: inherit; padding: 9px 20px; border-radius: 99px; border: 1px solid rgb(140 200 255 / .6); background: rgb(64 156 255 / .4); }
+  button { flex: none; white-space: nowrap; font: inherit; color: inherit; padding: 9px 20px; border-radius: 99px; border: 1px solid rgb(140 200 255 / .6); background: rgb(64 156 255 / .4); }
   button:hover { background: rgb(64 156 255 / .6); } button:disabled { opacity: .5; }
   button:focus-visible, input:focus-visible { outline: 2px solid #cfe8ff; outline-offset: 2px; }
   [hidden] { display: none !important; }
 </style>
 <h1 id="title">Get the 3D tools</h1>
-<p id="intro">With the 3D tools, FORM can build any object you name. They are about 2 GB and take about 10 minutes on a fast connection. You can go on using FORM while they download.</p>
+<p id="intro">With the 3D tools, FORM can build any object you name. They are about 1 GB. You can go on using FORM while they download.</p>
 <div class="panel" id="choices">
-  <label><input type="checkbox" id="models"><span>Also download the local AI models<small>About 11 GB. They plan new objects, write lessons, and answer questions. Without them, FORM can still build models from the open library, common machines, and human anatomy.</small></span></label>
-  <p id="needsOllama" hidden style="margin:12px 0 0 27px">The AI models run in Ollama, a free app. <button id="getOllama" style="padding:4px 14px">Get Ollama</button></p>
+  <p style="margin-bottom:8px">Choose the size of the AI that plans new objects, writes lessons, and answers questions. It downloads while you already use FORM.</p>
+  <div id="sizes" role="radiogroup" aria-label="Size of the AI"></div>
+  <p id="needsOllama" hidden style="margin:12px 0 0">The AI models run in Ollama, a free app. <button id="getOllama" style="padding:4px 14px">Get Ollama</button></p>
 </div>
 <div class="panel" id="steps" role="status" aria-live="polite"></div>
 <footer><p id="note"></p><button id="go">Download</button></footer>
@@ -36,6 +37,24 @@
   const $ = (id) => document.getElementById(id);
   const rows = new Map();
   let finished = false;
+  const SIZES = { light: ['Light', 'For small or older computers. Makes the most mistakes.'], normal: ['Normal', 'For most computers.'], full: ['Full', 'For computers with much memory. Makes the fewest mistakes.'], none: ['No AI', 'FORM can still build from the open library, common machines, and human anatomy. You can add the AI later.'] };
+  function offer({ sizes, suitable, ollama, tools }) {
+    const fits = suitable;
+    if (tools) { SIZES.none = ['No change', 'FORM only checks its tools and repairs what is missing.']; suitable = 'none'; }
+    if (!$('sizes').children.length) {
+      for (const [id, [name, text]] of Object.entries(SIZES)) {
+        const row = document.createElement('label'), input = document.createElement('input'), words = document.createElement('span'), small = document.createElement('small');
+        Object.assign(input, { type: 'radio', name: 'ai', value: id });
+        small.textContent = text;
+        words.append(sizes[id] ? `${name}, ${sizes[id].gb} GB${id === fits ? ' (suits this computer)' : ''}` : name, small);
+        row.append(input, words); $('sizes').append(row);
+      }
+      document.querySelector(`input[value=${suitable}]`).checked = true;
+    }
+    for (const input of document.querySelectorAll('input[name=ai]')) input.disabled = !ollama && input.value !== 'none';
+    $('needsOllama').hidden = ollama;
+  }
+  const chosen = () => { const input = document.querySelector('input[name=ai]:checked:not(:disabled)'); return automatic || !input || input.value === 'none' ? '' : input.value; };
   function show({ id, label, state, detail = '', part }) {
     if (!rows.has(id)) {
       const row = document.createElement('div');
@@ -50,11 +69,12 @@
   }
   async function start() {
     $('go').disabled = true; $('choices').hidden = true; $('note').textContent = 'Keep this window open. Closing it stops the download.';
-    const result = await formSetup.start($('models').checked);
+    const result = await formSetup.start(chosen());
     $('go').disabled = false;
     if (!result.ok) { $('note').textContent = 'Setup stopped. Check your internet connection, then try again.'; $('go').textContent = 'Try again'; if (result.problem) show({ id: 'problem', label: 'Problem', state: 'failed', detail: result.problem }); return; }
-    finished = true; $('go').textContent = beside ? 'Restart FORM' : 'Open FORM'; $('note').textContent = result.note || (beside ? 'Done. FORM has to restart. Save your model first.' : 'FORM is ready.');
-    if (automatic && !result.note) open();
+    finished = true; $('go').textContent = beside ? 'Restart FORM' : 'Open FORM';
+    $('note').textContent = `${beside ? 'Done. FORM has to restart. Save your model first.' : 'FORM is ready.'}${result.ai ? ' The AI goes on downloading while you use FORM.' : ''}`;
+    if (automatic) open();
   }
   function open() { $('go').disabled = true; $('note').textContent = 'Opening FORM…'; formSetup.open(); }
   let automatic = false;
@@ -65,9 +85,8 @@
   async function refresh() {
     const state = await formSetup.state();
     automatic = state.automatic; beside = state.beside;
-    if (state.tools && !automatic) { $('title').textContent = 'Get the local AI'; $('intro').textContent = 'The 3D tools are already here. Tick the box to add the local AI. Without the tick, FORM only checks its tools and repairs what is missing.'; }
-    $('needsOllama').hidden = state.ollama; $('models').disabled = !state.ollama;
-    if (!state.ollama) $('models').checked = false;
+    if (state.tools && !automatic) { $('title').textContent = 'Get the local AI'; $('intro').textContent = 'The 3D tools are already here. Choose an AI to add or change it.'; }
+    offer(state);
     if (state.space && state.space.free < state.space.needed) $('note').textContent = `Only ${(state.space.free / 1e9).toFixed(1)} GB is free on this disk. FORM needs about 4 GB during setup.`;
     return state;
   }

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import math
+import struct
 import sys
 from pathlib import Path
 
@@ -373,6 +374,22 @@ def unit_shape(part: dict):
     return solid - Box(u - 2 * part["wall"], v - 2 * part["wall"], l - 2 * part["wall"]) if hollow else solid
 
 
+CAR_PROFILE = [(-0.5, -0.5), (0.5, -0.5), (0.5, -0.08), (0.44, 0.02), (0.2, 0.08), (0.04, 0.5), (-0.26, 0.5), (-0.42, 0.1), (-0.5, 0.06)]
+
+
+def _car_outline(width: float, height: float, depth: float, inset: float = 0):
+    return _extrude_section(Polygon(*[(-z * (depth - inset), y * (height - inset)) for z, y in CAR_PROFILE], align=None), width - inset)
+
+
+def _car_openings(width: float, height: float, depth: float) -> list:
+    """Side windows, then the windscreen and the rear window, which follow the sloped front and back."""
+    sides = [((0.15, 0.12), (0.025, 0.43), (-0.1, 0.43), (-0.1, 0.12)), ((-0.13, 0.12), (-0.13, 0.43), (-0.245, 0.43), (-0.36, 0.12))]
+    return [
+        *(_extrude_section(Polygon(*[(-z * depth, y * height) for z, y in side], align=None), width * 1.2) for side in sides),
+        *(Pos(0, height * 0.28, z * depth) * Box(width * 0.8, height * 0.26, depth * 0.13) for z in (0.12, -0.34)),
+    ]
+
+
 def world_shape(part: dict):
     """Shapes whose design depends on which way is up are drawn directly in world axes."""
     width, height, depth = part["size"]
@@ -406,19 +423,18 @@ def world_shape(part: dict):
             sweep()
         return bar.part
     if part["shape"] == "carbody":
-        profile = [(-0.5, -0.5), (0.5, -0.5), (0.5, -0.08), (0.44, 0.02), (0.2, 0.08), (0.04, 0.5), (-0.26, 0.5), (-0.42, 0.1), (-0.5, 0.06)]
-        outline = lambda inset: Polygon(*[(-z * (depth - inset), y * (height - inset)) for z, y in profile], align=None)
         skin = min(width, height) * 0.035
-        shell = _extrude_section(outline(0), width) - Pos(0, -skin, 0) * _extrude_section(outline(2 * skin), width - 2 * skin)
-        window = Polygon(*[(-z * depth, y * height) for z, y in ((0.15, 0.12), (0.025, 0.43), (-0.1, 0.43), (-0.1, 0.12))], align=None)
-        rear = Polygon(*[(-z * depth, y * height) for z, y in ((-0.13, 0.12), (-0.13, 0.43), (-0.245, 0.43), (-0.36, 0.12))], align=None)
-        shell = shell - _extrude_section(window, width * 1.2) - _extrude_section(rear, width * 1.2)
+        shell = _car_outline(width, height, depth) - Pos(0, -skin, 0) * _car_outline(width, height, depth, 2 * skin)
         for z in (0.302, -0.302):
             shell -= Pos(0, -height * 0.5, z * depth) * Rot(0, 90, 0) * Cylinder(height * 0.33, width * 1.2)
-        # Windscreen openings follow the sloped front and rear glass.
-        for z in (0.12, -0.34):
-            shell -= Pos(0, height * 0.28, z * depth) * Box(width * 0.8, height * 0.26, depth * 0.13)
+        for opening in _car_openings(width, height, depth):
+            shell -= opening
         return shell
+    if part["shape"] == "carglass":  # drawn for the whole body, so the panes fill the openings of the carbody shape exactly
+        width, height, depth = part["body"]
+        skin = min(width, height) * 0.035
+        sheet = Pos(0, -skin * 0.35, 0) * _car_outline(width, height, depth, skin * 0.7) - Pos(0, -skin * 0.65, 0) * _car_outline(width, height, depth, skin * 1.3)
+        return Compound(children=[solid for opening in _car_openings(width, height, depth) for solid in (sheet & opening).solids()])
     if part["shape"] == "lattice":
         leg = max(min(width, depth) * 0.045, 0.5)
         solids, levels = [], max(3, min(int(height / max(width, 1)) + 2, 9))
@@ -544,29 +560,76 @@ def brighten(image: Image.Image, target: float) -> Image.Image:
     return Image.fromarray(np.clip((pixels - mean) * min(1.6, target / max(mean, 1)) * (0.25 if mean < 20 else 1) + target, 0, 255).astype(np.uint8))
 
 
-def material_for(name: str, textures: Path, cache: dict) -> tuple[PBRMaterial, float, str]:
-    if name in cache:
-        return cache[name]
+PAINTED = {"painted-metal", "white-paint"}
+METALS = {"steel", "dark-metal", "aluminium", "copper", "brass"}
+CLEAR = {"glass": 46, "water": 120}  # how much of it is seen, from 0 to 255
+
+
+def recoloured(image: Image.Image, colour: tuple[int, int, int]) -> Image.Image:
+    """The grain of a photo in another colour."""
+    grain = np.asarray(image.convert("L"), np.float32)
+    shade = np.clip(1 + (grain / max(1.0, grain.mean()) - 1) * 0.6, 0.5, 1.5)
+    return Image.fromarray(np.clip(shade[..., None] * np.array(colour, np.float32), 0, 255).astype(np.uint8))
+
+
+def in_file(colour, metallic: float, alpha: int = 255) -> list[int]:
+    """A colour for the file. Paint is given as it looks on a screen, and the file wants the amount of light. Metals are given as that already."""
+    return [*colour, alpha] if metallic > 0.5 else [*(round(255 * (value / 255) ** 2.2) for value in colour), alpha]
+
+
+def material_for(part: dict, textures: Path, cache: dict) -> tuple[PBRMaterial, float, str]:
+    """The surface of a part: its material, and the tint and glow that backend/assembly/looks.py gave it."""
+    name, tint, glow = part["material"], part.get("tint"), part.get("glow")
+    key = (name, tuple(tint or ()), tuple(glow or ()))
+    if key in cache:
+        return cache[key]
     colour, metallic, roughness, tile = FALLBACK.get(name, FALLBACK["steel"])
+    if tint:
+        colour = tuple(tint)
+        if name in METALS:  # colour on metal is paint
+            metallic, roughness = 0.0, 0.38
     folder = textures / TEXTURE_ALIAS.get(name, name)
     source, options = "", {}
-    if (folder / "color.jpg").is_file():
+    if (folder / "color.jpg").is_file() and not glow and not (tint and name in METALS):
         load = lambda file: Image.open(folder / file).convert("RGB")
-        options["baseColorTexture"] = brighten(load("color.jpg"), BRIGHTNESS.get(name, 0))
+        options["baseColorTexture"] = recoloured(load("color.jpg"), colour) if tint else brighten(load("color.jpg"), BRIGHTNESS.get(name, 0))
         if (folder / "normal.jpg").is_file():
             options["normalTexture"] = load("normal.jpg")
         if (folder / "orm.jpg").is_file():
             options["metallicRoughnessTexture"] = load("orm.jpg")
             metallic = roughness = 1.0
         if name in TEXTURE_ALIAS:
-            options["baseColorFactor"] = [*colour, 255]
+            options["baseColorFactor"] = in_file(colour, metallic)
         source = json.loads((folder / "material.json").read_text()).get("url", "")
     else:
-        options["baseColorFactor"] = [*colour, 110 if name in {"glass", "water"} else 255]
-        if name in {"glass", "water"}:
+        clear = CLEAR.get(name, 255) if not glow else 255
+        options["baseColorFactor"] = in_file(colour, metallic, clear if not tint else max(clear, 150 if name in CLEAR else 255))
+        if options["baseColorFactor"][3] < 255:
             options["alphaMode"] = "BLEND"
-    cache[name] = (PBRMaterial(name=name, metallicFactor=metallic, roughnessFactor=roughness, doubleSided=True, **options), tile, source)
-    return cache[name]
+    if glow:
+        options["emissiveFactor"] = [round((value / max(glow)) ** 2.2 * (1 if min(glow) > 100 else 0.6), 4) for value in glow]  # a coloured lamp keeps its colour in the middle
+    label = name + (" #" + "".join(f"{value:02x}" for value in tint) if tint else "") + (" lit" if glow else "")
+    cache[key] = (PBRMaterial(name=label, metallicFactor=metallic, roughnessFactor=roughness, doubleSided=True, **options), tile, source)
+    return cache[key]
+
+
+def lacquered(glb: bytes) -> bytes:
+    """Give paint its clear top coat. trimesh cannot write that part of the glTF format, so it is added to the file."""
+    length = struct.unpack_from("<I", glb, 12)[0]
+    scene = json.loads(glb[20:20 + length])
+    coated = False
+    for material in scene.get("materials", []):
+        name = material.get("name", "").split(" #")
+        if name[0] in PAINTED or (len(name) > 1 and name[0] in METALS):
+            material.setdefault("extensions", {})["KHR_materials_clearcoat"] = {"clearcoatFactor": 0.8, "clearcoatRoughnessFactor": 0.07}
+            coated = True
+    if not coated:
+        return glb
+    scene["extensionsUsed"] = sorted({*scene.get("extensionsUsed", []), "KHR_materials_clearcoat"})
+    text = json.dumps(scene, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    rest = glb[20 + length:]
+    return struct.pack("<4sII", b"glTF", 2, 20 + len(text) + len(rest)) + struct.pack("<I4s", len(text), b"JSON") + text + rest
 
 
 def painted(surface, material: PBRMaterial, tile: float):
@@ -588,7 +651,7 @@ def textured_mesh(shape, part: dict, textures: Path, cache: dict):
     faces = inverse.reshape(-1)[np.array(faces)]
     faces = faces[(faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 0] != faces[:, 2])]
     watertight = trimesh.Trimesh(points[first] / 1000.0, faces, process=False)
-    material, tile, source = material_for(part["material"], textures, cache)
+    material, tile, source = material_for(part, textures, cache)
     mesh = painted(watertight, material, max(tile, size / 1000 / 6))
     return mesh, bool(watertight.is_watertight), source
 
@@ -604,7 +667,7 @@ def main() -> int:
         node = part["name"]
         scene.add_geometry(mesh, node_name=node, geom_name=node)
         shape.label = node
-        shape.color = Color(*[value / 255 for value in FALLBACK.get(part["material"], FALLBACK["steel"])[0]])
+        shape.color = Color(*[value / 255 for value in part.get("tint") or FALLBACK.get(part["material"], FALLBACK["steel"])[0]])
         solids.append(shape)
         # Measure the mesh itself: OpenCascade pads the box of curved, scaled solids.
         low, high = mesh.bounds * 1000
@@ -613,7 +676,7 @@ def main() -> int:
             "volume_mm3": shape.volume, "watertight": watertight, "triangles": len(mesh.faces), "texture": texture, "notes": notes,
         })
         print(json.dumps({"part": node, "done": index, "total": total}), flush=True)
-    (output / "model.glb").write_bytes(scene.export(file_type="glb"))
+    (output / "model.glb").write_bytes(lacquered(scene.export(file_type="glb")))
     try:
         export_step(Compound(label=recipe["name"], children=solids), str(output / "model.step"))
     except Exception as error:

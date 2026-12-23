@@ -14,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import anatomy, blueprints, checker, gentle, kinds, layout, machine_kit, planner, realmodels, starters, temple_kit
+from . import anatomy, blueprints, checker, gentle, kinds, layout, looks, machine_kit, planner, realmodels, starters, temple_kit
 from .research import collect, format_length, stem, terms
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,7 +29,7 @@ SPINS = re.compile(r"\bwind ?(?:turbine|mill|generator)|\bfan\b", re.I)
 BLADES = re.compile(r"blade|rotor|propell|impeller", re.I)
 NAMING_SECONDS = 75  # part names are helpful, but never worth a stalled build
 REVISION = "assembly-v28"
-KITS = "kits-1"  # raise it when the kits draw better, and saved parts diagrams are drawn again from their plans
+KITS = "kits-2"  # raise it when the kits draw better, and saved parts diagrams are drawn again from their plans
 EARLIER_REVISIONS = ("assembly-v11", "assembly-v10")  # their plans are still good, and only the solids are drawn again
 KEEP = 40
 FILES = {"model.glb": "model/gltf-binary", "model.step": "application/step", "manifest.json": "application/json"}
@@ -762,7 +762,7 @@ def rebuild(job: Job, work: Path) -> dict | None:
             return None
     except (AttributeError, TypeError, OSError, ValueError, KeyError):
         return None
-    parts = recipe["parts"] = machine_kit.detailed(parts)
+    parts = recipe["parts"] = looks.dress(machine_kit.detailed(parts))
     job.parts = [part["name"] for part in parts]
     job.report(2, 58, "Using this computer's saved plan for the parts")
     report = _run_builder(job, "cad_builder.py", recipe, work, 60, 95)
@@ -822,7 +822,7 @@ def build_cad(job: Job, work: Path) -> dict:
     if not by_hand:
         machine_kit.line_up(parts)
     size = body["size"] if body else layout.overall_size(parts)
-    parts = machine_kit.detailed(parts)
+    parts = looks.dress(machine_kit.detailed(parts))
     job.parts = [part["name"] for part in parts]
     report = _run_builder(job, "cad_builder.py", {"name": job.name, "parts": parts}, work, 60, 95)
     vectors = _explode(report, [part["name"] for part in parts])
@@ -858,7 +858,14 @@ def build_temple(job: Job, work: Path, research) -> dict:
             raise BuildStopped(f"The local model did not answer. Make sure Ollama is running and {job.model} is installed. ({type(error).__name__})") from error
     if job.cancelled.is_set():
         raise BuildStopped("The build was cancelled.")
-    plan = temple_kit.fit(form, known)
+    seen, picture = "", work / "real-photo.jpg"  # saved while FORM looked for a ready model
+    if not temple_kit.stone_of(" ".join(known)) and picture.is_file():
+        job.report(1, 50, "Looking at a photo for the colour of the stone")
+        with _PLAN_LOCK:
+            seen = temple_kit.seen_stone(job.model, base64.b64encode(picture.read_bytes()).decode(), realmodels.ask_vision, job.cancelled.is_set)
+        if job.cancelled.is_set():
+            raise BuildStopped("The build was cancelled.")
+    plan = temple_kit.fit(form, known, seen)
     recipe = temple_kit.recipe(job.name, plan)
     parts = recipe["parts"]
     temple_kit.described(parts, plan, research)

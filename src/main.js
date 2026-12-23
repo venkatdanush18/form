@@ -5,6 +5,7 @@ import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 import { GLTFExporter } from '../vendor/three/addons/exporters/GLTFExporter.js';
 import { createRealisticView } from './realistic-view.js';
 import { installLook } from './look/index.js';
+import { prepare, tint } from './look/shine.js';
 import { install as installUpgrades } from './upgrades/index.js';
 import { installChooser } from './choose/index.js';
 import { installMarks } from './choose/marks.js';
@@ -158,6 +159,7 @@ const components = [];
 const pistonSliders = [];
 let crankTurns = 0;
 let selectedId = 'full-engine';
+let chosenId = ''; // the part a person picked. FORM's own first choice is not lit up
 let exploded = false;
 let explosionAmount = 0;
 let engineMotion = false;
@@ -1478,7 +1480,7 @@ async function checkGenerationEngines() {
     $('#openSoundSearchButton').hidden = !generationEngineState.freesound;
     if (data.assembly?.ready) {
       title.textContent = data.assembly.planner_ready ? 'Separate-part builder ready' : 'Ready for built-in objects and anatomy';
-      copy.textContent = data.assembly.planner_ready ? data.assembly.message : `Start Ollama with ${data.assembly.planner_model} to plan other objects.`;
+      copy.textContent = data.assembly.planner_ready ? data.assembly.message : 'The AI that plans other objects is not here yet. It may still be downloading. If not, open Ollama or run setup again.';
       wrapper.classList.add(data.assembly.planner_ready ? 'is-ready' : 'is-warning');
     } else if (data.assembly) {
       title.textContent = 'Separate-part builder needs setup';
@@ -1486,7 +1488,7 @@ async function checkGenerationEngines() {
       wrapper.classList.add('is-error');
     } else if (!generationEngineState.researchReady) {
       title.textContent = 'Local research model offline';
-      copy.textContent = `Start Ollama and make sure ${data.model || 'qwen3-vl:8b'} is installed.`;
+      copy.textContent = 'The AI is not here yet. It may still be downloading. If not, open Ollama or run setup again.';
       wrapper.classList.add('is-error');
     } else if (generationEngineState.hunyuanReady) {
       title.textContent = generationEngineState.hunyuanWorkerReady ? 'Hunyuan3D model loaded' : 'Hunyuan3D shape engine ready';
@@ -2282,13 +2284,8 @@ function updateSelection() {
         return;
       }
       if (!object.isMesh) return;
-      const selected = id === selectedId;
-      const list = Array.isArray(object.material) ? object.material : [object.material];
-      for (const material of list) {
-        if (!material?.emissive) continue;
-        material.emissiveIntensity = selected ? 0.28 : 0.07;
-        material.emissive.setHex(selected ? 0x0c4c4c : 0x000000);
-      }
+      const selected = id === selectedId && id === chosenId && !partDetailMode; // a part on its own is shown in its true colours
+      tint(object, selected);
     });
   }
   const part = components.find((item) => item.id === selectedId);
@@ -2647,8 +2644,8 @@ function selectAt(clientX, clientY, commit = true) {
   while (object && !object.userData.componentId) object = object.parent;
   const id = object?.userData.componentId;
   if (!id) return null;
-  if (commit && selectedId !== id) {
-    selectedId = id;
+  if (commit && (selectedId !== id || chosenId !== id)) {
+    selectedId = chosenId = id;
     updateSelection();
   }
   return id;
@@ -3528,6 +3525,9 @@ const pace = new Pace((level, { ratio, shadows }) => {
   fitRenderer();
 });
 for (const kind of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'click', 'resize']) addEventListener(kind, () => pace.wake(performance.now()), { passive: true, capture: true });
+// The desktop app says when its setup works in a window in front of this one.
+let resting = false;
+window.formDesktop?.onRest((value) => { resting = value; document.body.classList.toggle('is-resting', value); });
 const seenFrom = new THREE.Matrix4();
 /** Also true while an eased camera is still coming to rest. */
 function cameraMoved() {
@@ -3585,7 +3585,7 @@ function animate() {
   if (filming) { lastFrame = now; return; }
   if (cameraMoved() || engineMotion || clipRecorder || throwAnimations.length || upgrades?.teaching() || look?.moving()) pace.wake(now, 400);
   // The local model shares the graphics chip, so FORM draws less while an object is being built.
-  if (!pace.due(now, { building: assemblyBuildActive })) return;
+  if (!pace.due(now, { building: assemblyBuildActive, resting })) return;
   const delta = Math.min((now - lastFrame) / 1000, 0.05);
   lastFrame = now;
   realisticView.set(true);
@@ -3901,8 +3901,10 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
         return action;
       });
     }
+    prepare(root);
     if (projectInfo?.assembly) realisticView.sharpen(root);
     selectedId = components[0].id;
+    chosenId = '';
     exploded = false;
     explosionAmount = 0;
     $('#explodeButton').classList.remove('active');
@@ -4611,7 +4613,7 @@ function processGestures(result, state) {
         state.grabMoved = false;
         state.throwQualified = false;
         state.throwDirection = null;
-        selectedId = hoveredPartId;
+        selectedId = chosenId = hoveredPartId;
         updateSelection();
         state.hoveredId = null;
         placeCursor(true, `GRABBED · ${components.find((item) => item.id === hoveredPartId)?.name || 'part'}`, true);
@@ -4708,7 +4710,7 @@ function processGestures(result, state) {
     if (candidate && candidate === state.hoverCandidate) {
       if (performance.now() - state.hoverCandidateSince > 230) {
         state.hoveredId = candidate;
-        if (selectedId !== candidate) { selectedId = candidate; updateSelection(); }
+        if (chosenId !== candidate) { selectedId = chosenId = candidate; updateSelection(); }
         completeGesturePractice('inspect');
       }
     } else {
@@ -5271,7 +5273,7 @@ async function addVoicePart(transcript) {
     updatePartCount();
     updateSelection();
   });
-  selectedId = added.id;
+  selectedId = chosenId = added.id;
   updatePartCount();
   updateSelection();
   if (voiceColorIn(transcript)) setPartsColor([added], voiceColorIn(transcript));

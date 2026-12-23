@@ -7,6 +7,7 @@ of a few merged meshes, the triangle lists are rewritten.
 
 from __future__ import annotations
 
+import io
 import json
 import math
 import re
@@ -423,23 +424,103 @@ def render_parts(units: list[Unit], targets: list[int], folder: Path) -> list[di
     return sheets
 
 
-def modern_materials(scene: dict) -> None:
+def picture(scene: dict, blob: bytearray, texture: dict) -> Image.Image | None:
+    """The picture of a texture that lies inside the file."""
+    try:
+        view = scene["bufferViews"][scene["images"][scene["textures"][texture["index"]]["source"]]["bufferView"]]
+        start = view.get("byteOffset", 0)
+        return Image.open(io.BytesIO(bytes(blob[start:start + view["byteLength"]]))).convert("RGBA")
+    except (KeyError, IndexError, OSError, ValueError):
+        return None
+
+
+def new_texture(scene: dict, blob: bytearray, image: Image.Image, like: dict) -> dict:
+    """Store a picture and use it the way another texture is used."""
+    data = io.BytesIO()
+    if image.mode == "RGBA":
+        image.save(data, "PNG")
+    else:
+        image.save(data, "JPEG", quality=92)
+    view = append(scene, blob, data.getvalue(), 0)
+    del scene["bufferViews"][view]["target"]
+    scene["images"].append({"bufferView": view, "mimeType": "image/png" if image.mode == "RGBA" else "image/jpeg"})
+    scene["textures"].append({**scene["textures"][like["index"]], "source": len(scene["images"]) - 1})
+    return {**like, "index": len(scene["textures"]) - 1}
+
+
+def from_shine(scene: dict, blob: bytearray, old: dict) -> dict:
+    """The new kind of material from an old one that has a picture of its shine. Polished places stay polished and metal stays metal."""
+    shine = picture(scene, blob, old["specularGlossinessTexture"])
+    if shine is None:
+        return {}
+    shine.thumbnail((2048, 2048))
+    values = np.asarray(shine, np.float32) / 255
+    specular = values[..., :3] ** 2.2 * np.array(old.get("specularFactor", [1, 1, 1])[:3], np.float32)
+    gloss = values[..., 3] * old.get("glossinessFactor", 1.0)
+    metal = np.clip((specular.max(axis=2) - 0.12) / 0.3, 0, 1)
+    rough = Image.fromarray(np.dstack([np.full_like(gloss, 255), np.clip(1 - gloss, 0.04, 1) * 255, metal * 255]).astype(np.uint8), "RGB")
+    result = {"metallicFactor": 1.0, "roughnessFactor": 1.0, "metallicRoughnessTexture": new_texture(scene, blob, rough, old["specularGlossinessTexture"])}
+    if metal.mean() > 0.02:  # the old kind keeps the colour of metal in its shine, and the new kind keeps it in the colour
+        diffuse = picture(scene, blob, old["diffuseTexture"]) if "diffuseTexture" in old else Image.new("RGBA", shine.size, (255, 255, 255, 255))
+        if diffuse is not None:
+            paint = np.asarray(diffuse.resize(shine.size), np.float32) / 255
+            factor = np.array(old.get("diffuseFactor", [1, 1, 1, 1]), np.float32)
+            colour = (paint[..., :3] ** 2.2 * factor[:3]) * (1 - metal[..., None]) + specular * metal[..., None]
+            clear = paint[..., 3].min() < 0.99
+            pixels = np.dstack([np.clip(colour, 0, 1) ** (1 / 2.2), *([paint[..., 3]] if clear else [])])
+            result["baseColorTexture"] = new_texture(scene, blob, Image.fromarray((pixels * 255).astype(np.uint8)), old.get("diffuseTexture") or old["specularGlossinessTexture"])
+            result["baseColorFactor"] = [1, 1, 1, float(factor[3])]
+    return result
+
+
+def modern_materials(scene: dict, blob: bytearray) -> None:
     """three.js no longer reads the old specular-glossiness material type, so convert it."""
+    done: dict[str, dict] = {}
     for material in scene.get("materials", []):
         old = material.get("extensions", {}).pop("KHR_materials_pbrSpecularGlossiness", None)
-        if old and "pbrMetallicRoughness" not in material:
-            strongest = max(old.get("specularFactor", [0.04])[:3])
-            material["pbrMetallicRoughness"] = {
-                "baseColorFactor": old.get("diffuseFactor", [1, 1, 1, 1]), "metallicFactor": 0.0 if strongest < 0.4 or "diffuseTexture" in old else 0.8, "roughnessFactor": max(0.08, 1 - old.get("glossinessFactor", 0.5) * 0.8),
-                **({"baseColorTexture": old["diffuseTexture"]} if "diffuseTexture" in old else {}),
-            }
+        if old:
+            strongest = max(old.get("specularFactor", [1, 1, 1])[:3])
+            shiny = {}
+            if "specularGlossinessTexture" in old:
+                key = json.dumps(old, sort_keys=True)
+                shiny = done[key] = done.get(key) or from_shine(scene, blob, old)
+            if shiny or "pbrMetallicRoughness" not in material:
+                material["pbrMetallicRoughness"] = {
+                    "baseColorFactor": old.get("diffuseFactor", [1, 1, 1, 1]), "metallicFactor": 0.0 if strongest < 0.4 or "diffuseTexture" in old else 0.8, "roughnessFactor": max(0.08, 1 - old.get("glossinessFactor", 0.5) * 0.8),
+                    **({"baseColorTexture": old["diffuseTexture"]} if "diffuseTexture" in old else {}), **shiny,
+                }
         if not material.get("extensions"):
             material.pop("extensions", None)
+        named_finish(material)
     for key in ("extensionsUsed", "extensionsRequired"):
         kept = [name for name in scene.get(key, []) if name != "KHR_materials_pbrSpecularGlossiness"]
         scene.pop(key, None)
         if kept:
             scene[key] = kept
+
+
+GLASS = re.compile(r"\b(?:glass|windshield|windscreen|window ?glass|lens)\b", re.I)
+SHINY = re.compile(r"\b(?:chrome|gold|silver|brass|copper|bronze|steel|aluminium|aluminum|polished metal)\b", re.I)
+LIT = re.compile(r"\b(?:head ?lights?|tail ?lights?|brake ?lights?|leds?|neon|light ?bulb|filament|emissive|emission|glowing|lava|flames?)\b", re.I)
+UNLIT = re.compile(r"\b(?:holder|housing|frame|rim|case|base|off|cover|paint|plastic|rubber|wood|cloth|fabric)\b", re.I)
+
+
+def named_finish(material: dict) -> None:
+    """Many creators name a surface "chrome" or "headlight" and leave it as dull paint. Only plain surfaces without pictures are changed."""
+    name = re.sub(r"[\W_\d]+", " ", re.sub(r"(?<=[a-z])(?=[A-Z])", " ", material.get("name", "")))
+    surface = material.setdefault("pbrMetallicRoughness", {})
+    if "metallicRoughnessTexture" in surface or "baseColorTexture" in surface or "normalTexture" in material or material.get("extensions") or UNLIT.search(name):
+        return
+    colour = surface.get("baseColorFactor", [1, 1, 1, 1])
+    if LIT.search(name):
+        if not any(material.get("emissiveFactor", [0])) and max(colour[:3]) > 0.05:
+            material["emissiveFactor"] = [round(value / max(colour[:3]), 4) for value in colour[:3]]
+    elif GLASS.search(name):
+        if material.get("alphaMode", "OPAQUE") == "OPAQUE":  # not fully clear, because the inside is often left empty
+            material["alphaMode"] = "BLEND"
+            surface.update(baseColorFactor=[*colour[:3], 0.45], metallicFactor=0.0, roughnessFactor=min(surface.get("roughnessFactor", 1.0), 0.08))
+    elif SHINY.search(name) and surface.get("metallicFactor", 1.0) < 0.5:
+        surface.update(metallicFactor=1.0, roughnessFactor=min(surface.get("roughnessFactor", 1.0), 0.3))
 
 
 def write(scene: dict, blob: bytearray, units: list[Unit], names: list[str], scale: float, path: Path) -> list[dict]:
@@ -502,7 +583,7 @@ def write(scene: dict, blob: bytearray, units: list[Unit], names: list[str], sca
         scene.pop(key, None)
     if moving:
         scene["animations"] = [animation(scene, blob, motion, moving)]
-    modern_materials(scene)
+    modern_materials(scene, blob)
     compact(scene, blob)
     save(path, scene, blob)
     return report
