@@ -30,7 +30,7 @@ const RECIPES = {
 };
 // A lamp is brighter than anything it shines on, so the film step can put a glow round it. A faint tint stays as it is.
 const LAMP = `#include <emissivemap_fragment>
-          totalEmissiveRadiance *= 1. + 8. * smoothstep(.4, 1., max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b)));`;
+          totalEmissiveRadiance *= 1. + 4. * smoothstep(.4, 1., max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b)));`;
 // Glass itself is clear, but its reflections are not: they are as bright as on any other shiny thing.
 const CLEAR = (base) => `#include <opaque_fragment>
           { vec3 shine = max(outgoingLight - totalDiffuse, 0.) * min(1., diffuseColor.a / ${number(base)}); float body = diffuseColor.a, all = min(1., body + max(shine.r, max(shine.g, shine.b)));

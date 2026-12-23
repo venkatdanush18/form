@@ -48,7 +48,7 @@ void main() {
 }`;
 // Only light that is brighter than white paint in the sun spreads: lamps, screens, flames and the sparkle on polished metal.
 const TAKE = `uniform sampler2D picture; uniform vec2 pixel; varying vec2 at;
-vec3 take(vec2 p) { vec3 c = min(texture2D(picture, p).rgb, vec3(9.)); return c * smoothstep(1.5, 5., max(c.r, max(c.g, c.b))); }
+vec3 take(vec2 p) { vec3 c = min(texture2D(picture, p).rgb, vec3(9.)); return c * smoothstep(1.2, 3.4, max(c.r, max(c.g, c.b))); }
 void main() { vec3 c = take(at + pixel) + take(at - pixel) + take(at + vec2(pixel.x, -pixel.y)) + take(at + vec2(-pixel.x, pixel.y)); gl_FragColor = vec4(c * .25, 1.); }`;
 const STEPS = 5;
 const FINISH = `${DEPTH}${FOCUS}
@@ -58,7 +58,10 @@ void main() {
   float s = mix(1., texture2D(shade, at).r, shading), d = texture2D(depth, at).r;
   c = mix(c, b, blurring * smoothstep(.0, .6, d >= 1. ? 0. : soft(farness(at))));
   // Shade darkens the object, and on the clear floor it becomes a soft blue shadow.
-  c = vec4(c.rgb * mix(vec3(s), vec3(1.), .12 * s) + vec3(.010, .028, .075) * (1. - c.a) * (1. - s), c.a + (1. - c.a) * (1. - s) * .8);
+  // Light bounces between pale surfaces, so a corner in white marble or pale stone never gets as dark as one in black rubber.
+  float own = clamp(dot(c.rgb, vec3(.2126, .7152, .0722)) / max(c.a, .001), .02, .85), deep = s;
+  deep = max(deep, ((s * (2.0404 * own - .3324) - 4.7951 * own + .6417) * s + 2.7552 * own + .6903) * s);
+  c = vec4(c.rgb * mix(deep, 1., .12 * s) + vec3(.010, .028, .075) * (1. - c.a) * (1. - s), c.a + (1. - c.a) * (1. - s) * .8);
   if (c.a > .0005) {
     gl_FragColor = vec4(c.rgb / c.a, 1.);
     #include <tonemapping_fragment>
@@ -117,7 +120,7 @@ export class Cinema {
     from(this.main, 1.5); this.run('take', small[0]);
     for (let i = 1; i < STEPS; i++) { from(small[i - 1], 1); this.run('shrink', small[i]); }
     renderer.autoClear = false;
-    for (let i = STEPS - 1; i > 0; i--) { from(small[i], 1); u.tint.value.setScalar(1.15); this.run('grow', small[i - 1]); }
+    for (let i = STEPS - 1; i > 0; i--) { from(small[i], 1); u.tint.value.setScalar(1); this.run('grow', small[i - 1]); }
     renderer.autoClear = clear;
     u.lamps.value = small[0].texture;
   }

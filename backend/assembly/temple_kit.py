@@ -156,8 +156,42 @@ def _size_in(label: str, known: list[str]) -> float:
     return 0.0
 
 
-def fit(form: dict, known: list[str]) -> dict:
-    """Keep what the sources say and make the rest fit together. `notes` lists what was changed."""
+COLOURED = (  # a colour that the article names
+    ("pink", r"pink"), ("red", r"red (?:sand)?stone"), ("white", r"(?:built|made|constructed|carved|clad)\b[^.]{0,60}\bmarble|marble (?:temple|structure|building)|white (?:stone|sandstone)"),
+    ("yellow", r"(?:yellow|buff|golden|honey)[- ]?(?:coloured )?(?:sand)?stone"), ("grey", r"granite temple|gr[ae]y (?:sand)?stone|basalt|laterite|chlorite|khondalite"),
+)
+QUARRIED = (  # articles often name only the quarry, and each quarry has one kind of stone
+    ("pink", r"(?:bansi|baansi|bansi[- ]paharpur|paharpur|bharatpur)"), ("red", r"(?:karauli|agra|fatehpur sikri)"), ("yellow", r"(?:jaisalmer|dholpur|chunar|mirzapur|porbandar|dhrangadhra)"),
+    ("white", r"(?:makrana|ambaji)"), ("grey", r"kota"),
+)
+
+
+def stone_of(text: str) -> str:
+    """The colour of the building's stone as the article gives it, in words or by the quarry it came from. Empty when it says neither."""
+    for colour, words in COLOURED:
+        if re.search(rf"\b(?:{words})\b", text, re.I):
+            return colour
+    for colour, places in QUARRIED:
+        if re.search(rf"\b(?:sandstone|limestone|marble|stones?)\b[^.]{{0,50}}\b{places}\b|\b{places}\b[^.]{{0,25}}\b(?:sandstone|limestone|marble|stones?)\b", text, re.I):
+            return colour
+    return ""
+
+
+LOOK = {"type": "object", "properties": {"stone": {"type": "string", "enum": [*STONES, "painted", "unclear"]}}, "required": ["stone"]}
+
+
+def seen_stone(model: str, photo: str, ask_vision: Callable[..., dict], stopped: Callable[[], bool] = lambda: False) -> str:
+    """The colour of the stone in the article's own photo. Empty when it cannot be told."""
+    question = "This photo shows a temple. What colour is the bare stone of its walls and tower in daylight? pink = pale rose or pinkish beige. yellow = sand or golden. Ignore gold tops, flags, flowers and lamps. Say unclear at night."
+    try:
+        answer = ask_vision(model, question, [photo], LOOK, 20, stopped, 60).get("stone")
+    except (OSError, ValueError, RuntimeError, AttributeError):
+        return ""
+    return answer if answer in STONES else ""
+
+
+def fit(form: dict, known: list[str], seen: str = "") -> dict:
+    """Keep what the sources say and make the rest fit together. `notes` lists what was changed, `seen` is the colour of the stone in a photo."""
     text, notes = " ".join(known), []
     height = _number(form.get("height_m"), 4, 150)
     if not _stated("height", height, known):
@@ -262,13 +296,7 @@ def fit(form: dict, known: list[str]) -> dict:
             names = [_label(hall.get("name"), index) for index, hall in enumerate(sides)]
             for sign, label in zip((1, -1), names):
                 wings.append({"name": label, "x": sign * (host["breadth"] / 2 + size / 2 + (width - host["breadth"] - 2 * size) * 0.2), "z": host["z"], "width": size, "breadth": size, "storeys": 1, "roof": size * 0.6})
-    stone = form.get("stone") if form.get("stone") in STONES else "yellow"
-    if not re.search({"white": r"white (?:marble|stone|sandstone)|marble (?:temple|structure|building)", "grey": r"granite|gr[ae]y|basalt|laterite|chlorite|khondalite"}.get(stone, stone), text, re.I):
-        stone = "yellow"  # a colour that no source supports is a guess, and buff sandstone is the usual stone of this style
-    for colour, words in (("pink", r"pink"), ("red", r"red (?:sand)?stone"), ("white", r"(?:built|made|constructed|carved|clad)\b[^.]{0,60}\bmarble|marble (?:temple|structure|building)"), ("yellow", r"(?:yellow|buff|golden|honey)[- ]?(?:coloured )?(?:sand)?stone")):
-        if re.search(words, text, re.I):
-            stone = colour
-            break
+    stone = stone_of(text) or (seen if seen in STONES else "") or "yellow"
     return {
         "length": row, "width": width, "height": height, "plinth": plinth, "storey": storey, "steps": steps, "run": run, "floors": floors, "stone": stone, "halls": placed, "wings": wings,
         "sanctum": {"z": -row / 2 + length * 0.025 + sanctum / 2, "width": sanctum, "tower": tower}, "sourced": sourced, "notes": notes,
@@ -309,6 +337,7 @@ def recipe(name: str, plan: dict) -> dict:
             add(f"{label} floor slab{floor}", label, "Floor that people walk on.", "slab", (x, base, hall["z"]), (w, storey * 0.1, d))
             add(f"{label} pillars{floor}", label, "Carry the roof, so the hall can stay open.", "pillars", (x, base + storey * 0.1, hall["z"]), (w * 0.94, storey * 0.68, d * 0.94))
             add(f"{label} eaves{floor}", label, "Beam and sloping edge that throw rain clear of the pillars.", "eaves", (x, base + storey * 0.78, hall["z"]), (w, storey * 0.22, d))
+        add(f"{label} lamps", label, "Hang from the ceiling and light the hall.", "lamps", (x, plinth + storey * 0.52, hall["z"]), (w * 0.6, storey * 0.26, d * 0.6), "lamp")
         top = plinth + hall["storeys"] * storey
         add(f"{label} roof", label, "Stepped pyramid of stone layers, each smaller than the one below.", "roof", (x, top, hall["z"]), (w * 0.99, hall["roof"] * 0.78, d * 0.99))
         add(f"{label} finial", label, "Pot-shaped top of the roof.", "finial", (x, top + hall["roof"] * 0.77, hall["z"]), (d * 0.12, hall["roof"] * 0.23, d * 0.12), "gold")
@@ -320,6 +349,7 @@ def recipe(name: str, plan: dict) -> dict:
         add(f"Sanctum walls{floor}", "Sanctum", "Thick walls that carry the tower. The doorway faces the halls.", "walls", (0, base + storey * 0.1, sanctum["z"]), (w * 0.95, storey * 0.72, w * 0.95))
         add(f"Sanctum eaves{floor}", "Sanctum", "Moulded edge between the walls and the level above.", "eaves", (0, base + storey * 0.82, sanctum["z"]), (w, storey * 0.18, w))
     add("Shrine pedestal", "Sanctum", "Raised stone on which the deity stands. FORM shows no figure.", "slab", (0, plinth + storey * 0.1, sanctum["z"] - w * 0.12), (w * 0.2, storey * 0.16, w * 0.14), "granite")
+    add("Shrine lamp", "Sanctum", "Oil lamp that burns before the deity.", "diya", (0, plinth + storey * 0.1, sanctum["z"] + w * 0.08), (w * 0.05, storey * 0.2, w * 0.05), "lamp")
     top, tower = plinth + plan["floors"] * storey, sanctum["tower"]
     add("Main spire", "Shikhara", "Curved tower that marks the sanctum from far away.", "spire", (0, top, sanctum["z"]), (w * 0.84, tower * 0.80, w * 0.84))
     add("Half towers", "Shikhara", "Copies of the spire set against its sides, which make it look like a mountain.", "cluster", (0, top, sanctum["z"]), (w, tower * 0.56, w))

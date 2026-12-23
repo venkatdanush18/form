@@ -18,9 +18,9 @@ import trimesh
 from PIL import Image, ImageFilter
 from trimesh.visual.material import PBRMaterial
 
-from cad_builder import painted
+from cad_builder import in_file, painted
 
-STONE = {"pink": (198, 150, 124), "red": (164, 92, 70), "yellow": (206, 172, 122), "grey": (150, 146, 138), "white": (226, 222, 212), "granite": (148, 138, 130)}
+STONE = {"pink": (224, 198, 184), "red": (164, 92, 70), "yellow": (206, 172, 122), "grey": (150, 146, 138), "white": (226, 222, 212), "granite": (176, 168, 160)}
 QUARTERS = [(1, 0), (0, 1), (-1, 0), (0, -1)]
 SQUARE = [(1, -1), (1, 1), (-1, 1), (-1, -1)]
 MOULDING = [(0, 1.0), (0.10, 1.0), (0.11, 0.97), (0.2, 0.99), (0.28, 0.955), (0.42, 0.955), (0.43, 0.985), (0.52, 0.985), (0.53, 0.945), (0.8, 0.945), (0.81, 0.985), (0.9, 1.0), (1, 1.0)]
@@ -229,7 +229,7 @@ def roof(w, d, h, detail):
             for k in range(count):
                 along = (k / (count - 1) * 2 - 1) * 0.80 * half
                 out = half * (0.97 if abs(along) < 0.36 * half else 0.90)
-                solids.append(moved(bell, (c * out - s * along) * w, (s * out + c * along) * d, (tier + 0.50) / tiers * h, h / tiers * 0.95))
+                solids.append(moved(bell, (c * out - s * along) * w, (s * out + c * along) * d, (tier + 0.50) / tiers * h, h / tiers * 0.72))
     return joined(solids)
 
 
@@ -307,7 +307,19 @@ def flag(w, d, h, detail):
     return joined([pole, closed(points, faces)])
 
 
-PIECES = {shape.__name__: shape for shape in (slab, stairs, pillars, eaves, walls, roof, spire, cluster, amalaka, finial, flag)}
+def lamps(w, d, h, detail):
+    """Four hanging lamps on thin chains."""
+    size = h * 0.42
+    one = joined([loft(circle(10), [(z * size, wide) for z, wide in ((0, 0.12), (0.18, 0.75), (0.45, 1.0), (0.75, 0.7), (1.0, 0.16))], size / 2), moved(loft(circle(4), [(0, 1), (h - size, 1)], h * 0.012), 0, 0, size)])
+    return joined([moved(one, x * (w - size) / 2, y * (d - size) / 2) for x, y in SQUARE])
+
+
+def diya(w, d, h, detail):
+    """An oil lamp on a stand, with its flame."""
+    return loft(circle(16), [(z * h, wide) for z, wide in ((0, 1.0), (0.05, 0.9), (0.1, 0.25), (0.6, 0.2), (0.66, 0.8), (0.72, 0.85), (0.73, 0.28), (0.82, 0.34), (1.0, 0.02))], w / 2, d / 2)
+
+
+PIECES = {shape.__name__: shape for shape in (lamps, diya, slab, stairs, pillars, eaves, walls, roof, spire, cluster, amalaka, finial, flag)}
 
 
 def shaped(part: dict) -> trimesh.Trimesh:
@@ -325,8 +337,48 @@ def shaped(part: dict) -> trimesh.Trimesh:
     return trimesh.Trimesh(np.column_stack([points[:, 0] + x, points[:, 2] + y, z - points[:, 1]]), faces, process=False)
 
 
-def weathered(colour: tuple[int, int, int], textures: Path, size: int = 768) -> tuple[PBRMaterial, str]:
-    """Stone in one colour: the ground pattern of a real photo when it is there, a drawn one when it is not."""
+def smooth(height: np.ndarray, reach: float) -> np.ndarray:
+    """A soft copy of a picture that repeats without a seam."""
+    tall, wide = height.shape
+    around = Image.fromarray((np.tile(height, (3, 3)) * 255).clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(reach))
+    return np.asarray(around.crop((wide, tall, 2 * wide, 2 * tall)), np.float32) / 255
+
+
+def ornament(kind: str, size: int) -> np.ndarray:
+    """How high the stone stands out at every point of the picture, from 0 to 1. Every pattern repeats on all sides."""
+    across, down = np.meshgrid(np.arange(size) / size, np.arange(size) / size)
+    wave = lambda value: 0.5 - 0.5 * np.cos(2 * np.pi * value)
+    if kind == "tower":  # upright ribs cut into many low courses, with a small arch on each, as on a Nagara tower
+        rib = np.clip(wave(across * 6) * 1.7, 0, 1) * 0.65 + np.clip(wave(across * 18), 0, 1) * 0.15
+        course = np.clip(wave(down * 14) * 2.2, 0, 1)
+        u, v = across * 12 % 1 - 0.5, down * 14 % 1 - 0.62
+        arch = np.exp(-((np.hypot(u, v * 1.1) - 0.27) / 0.07) ** 2)
+        return np.clip(rib * (0.35 + 0.65 * course) + arch * 0.25 * course, 0, 1)
+    height = np.full((size, size), 0.45, np.float32)
+    band = lambda low, high: (down >= low) & (down < high)
+    # From the top: lotus petals, a row of beads, a wide field of arched niches, diamonds, and small blocks.
+    petals = band(0.02, 0.15)
+    u, v = across * 14 % 1 - 0.5, (down - 0.02) / 0.13
+    height[petals] = (0.35 + 0.6 * np.clip(1 - (np.abs(u) / (0.47 * np.sqrt(np.clip(1.02 - v, 0, 1)) + 1e-3)) ** 3, 0, 1) * (0.55 + 0.45 * np.cos(u * 5)))[petals]
+    beads = band(0.17, 0.21)
+    height[beads] = (0.3 + 0.6 * np.sqrt(np.clip(1 - (np.hypot(across * 26 % 1 - 0.5, ((down - 0.17) / 0.04 - 0.5)) / 0.5) ** 2, 0, 1)))[beads]
+    field = band(0.24, 0.70)
+    u, v = across * 5 % 1 - 0.5, (0.70 - down) / 0.46
+    inside = np.where(v < 0.62, np.abs(u) < 0.27, np.hypot(u, (v - 0.62) * 0.95) < 0.27) & (v > 0.09)
+    edge = np.where(v < 0.62, np.abs(np.abs(u) - 0.31), np.abs(np.hypot(u, (v - 0.62) * 0.95) - 0.31)) < 0.045
+    leaf = 0.34 * np.clip(1 - np.hypot(u / 0.15, (v - 0.42) / 0.27), 0, 1) ** 0.6 + 0.2 * np.exp(-((np.hypot(u, v - 0.70) - 0.06) / 0.025) ** 2)  # a small figure-like bud, no likeness
+    post = np.abs(np.abs(u) - 0.45) < 0.035
+    height[field] = np.where(inside, 0.12 + leaf, np.where(edge & (v > 0.05), 0.85, np.where(post, 0.75, 0.5)))[field]
+    rhomb = band(0.74, 0.85)
+    ring = np.abs(across * 10 % 1 - 0.5) + np.abs((down - 0.74) / 0.11 - 0.5)
+    height[rhomb] = np.where(ring < 0.16, 0.85, np.where(ring < 0.27, 0.3, np.where(ring < 0.42, 0.8, 0.35)))[rhomb]
+    dentils = band(0.89, 0.96)
+    height[dentils] = np.where(np.abs(across * 20 % 1 - 0.5) < 0.31, 0.85, 0.2)[dentils]
+    return height
+
+
+def weathered(colour: tuple[int, int, int], textures: Path, kind: str = "", size: int = 1024) -> tuple[PBRMaterial, str]:
+    """Stone in one colour, with the grain of a real photo when it is there. `kind` adds carving: "carved" for walls, pillars and beams, "tower" for spires."""
     source, folder = "", textures / "stone"
     random = np.random.default_rng(7)
 
@@ -337,49 +389,67 @@ def weathered(colour: tuple[int, int, int], textures: Path, size: int = 768) -> 
         middle = np.asarray(noise.crop((size, size, 2 * size, 2 * size)), np.float32)
         return (middle - middle.mean()) / max(1.0, 2 * middle.std())
 
-    options = {}
     if (folder / "color.jpg").is_file():
-        photo = np.asarray(Image.open(folder / "color.jpg").convert("L").resize((size, size)), np.float32)
-        grain = (photo / max(1.0, photo.mean()) - 1) * 0.7
+        photo = np.asarray(Image.open(folder / "color.jpg").convert("L").resize((size, size)), np.float32) / 255
+        # Only the fine grain of the photo is used. Its large dark patches would make clean, cut stone look dirty.
+        grain = np.clip(photo - smooth(photo, size / 40), -0.25, 0.25) * 0.28
         source = json.loads((folder / "material.json").read_text()).get("url", "") if (folder / "material.json").is_file() else ""
-        if (folder / "normal.jpg").is_file():
-            options["normalTexture"] = Image.open(folder / "normal.jpg").convert("RGB")
     else:
-        grain = cloud(4) * 0.05 + cloud(16) * 0.03 + cloud(64) * 0.05 + cloud(256) * 0.06
-    stain = cloud(8)
-    shade = 1 + grain + np.minimum(0, stain) * 0.05
-    # Courses of blocks: a dark joint every quarter of the picture, shifted by half a block on every other course.
-    rows, block_size, line = np.arange(size) % (size // 4), size // 2, max(2, size // 256)
-    shade[rows < line] *= 0.72
-    for course in range(4):
-        band = slice(course * size // 4, (course + 1) * size // 4)
-        for start in range((course % 2) * block_size // 2, size, block_size):
-            shade[band, start:start + line] *= 0.76
-            shade[band, start:start + block_size] *= 1 + float(random.uniform(-0.05, 0.05))
-    picture = np.clip(shade[..., None] * np.array(colour, np.float32), 0, 255).astype(np.uint8)
-    image = Image.fromarray(picture).filter(ImageFilter.GaussianBlur(0.6))
-    image.format = "JPEG"
-    return PBRMaterial(baseColorTexture=image, metallicFactor=0.0, roughnessFactor=0.88, **options), source
+        grain = cloud(64) * 0.02 + cloud(256) * 0.03
+    shade = 1 + grain + cloud(8) * 0.025
+    warm = cloud(4)[..., None] * np.array([0.012, 0.0, -0.016], np.float32)  # no two blocks have quite the same colour
+    if kind:
+        height = smooth(ornament(kind, size), size / 700)
+        deep = 1.7 if kind == "carved" else 2.2
+        shade *= 1 - np.clip(smooth(height, size / 70) - height, 0, 0.5) * 0.95  # less light reaches the bottom of a carving
+    else:  # courses of blocks: a fine dark joint every quarter of the picture, shifted by half a block on every other course
+        height, deep = np.full((size, size), 0.6, np.float32), 1.4
+        line = max(2, size // 340)
+        for course in range(4):
+            top = course * size // 4
+            height[top:top + line] = 0.2
+            for start in range((course % 2) * size // 4, size, size // 2):
+                height[top:top + size // 4, start:start + line] = 0.2
+                shade[top:top + size // 4, start:start + size // 2] *= 1 + float(random.uniform(-0.035, 0.035))
+        shade[height < 0.4] *= 0.8
+        height = smooth(height, 0.8)
+    height = height + grain * 0.35
+    slope_x, slope_y = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * size / 512 * deep, (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * size / 512 * deep
+    normal = np.dstack([-slope_x, slope_y, np.ones_like(height)])  # rows run down, the picture's y runs up
+    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+    relief = Image.fromarray(((normal * 0.5 + 0.5) * 255).astype(np.uint8))
+    picture = np.clip((shade[..., None] + warm) * np.array(colour, np.float32), 0, 255).astype(np.uint8)
+    image = Image.fromarray(picture)
+    image.format = relief.format = "JPEG"
+    return PBRMaterial(baseColorTexture=image, normalTexture=relief, metallicFactor=0.0, roughnessFactor=0.78), source
+
+
+CARVED = {"walls": "carved", "pillars": "carved", "eaves": "carved", "spire": "tower", "cluster": "tower"}
 
 
 def main() -> int:
     recipe_path, output, textures = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
     recipe = json.loads(recipe_path.read_text(encoding="utf-8"))
+    stone = STONE.get(recipe.get("stone"), STONE["yellow"])
     materials: dict[str, tuple[PBRMaterial, str]] = {
-        "stone": weathered(STONE.get(recipe.get("stone"), STONE["yellow"]), textures), "granite": weathered(STONE["granite"], textures),
-        "gold": (PBRMaterial(baseColorFactor=[226, 168, 62, 255], metallicFactor=1.0, roughnessFactor=0.28), ""),
-        "cloth": (PBRMaterial(baseColorFactor=[226, 96, 24, 255], metallicFactor=0.0, roughnessFactor=0.9), ""),
+        "stone": weathered(stone, textures), "stone carved": weathered(stone, textures, "carved"), "stone tower": weathered(stone, textures, "tower"), "granite": weathered(STONE["granite"], textures),
+        "lamp": (PBRMaterial(baseColorFactor=in_file((255, 214, 150), 0), emissiveFactor=[1.0, 0.62, 0.24], metallicFactor=0.0, roughnessFactor=0.5), ""),
+        "gold": (PBRMaterial(baseColorFactor=[255, 196, 92, 255], metallicFactor=1.0, roughnessFactor=0.3), ""),
+        "cloth": (PBRMaterial(baseColorFactor=in_file((236, 104, 20), 0), metallicFactor=0.0, roughnessFactor=0.9), ""),
     }
+    # One picture covers one floor of a wall, so each floor shows every band of carving once.
+    tiles = {"walls": 3.2, "spire": 4.2, "cluster": 3.2, "eaves": 2.4}
     scene, report, total = trimesh.Scene(), [], len(recipe["parts"])
     for index, part in enumerate(recipe["parts"], start=1):
         surface = shaped(part)
-        material, texture = materials[part["material"]]
+        kind = CARVED.get(part["piece"], "") if part["material"] == "stone" else ""
+        material, texture = materials[f"{part['material']} {kind}".strip()]
         low, high = surface.bounds * 1000
         report.append({
             "name": part["name"], "measured_mm": (high - low).tolist(), "center_mm": ((high + low) / 2).tolist(), "volume_mm3": float(surface.volume) * 1e9,
             "watertight": bool(surface.is_watertight), "triangles": len(surface.faces), "texture": texture, "notes": [],
         })
-        scene.add_geometry(painted(surface, material, 3.2), node_name=part["name"], geom_name=part["name"])
+        scene.add_geometry(painted(surface, material, tiles.get(part["piece"], 3.2)), node_name=part["name"], geom_name=part["name"])
         print(json.dumps({"part": part["name"], "done": index, "total": total}), flush=True)
     (output / "model.glb").write_bytes(scene.export(file_type="glb"))
     (output / "report.json").write_text(json.dumps({"parts": report}), encoding="utf-8")

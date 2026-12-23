@@ -147,6 +147,31 @@ def line_up(parts: list[dict]) -> None:
         part["positions"], part["cuts"] = places, []
 
 
+GLASS = ((0.984, 0.31, 0.557), (0.0, 0.275, -0.1125))  # the box round all the panes, and its middle, as shares of the body
+# What every car, van or cab body carries: name, words that show the plan has it already, material, role, size and place as shares of the body.
+CAR_PARTS = [
+    ("Windows", r"window|windscreen|windshield|glass", "glass", "Clear panes that keep wind and rain out.", None, None),
+    ("Headlights", r"head ?(?:light|lamp)", "glass", "Light the road ahead.", (0.2, 0.1, 0.012), (0.36, -0.19, 0.5)),
+    ("Tail lights", r"(?:tail|rear|brake) ?(?:light|lamp)", "glass", "Show drivers behind where the car is and when it brakes.", (0.16, 0.12, 0.012), (0.37, -0.06, -0.5)),
+]
+
+
+def _fitted_out(body: dict, taken: set[str]) -> list[dict]:
+    made = []
+    for name, known, material, role, share, spot in CAR_PARTS:
+        if any(re.search(known, other) for other in taken):
+            continue
+        extra = {**body, "name": _free(name, taken), "material": material, "colour": "natural", "role": role, "target": body["name"], "evidence": [], "sourced_dimensions": [], "cuts": [], "bore": None, "hollow": None, "count": 1, "pattern": "single"}
+        centre = body["positions"][0]
+        if share is None:
+            extra |= {"shape": "carglass", "body": list(body["size"]), "size": [size * part for size, part in zip(body["size"], GLASS[0])], "positions": [[at + size * part for at, size, part in zip(centre, body["size"], GLASS[1])]]}
+        else:
+            extra |= {"shape": "box", "size": [size * part for size, part in zip(body["size"], share)], "count": 2, "pattern": "mirror"}
+            extra["positions"] = [[at + side * size * part if index == 0 else at + size * part for index, (at, size, part) in enumerate(zip(centre, body["size"], spot))] for side in (1, -1)]
+        made.append(extra)
+    return made
+
+
 def detailed(parts: list[dict]) -> list[dict]:
     """The same plan with real machine parts. Call it once every part has its size and position."""
     taken, made = {part["name"].casefold() for part in parts}, []
@@ -174,6 +199,9 @@ def detailed(parts: list[dict]) -> list[dict]:
                 {**part, "name": _free(f"{name} (bars and end rings)", taken), "shape": "rotorcage", "material": "aluminium", "size": _resized(part, 1, 0.985), "detail": bars, "target": name, "evidence": [], "sourced_dimensions": [], "cuts": part["cuts"],
                  "role": "Metal bars joined by a ring at each end. The current induced in them turns the rotor."},
             ]
+            continue
+        if part["shape"] == "carbody":
+            made += [part, *_fitted_out(part, taken)]
             continue
         for pattern, shapes, shape in RULES:
             if part["shape"] in shapes and pattern.search(name) and not (part.get("hollow") and shape != "bearing"):
