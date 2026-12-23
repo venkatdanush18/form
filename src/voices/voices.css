@@ -7,3 +7,11 @@
 .voice-choice-list button:focus-visible { outline: 2px solid #2f86ff; outline-offset: 2px; }
 .voice-choice-list button:disabled { opacity: .5; cursor: default; }
 .voice-choice-note { margin: 8px 11px 0; font-size: 12px; line-height: 1.4; opacity: .85; }
+.voice-words { position: absolute; z-index: 40; left: 50%; bottom: 26px; width: min(640px, calc(100% - 40px)); max-height: 34vh; overflow: auto; padding: 14px 20px; transform: translateX(-50%); border: 1px solid rgb(255 255 255 / .25); border-radius: 18px; background: rgb(8 24 58 / .93); color: #f3f8ff; text-align: center; }
+.voice-words p { margin: 0; font-size: 15px; line-height: 1.5; }
+.voice-words .voice-words-why { margin-bottom: 4px; font-size: 13px; font-weight: 650; color: #a9d3ff; }
+.voice-words button { margin-top: 10px; min-height: 36px; padding: 0 16px; border: 0; border-radius: 99px; background: #1463e0; color: #fff; font: inherit; font-size: 14px; cursor: pointer; }
+/* The lesson already shows the words, so only the reason is needed, beside it. */
+.experience:has(.how-panel:not(.hidden)):not(.is-story) .voice-words { left: 28px; bottom: 28px; width: min(330px, calc(100% - 56px)); transform: none; }
+.experience:has(.how-panel:not(.hidden)):not(.is-story) .voice-words-text { display: none; }
+@media (max-width: 760px) { .voice-words { bottom: 84px; } }

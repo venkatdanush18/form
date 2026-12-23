@@ -171,7 +171,7 @@ Human anatomy comes from BodyParts3D reference meshes, so its organs, bones, and
 
 ## Parts, Q&A, and exports
 
-Use **Parts** to search the model inventory and focus a component. X-ray and explode views help inspect the assembly. In a part card, **Ask about this part** listens for a spoken question, sends its text and current study notes to the local Ollama model, shows source links, and reads the answer aloud with Gemini natural speech. If that service is unavailable, the app uses the best matching voice installed in the browser.
+Use **Parts** to search the model inventory and focus a component. X-ray and explode views help inspect the assembly. In a part card, **Ask about this part** listens for a spoken question, sends its text and current study notes to the local Ollama model, shows source links, and reads the answer aloud in the voice you chose. FORM never changes to another voice: if yours cannot speak, the words are shown instead.
 
 Open **More** for:
 

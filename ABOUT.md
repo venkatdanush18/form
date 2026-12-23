@@ -59,7 +59,7 @@ FORM was made by **Venkat Danush Akula** ([@venkatdanush18](https://github.com/v
 | Local AI, installed separately | [Ollama](https://ollama.com) with Llama 3 and Qwen3-VL 8B | MIT; each model has its own licence |
 | Phone AR files and QR codes | [fflate](https://github.com/101arrowz/fflate), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | MIT |
 
-Optional and off until you set them up: Gemini for concept pictures and a natural voice, Freesound for recordings, and Hunyuan3D for turning one photo into a shape. Hunyuan3D is not part of FORM, and [its licence](https://github.com/Tencent-Hunyuan/Hunyuan3D-2/blob/main/LICENSE) does not cover the European Union, the United Kingdom or South Korea.
+Optional and off until you set them up: Gemini for concept pictures, Freesound for recordings, and Hunyuan3D for turning one photo into a shape. Hunyuan3D is not part of FORM, and [its licence](https://github.com/Tencent-Hunyuan/Hunyuan3D-2/blob/main/LICENSE) does not cover the European Union, the United Kingdom or South Korea.
 
 FORM's own code is under the [GNU GPL, version 3 or later](LICENSE).
 
