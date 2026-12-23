@@ -294,7 +294,7 @@ export function installTeacher(app, mechanism) {
     const distance = Math.min(app.controls.maxDistance, Math.max(app.controls.minDistance, size / (2 * Math.tan(THREE.MathUtils.degToRad(app.camera.fov / 2))) * 1.35 / Math.min(1, app.camera.aspect * 0.8)));
     // Leave room for the panel, at the left or, on a phone, at the bottom.
     if (stage.clientWidth < 760) { if (isOpen()) target.y -= distance * 0.16; }
-    else if (stage.clientWidth > 900) target.addScaledVector(new THREE.Vector3().crossVectors(app.camera.up, direction).normalize(), -distance * 0.1);
+    else if (stage.clientWidth > 900 && !stage.classList.contains('is-story')) target.addScaledVector(new THREE.Vector3().crossVectors(app.camera.up, direction).normalize(), -distance * 0.1);
     flight = { from: app.camera.position.clone(), to: target.clone().addScaledVector(direction, distance), look: app.controls.target.clone(), target, at: 0 };
   }
   app.controls.addEventListener('start', () => { flight = null; });
@@ -429,7 +429,7 @@ export function installTeacher(app, mechanism) {
   });
 
   return {
-    look, labels, flow, steps, subject, setLevel, level: () => level, guideStep, guideClosed, showLevels, writeLesson, openSavedLesson, describe, startSound, setInside, fly,
+    look, labels, flow, steps, subject, setLevel, level: () => level, guideStep, guideClosed, showLevels, writeLesson, openSavedLesson, describe, startSound, setInside, fly, boxOf, flying: () => !!flight,
     /** The lesson as written, for quizzes and other tools. */
     lesson: () => lesson,
     boxOf, isHeart: heart, measured: () => app.measured(),
@@ -450,7 +450,7 @@ export function installTeacher(app, mechanism) {
     },
     /** Take away everything that is not part of the model, for saving and exporting. */
     pause() { look.clear(); pass.clear(); const mesh = flow.mesh; mesh?.parent?.remove(mesh); return () => { if (mesh && flow.mesh === mesh) app.modelRoot.add(mesh); look.apply(); }; },
-    modelChanged(ready) {
+    modelChanged(ready, known) {
       anyMachine = false;
       clearTimeout(lessonTimer);
       flow.remove();
@@ -458,7 +458,7 @@ export function installTeacher(app, mechanism) {
       pass.clear();
       startedHere = false;
       subject.forget();
-      if (ready) subject.read().then(() => { showKind(); writeMotion(); if (isOpen()) app.showStep(0); });
+      if (ready) subject.read().then(() => { showKind(); known?.(); writeMotion(); if (isOpen()) app.showStep(0); });
       else showKind();
       look.forget();
       look.flowing = false;
