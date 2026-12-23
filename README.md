@@ -157,7 +157,7 @@ The object stands in a bright room with its name behind it and the tools in a ri
 
 A new person gets a guide of four short steps from **Show me how**. It also starts by itself, without the first step, when they open their first object. **Menu** then **Show me how** opens it again.
 
-FORM is staged like a film: the name appears out of light when it opens (click, press a key or choose **Skip** to go on), light gathers while an object is made, and the object then forms out of light before the room lights come up. **Film sounds** in the menu turns the quiet sound on or off. With reduced motion switched on in the system settings these scenes are left out.
+FORM is staged like a film: the name appears out of light when it opens (click, press a key or choose **Skip** to go on), something stands under a cloth with the lights low while an object is made, and when it is ready the cloth takes its shape, slides off and the lamps come on row by row. An object that opens straight away has no cloth, only the lights. Click to skip. **Film sounds** in the menu turns the quiet sound on or off. With reduced motion switched on in the system settings these scenes are left out.
 
 The code is in `src/look/`. It moves the existing buttons and panels to new places and keeps their ids. `setView('real' | 'hologram' | 'both')` in `src/main.js` is the one function that changes the view. Panels are light glass over `src/glass.css`, use each system's own font, and become solid if you turn on **Reduce transparency** (macOS) or turn off **Transparency effects** (Windows). Other features can fill these places: `#formSuggestions` under the search box, `#formTrust` and `#formWrongObject` at the top left, `#formNamePart` in the part panel and `#formStarters` on the home screen.
 

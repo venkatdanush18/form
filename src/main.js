@@ -3212,7 +3212,7 @@ function setModelReady(ready) {
     $('#footerStatus').textContent = 'Describe an object to begin';
   } else {
     updatePartCount();
-    const save = () => saveCurrentModel({ quiet: true });
+    const save = () => { if (look?.showing()) window.setTimeout(save, 400); else saveCurrentModel({ quiet: true }); };
     if ('requestIdleCallback' in window) window.requestIdleCallback(save, { timeout: 1800 });
     else window.setTimeout(save, 100);
   }
@@ -5937,7 +5937,7 @@ look = installLook({
   // Pictures for a mirror and for videos have the object in the middle.
   controls, studying: () => !$('#howPanel').classList.contains('hidden') || !$('#gestureHud').classList.contains('hidden') || xrayEnabled,
   centred: () => pepperGhostEnabled || clipRecorder?.state === 'recording',
-  light: (place) => realisticView.setPlace(place),
+  light: (place, lit = 1) => { realisticView.setPlace(place); realisticView.setLit(lit); },
 });
 installVoices({ before: $('#sidebarImportButton').previousElementSibling, say: speakVoice });
 

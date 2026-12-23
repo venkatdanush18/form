@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Hologram } from './hologram.js';
 import { Cinema } from './cinema.js';
 import { Surfaces } from './surface.js';
-import { Forming } from './scenes.js';
+import { Cover } from './cover.js';
 
 export const VIEWS = ['real', 'hologram', 'both'];
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -24,7 +24,7 @@ export class Views {
     this.calm = true; // false while a person studies parts, so that nothing they look at is out of focus
     this.film = true;
     this.quality = 0; // 0 is the full film look, 1 leaves out the focus blur, 2 and 3 are a plain picture. src/pace.js decides
-    this.forming = new Forming(scene);
+    this.cover = new Cover(scene, renderer);
 
     this.floor = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.ShadowMaterial({ color: 0x0a2550, opacity: 0.4 }));
     this.floor.rotation.x = -Math.PI / 2;
@@ -52,16 +52,13 @@ export class Views {
     for (const item of [this.floor, this.grid, this.gloss]) { item.userData.formHelper = true; item.raycast = () => {}; item.visible = false; scene.add(item); }
   }
 
-  /** Put the floor under the object. */
-  ground() {
-    const box = this.bounds();
+  /** Put the floor under the object, or under a box that is given. */
+  ground(box = this.bounds()) {
     if (box.isEmpty()) { this.radius = 0; return; }
     const size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
     this.radius = Math.max(size.x, size.y, size.z) * 1.9;
     this.centre.copy(centre);
     this.deep = size.length() / 2;
-    this.low = box.min.y - size.y * 0.01;
-    this.high = box.max.y + size.y * 0.02;
     for (const item of [this.floor, this.grid, this.gloss]) {
       item.position.set(centre.x, box.min.y - size.y * 0.004, centre.z);
       item.scale.setScalar(this.radius);
@@ -70,31 +67,34 @@ export class Views {
 
   forget() { this.hologram.forget(); this.radius = 0; }
 
-  /** The object forms out of light in the dark room, and then the chosen room lights up. */
+  /** The object is ready: the cloth slides off, if there is one, and the lights come on. */
   reveal() {
     this.ground();
-    if (this.radius && this.forming.start(this.root, this.centre, this.deep, this.renderer.getPixelRatio())) this.split = 0;
+    if (!this.radius) this.cover.end();
+    else if (this.cover.on) this.cover.uncover(this.root, this.bounds(), this.camera);
+    else if (this.view === 'real') this.cover.dim();
   }
 
   /** Is anything in the picture still changing by itself? */
-  get busy() { return this.forming.busy || this.split !== this.target() || Math.abs(this.blur - (this.calm && !still.matches ? 1 : 0)) > 0.01; }
+  get busy() { return this.cover.busy || this.split !== this.target() || Math.abs(this.blur - (this.calm && !still.matches ? 1 : 0)) > 0.01; }
 
   /** Someone wants to use FORM now. */
-  hurry() { if (this.forming.busy) { this.forming.stop(); this.hologram.rise.x = 1e9; this.split = this.target(); } }
+  hurry() { if (this.cover.showing) { this.cover.end(); this.split = this.target(); } }
 
-  target() { return this.forming.busy ? 0 : this.view === 'real' ? 1 : this.view === 'hologram' ? 0 : this.half; }
+  target() { return this.cover.on ? 1 : this.view === 'real' ? 1 : this.view === 'hologram' ? 0 : this.half; }
 
   set(view) { if (VIEWS.includes(view)) this.view = view; }
 
   render(delta) {
-    const { renderer, scene, camera, floor, grid } = this, goal = this.target();
-    this.forming.tick(delta);
-    const formed = Math.min(1, Math.max(0, (this.forming.time - 0.3) / 0.6));
-    this.hologram.rise.set(this.forming.busy ? this.low + (this.high - this.low) * formed : 1e9, this.deep * 0.12 || 1);
+    const { renderer, scene, camera, floor, grid, cover, root } = this, seen = root.visible;
+    cover.tick(delta);
+    const goal = this.target();
+    if (cover.on) this.split = 1;
+    if (cover.hides) root.visible = false;
     this.split += (goal - this.split) * (still.matches ? 1 : Math.min(1, delta * (this.view === 'real' ? 3.4 : 5)));
     if (Math.abs(goal - this.split) < 0.002) this.split = goal;
     const { split } = this, { x: width, y: height } = renderer.getSize(this.size), line = Math.round(width * split);
-    const both = line > 0 && line < width, shown = this.root.visible && this.radius > 0;
+    const both = line > 0 && line < width, shown = (seen || cover.on) && this.radius > 0;
     if (!both) renderer.setScissorTest(false);
     if (line > 0) {
       if (both) { renderer.setScissorTest(true); renderer.setScissor(0, 0, line, height); }
@@ -120,23 +120,25 @@ export class Views {
       try { renderer.render(scene, camera); } finally { this.hologram.end(); grid.visible = false; renderer.shadowMap.autoUpdate = shadows; }
     }
     if (both) renderer.setScissorTest(false);
+    root.visible = seen;
     return split;
   }
 
   /** A shiny floor. */
   reflect(strength) {
-    const { scene, renderer, root, floor, gloss, camera } = this;
+    const { scene, renderer, root, floor, gloss, camera } = this, things = this.cover.on ? [root, this.cover.mesh] : [root];
     if (camera.position.y < floor.position.y) return; // from below there is no floor to see
     const { x, y } = renderer.getDrawingBufferSize(new THREE.Vector2()), wide = Math.round(x / 3), high = Math.round(y / 3);
     if (this.mirror.width !== wide || this.mirror.height !== high) this.mirror.setSize(wide, high);
     const low = floor.position.y, shadows = renderer.shadowMap.autoUpdate, seen = floor.visible;
-    root.scale.y *= -1; root.position.y = 2 * low - root.position.y;
+    const turnOver = () => { for (const thing of things) { thing.scale.y *= -1; thing.position.y = 2 * low - thing.position.y; } };
+    turnOver();
     floor.visible = false; renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(this.mirror); renderer.render(scene, camera); renderer.setRenderTarget(null);
-    root.scale.y *= -1; root.position.y = 2 * low - root.position.y;
-    root.updateMatrixWorld(true);
+    turnOver();
+    for (const thing of things) thing.updateMatrixWorld(true);
     floor.visible = seen; renderer.shadowMap.autoUpdate = shadows;
-    gloss.material.uniforms.screen.value.set(x, y); gloss.material.uniforms.strength.value = strength; gloss.visible = true;
+    gloss.material.uniforms.screen.value.set(x, y); gloss.material.uniforms.strength.value = strength * (0.3 + 0.7 * this.cover.lit); gloss.visible = true;
   }
 
   /** The room behind the object, for pictures and videos, which are made from the canvas alone. */
