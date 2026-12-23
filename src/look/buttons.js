@@ -5,15 +5,15 @@ import * as THREE from 'three';
 
 const LOOKS = {
   light: {
-    cap: { color: 0xfdfeff, roughness: 0.22, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, emissive: 0xeaf3ff, emissiveIntensity: 0.32 }, // white glass with light behind it
-    rim: { color: 0xf4f8ff, roughness: 0.3, metalness: 1, emissive: 0xa9c8f5, emissiveIntensity: 0.3 }, slot: { color: 0xf4f8ff, roughness: 0.6, metalness: 0, emissive: 0xeaf3ff, emissiveIntensity: 0.25 }, ring: [0x2f8dff, 1.5], room: 1.25, lamp: 2.4, shade: 0.3,
+    cap: { color: 0xfbfcff, roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04 }, // white enamel
+    rim: { color: 0xe6eaf0, roughness: 0.2, metalness: 1 }, slot: { color: 0xe9eff7, roughness: 0.6, metalness: 0 }, room: 1.25, lamp: 2.6, shade: 0.62,
   },
   dark: {
-    cap: { color: 0x0e2c6c, roughness: 0.24, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04, emissive: 0x0a2a70, emissiveIntensity: 0.35 }, // deep blue glass with light behind it
-    rim: { color: 0xe6efff, roughness: 0.3, metalness: 1, emissive: 0x4d7fd0, emissiveIntensity: 0.28 }, slot: { color: 0x0a1a3c, roughness: 0.5, metalness: 0.1, emissive: 0x0a2258, emissiveIntensity: 0.4 }, plate: { color: 0x14305f, roughness: 0.4, metalness: 0.1, clearcoat: 0.6, clearcoatRoughness: 0.1 }, lamplight: 1.5, ring: [0x8fc4ff, 1.25], room: 1.6, lamp: 2.3, shade: 0.5,
+    cap: { color: 0x1b2c50, roughness: 0.32, metalness: 0.6, clearcoat: 1, clearcoatRoughness: 0.05 }, // dark blue metal
+    rim: { color: 0xd5deea, roughness: 0.2, metalness: 1 }, slot: { color: 0x070f20, roughness: 0.5, metalness: 0.2 }, room: 1.9, lamp: 2.3, shade: 0.8,
   },
 };
-const LIT = { color: 0x0052d6, roughness: 0.18, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, emissive: 0x005cf0, emissiveIntensity: 0.62 }; // blue glass with a lamp under it
+const LIT = { color: 0x0a58c8, roughness: 0.2, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, emissive: 0x0057c4, emissiveIntensity: 0.55 }; // blue glass with a lamp under it
 
 /** Fine turned lines, like metal from a lathe (round) or a brush (straight). */
 function grain(round) {
@@ -114,22 +114,20 @@ export class Buttons {
       for (const part of parts) part.geometry.dispose();
     };
 
-    const cap = metal(look.cap, null), rim = metal(look.rim, rounds), brushed = metal(look.rim, lines), slot = metal(look.slot, null), lit = metal({ ...LIT, emissiveIntensity: LIT.emissiveIntensity * (look.lamplight ?? 1) }, null), plate = metal(look.plate ?? look.cap, null);
-    const ring = new THREE.MeshBasicMaterial({ color: new THREE.Color(look.ring[0]).multiplyScalar(look.ring[1]), toneMapped: false }); // a thin ring of light round the cap
+    const cap = metal(look.cap, null), rim = metal(look.rim, rounds), brushed = metal(look.rim, lines), slot = metal(look.slot, null), lit = metal(LIT, null);
     // A round push button on the floor: a steel ring with a cap that a finger rests in.
     const push = (top, down) => [
-      turned([[1.06, 0], [1.06, 0.1, 0.03], [0.97, 0.3, 0.06], [0.87, 0.31, 0.04], [0.85, 0.2, 0.02], [0.85, 0]], rim),
-      turned([[0.86, 0], [0.86, 0.27, 0.02], [0.76, 0.27, 0.02], [0.76, 0]], ring),
+      turned([[1.06, 0], [1.06, 0.1, 0.03], [0.97, 0.3, 0.06], [0.85, 0.31, 0.05], [0.8, 0.12, 0.02], [0.8, 0]], rim),
       turned([[0.77, 0], [0.77, 0.36 - down, 0.1], [0.45, 0.5 - down, 0.32], [0, 0.52 - down]], top),
     ];
     const floor = { width: 150, height: 150, tilt: Math.asin(0.79), view: 1.5 };
     // Seen from the front: a round button, a long one, and a slot to write in.
     const knob = (top) => {
-      const parts = [turned([[1, 0], [0.96, 0.17, 0.07], [0.88, 0.18, 0.05], [0.85, 0]], rim), turned([[0.87, 0], [0.87, 0.13, 0.02], [0.76, 0.13, 0.02], [0.76, 0]], ring), turned([[0.79, 0], [0.79, 0.16, 0.1], [0.45, 0.36, 0.34], [0, 0.4]], top)];
+      const parts = [turned([[1, 0], [0.96, 0.17, 0.07], [0.87, 0.18, 0.05], [0.82, 0]], rim), turned([[0.8, 0], [0.79, 0.16, 0.1], [0.45, 0.36, 0.34], [0, 0.4]], top)];
       for (const part of parts) part.rotation.x = Math.PI / 2;
       return parts;
     };
-    const long = (top) => [bar(6, 2, 0.05, 0.12, 0, brushed), bar(5.74, 1.74, 0.02, 0.03, 0.26, ring), bar(5.66, 1.66, 0.02, 0.5, 0.12, top, 0.26)];
+    const long = (top) => [bar(6, 2, 0.05, 0.12, 0, brushed), bar(5.68, 1.68, 0.02, 0.56, 0.1, top, 0.26)];
     const flat = { width: 180, height: 60, view: 1 }, small = { width: 60, height: 60, view: 1 };
     try {
       await shot('disc', push(cap, 0), floor);
@@ -139,11 +137,11 @@ export class Buttons {
       await shot('round-on', knob(lit), small);
       await shot('long', long(cap), flat);
       await shot('long-on', long(lit), flat);
-      await shot('plate', [bar(6, 2, 0.02, 0.3, 0, plate, 0.14)], flat);
+      await shot('plate', [bar(6, 2, 0.02, 0.3, 0, cap, 0.14)], flat);
       await shot('plate-on', [bar(6, 2, 0.02, 0.3, 0, lit, 0.14)], flat);
       await shot('slot', [bar(6, 2, 0.24, 0.1, 0, brushed), bar(5.74, 1.74, 0.02, 0.02, 0.33, slot)], flat);
     } finally {
-      for (const item of [cap, rim, brushed, slot, lit, plate, ring, rounds, lines]) item.dispose();
+      for (const item of [cap, rim, brushed, slot, lit, rounds, lines]) item.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     }
