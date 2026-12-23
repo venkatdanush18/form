@@ -14,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import anatomy, blueprints, checker, gentle, kinds, layout, planner, realmodels
+from . import anatomy, blueprints, checker, gentle, kinds, layout, planner, realmodels, starters
 from .research import collect, format_length, stem, terms
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -76,6 +76,8 @@ def ready() -> tuple[bool, str]:
 
 def start(name: str, description: str, images: list[bytes], model: str, style: str = "schematic", choice: int = 0, pick: str = "") -> Job:
     """`style` is "real" for an artist-made model, or "schematic" for CAD parts with internals."""
+    if style == "real" and not (choice or pick):
+        pick = approved(name)
     request = [name.strip().casefold(), description.strip(), [hashlib.sha256(item).hexdigest() for item in images]]
     label = lambda *start: hashlib.sha256(json.dumps([*start, *request]).encode()).hexdigest()[:20]
     digest = label(REVISION + anatomy.revision(name), model, style, choice, *([pick + realmodels.checked_mark(pick)] if pick else []))
@@ -356,10 +358,12 @@ def _offer(job: Job, work: Path) -> dict:
     """The best matches with their pictures, for the person to tap the right one."""
     if anatomy.select(job.name) or not realmodels.ready():
         return {"skip": True, "options": []}
+    memory = remembered(job.name)
+    if ready_made := approved(job.name):
+        return {"skip": True, "pick": ready_made, "options": []}
     job.report(1, 4, "Searching 723,000 open 3D models")
     research = collect(job.name, job.description)
     found, closest = _find(job, work, *next(((document.title, document.text) for document in research.documents if document.url), ("", "")))
-    memory = remembered(job.name)
     found = _with_memory(found, memory)
     likeness = lambda item: -((item.get("looks") or {}).get("alike") or (item.get("looks") or {}).get("typed") or 0)
     shown = found[:6] or sorted({item["uid"]: item for item in job.near}.values(), key=likeness)[:4]
@@ -375,6 +379,12 @@ def _offer(job: Job, work: Path) -> dict:
         "sure": bool(found) and not closest and (found[0]["uid"] == memory.get("picked") or realmodels.certain(found[0])),
         "options": [{"uid": item["uid"], "name": item["name"][:80], "author": item["author"], "picture": picture(item), "wrong": item["uid"] in memory.get("wrong", [])} for item in shown],
     }
+
+
+def approved(name: str) -> str:
+    """The model a person approved for this name, unless the student chose another one or called it wrong."""
+    model, memory = starters.approved(name), remembered(name)
+    return model if model not in memory.get("wrong", []) and memory.get("picked", "") in ("", model) else ""
 
 
 def _with_memory(found: list[dict], memory: dict) -> list[dict]:

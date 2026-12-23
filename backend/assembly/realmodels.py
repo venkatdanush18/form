@@ -53,7 +53,10 @@ SCANNED = re.compile(r"photogrammetr|photoscan|3d-?scan|realitycapture|metashape
 
 
 # "T-Rex Dinosaur Skull Relief" is one piece or a picture of a t rex, not the animal.
-PIECE = {"skull", "relief", "bust", "tooth", "claw", "footprint", "bone", "fossil", "emblem", "badge", "sign", "mask", "costume", "keychain", "keyring", "sticker", "poster", "stamp", "coin", "medal", "ornament", "holder", "stand", "case", "charger", "replica"}
+PIECE = {"skull", "head", "skeleton", "statue", "sculpture", "figurine", "relief", "bust", "tooth", "claw", "footprint", "bone", "fossil", "emblem", "badge", "sign", "mask", "costume", "keychain", "keyring", "sticker", "poster", "stamp", "coin", "medal", "ornament", "holder", "stand", "case", "charger", "replica"}
+
+
+IMAGE_OF = re.compile(r"\b(statues?|sculptures?|sculpted by|scul?ptor|figurines?|bas-relief|bronze by|skeleton|skulptur|escultura|statua|скульптура)\b", re.IGNORECASE)
 
 
 # Too general to stand in for a named object: a "device" is not a pacemaker.
@@ -123,7 +126,7 @@ def _search(name: str, limit: int, fewest: int, most: int) -> list[dict]:
     query = words(name)
     if not query or not ready():
         return []
-    fields = "models.uid, models.shard, models.name, models.tags, models.lvis, models.license, models.author, models.url, models.faces, models.likes, models.animations, models.thumb, models.picked"
+    fields = "models.uid, models.shard, models.name, models.tags, models.lvis, models.license, models.author, models.url, models.faces, models.likes, models.animations, models.thumb, models.picked, substr(models.description, 1, 200) AS about"
     database = sqlite3.connect(f"{INDEX.as_uri()}?mode=ro", uri=True)
     database.row_factory = sqlite3.Row
     try:
@@ -139,6 +142,8 @@ def _search(name: str, limit: int, fewest: int, most: int) -> list[dict]:
         item["name"] = re.sub(r"\s*\(?\?{2,}\)?", "", item["name"]).strip() or name
     for item in unique:
         item["score"] = relevance(query, item["name"], item["tags"], item["lvis"]) + 0.32 * math.log1p(item["likes"]) + (0.5 if item["picked"] else 0) + min(0.8, item["faces"] / 150_000)
+    for item in unique:  # "Lion", with a text about its sculptor, is a statue
+        item["score"] -= 2 if IMAGE_OF.search(item["about"] or "") and not IMAGE_OF.search(name) else 0
     if sum(item["lvis"].split("_(")[0].replace("_", " ") == " ".join(map(singular, query)) for item in unique) >= 12:
         for item in unique:
             item["score"] -= 0 if item["lvis"] or len(words(item["name"])) == len(query) else 1.5
