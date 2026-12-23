@@ -160,7 +160,7 @@ export class Labels {
         const dark = [(side ? x + wide / 2 : x - wide / 2) / width >= night, px / width >= night];
         [item.node, item.line, item.dot].forEach((node, k) => { node.classList.toggle('is-inside', !!item.inside); node.classList.toggle('is-night', dark[k ? 1 : 0]); });
         if (isGuess(part)) { item.node.textContent = `${part.name}?`; item.node.title = 'The local AI guessed this name from a picture, so it may be wrong.'; }
-        else item.node.title = item.inside ? `${part.name} is inside or behind another part. Use Inside or Explode to see it.` : part.name;
+        else item.node.title = item.inside ? `${part.name} is inside or behind another part. Use Take apart, or Inside under More, to see it.` : part.name;
         item.dot.setAttribute('cx', px);
         item.dot.setAttribute('cy', py);
       });

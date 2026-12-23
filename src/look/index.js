@@ -8,11 +8,12 @@ import { ringLayout } from './ring.js';
 import { installHome } from './home.js';
 import { installGuide } from './guide.js';
 import { installForge, playTitles } from './scenes.js';
+import { installMore } from './more.js';
 import { play, setSound, soundOn } from './score.js';
 
 const make = (html) => { const holder = document.createElement('template'); holder.innerHTML = html.trim(); return holder.content.firstElementChild; };
 const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
-const RING = ['partsButton', 'explodeButton', 'insideButton', 'labelsButton', 'howButton', 'learnButton', 'motionButton', 'voiceModeButton', 'gestureButton'];
+const RING = ['createObjectButton', 'howButton', 'learnButton', 'explodeButton'];
 const LEFT = '.parts-drawer', RIGHT = '.how-panel, .lesson-panel, .part-panel, .gesture-hud, :is(.doubt-board, .sound-board):not([hidden])';
 
 export function installLook(app) {
@@ -60,11 +61,13 @@ export function installLook(app) {
   const hand = $('gestureButton');
   hand.querySelector('.hand-icon').outerHTML = icon('M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5v-1a1.5 1.5 0 0 1 3 0V11m0-5.5a1.5 1.5 0 0 1 3 0V12m0-3.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-2.7L3.8 14a1.6 1.6 0 0 1 2.6-1.8L8 14');
   // Short names, so that they fit under a round button.
-  const short = { gestureButton: 'Hands', howButton: 'How it works' };
+  const short = { gestureButton: 'Hands', howButton: 'How it works', createObjectButton: 'Build' };
+  $('createObjectButton').title = 'Build another object';
+  $('createObjectButton').querySelector('svg').outerHTML = icon('M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9');
   for (const [id, name] of Object.entries(short)) $(id).querySelector('span').textContent = name;
   const extras = make('<div class="look-extras"></div>');
   stage.append(extras);
-  extras.append($('explainerVideoButton'), document.querySelector('.control-more'));
+  extras.append(...['partsButton', 'insideButton', 'labelsButton', 'motionButton', 'voiceModeButton', 'gestureButton'].map($), $('explainerVideoButton'), document.querySelector('.control-more'));
   // Buttons that do not help yet stay out of sight. Remove a line here when its feature works.
   $('explainerVideoButton').hidden = true; // the narration it needs times out; the new video maker replaces it
   $('generateReferenceImageButton').hidden = true; // uses a paid image service, and FORM should cost nothing
@@ -263,6 +266,8 @@ export function installLook(app) {
   requestAnimationFrame(() => { if (!open) playTitles(stage); });
 
   return {
+    /** Called when every feature has made its button. */
+    tidy: () => installMore({ ring, extras }),
     /** A panel on the right was opened or closed. */
     refit: () => requestAnimationFrame(place),
     setView, view: () => views.view, paint: (...rest) => views.paint(...rest), home,

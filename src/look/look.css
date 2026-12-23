@@ -40,7 +40,7 @@
 .look .topbar .brand { display: flex; color: #fff; font-size: 19px; font-weight: 700; letter-spacing: .02em; }
 .look .topbar .brand-symbol { width: 36px; height: 36px; }
 .look .top-actions { margin-left: auto; }
-.look #createObjectButton, .look #importModelButton { display: none; }
+.look #importModelButton { display: none; }
 .look-round, .look .top-button.icon-only { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #fff; color: var(--deep); box-shadow: 0 8px 22px #04153a33; cursor: pointer; }
 .look-round:hover, .look .top-button.icon-only:hover { background: #e6f0ff; color: var(--deep); }
 .look-round svg, .look-search svg, .look-disc svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -253,3 +253,21 @@
 .look .gesture-camera-side .gesture-note { display: none; }
 .look .gesture-camera-side .camera-backdrop:not(.hidden) { right: 28px; bottom: 66px; width: 230px; }
 .pepper-ghost .look-line { display: none; } /* the mirror shows one picture, so there is nothing to divide */
+
+/* More: everything besides the four big buttons, in one sheet with groups */
+.look .more-controls { width: min(620px, calc(100vw - 24px)); max-height: calc(100vh - 190px); padding: 20px 22px; gap: 14px; }
+.look .more-controls.hidden { display: none; }
+.look .more-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 4px 6px; }
+.look .more-group:not(:has(> :not(h3, [hidden], .hidden))) { display: none; }
+.look .more-group h3 { grid-column: 1 / -1; margin: 0 0 2px 12px; font-size: 15px; font-weight: 700; }
+.look .more-controls .control-button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; height: 42px; min-height: 42px; padding: 0 12px; border: 0; border-radius: 14px; background: none; box-shadow: none; color: var(--ink); font-size: 14.5px; font-weight: 600; }
+.look .more-controls .control-button[hidden] { display: none; }
+.look .more-controls .control-button:hover:not(:disabled) { background: #dfecff; color: var(--deep); }
+.look .more-controls .control-button svg { flex: 0 0 19px; width: 19px; height: 19px; color: var(--deep); }
+.look .more-controls .control-button.active svg { color: #fff; }
+.look .more-controls .control-button > span { position: static; width: auto; height: auto; clip-path: none; }
+.look .more-controls kbd { display: none; }
+.look .look-extras > .control-more > .control-button { height: 48px; padding: 0 22px; font-size: 15.5px; }
+.look #moreControlsButton.has-on::after { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--blue); }
+@media (max-width: 900px) { .look .more-group { grid-template-columns: 1fr 1fr; } }
+.look .more-controls .sound-volume-control { padding: 0 12px; font-size: 13.5px; }

@@ -1387,7 +1387,7 @@ function clearForNewGeneratedModel() {
   pepperCanvas.classList.add('hidden');
   $('#xrayButton').classList.remove('active');
   $('#explodeButton').classList.remove('active');
-  $('#explodeButton span').textContent = 'Explode';
+  $('#explodeButton span').textContent = 'Take apart';
 }
 
 function generateLocalObject(prompt, requestedName = '') {
@@ -3198,7 +3198,7 @@ function setModelReady(ready) {
   $('#sidebarGestureButton').disabled = !ready;
   for (const id of ['gestureButton', 'explodeButton', 'hologramButton', 'motionButton', 'xrayButton', 'soundButton', 'openSoundSearchButton', 'customSoundButton', 'moreControlsButton', 'partsButton', 'pepperGhostButton', 'qualityButton', 'saveModelButton', 'exportGlbButton', 'exportStepButton', 'exportManifestButton', 'exportResearchSheetButton', 'screenshotButton', 'recordClipButton', 'explainerVideoButton']) $( '#' + id).disabled = !ready;
   $('#explodeButton').disabled = !ready || components.length < 2;
-  $('#explodeButton').title = components.length < 2 ? 'Explode is unavailable because this model has one part.' : 'Separate model parts for inspection';
+  $('#explodeButton').title = components.length < 2 ? 'This model has only one part, so it cannot be taken apart.' : 'Move the parts away from each other (E)';
   if (!ready) {
     $('#partCount').textContent = 'NO MODEL';
     $('#sceneStatus').classList.add('is-imported');
@@ -3404,7 +3404,7 @@ function setExploded(next) {
   if (projectAwaitingModel) return;
   if (next === exploded) return;
   if (next && components.length < 2) {
-    showToast('Explode needs at least two model parts.', true);
+    showToast('This model has only one part.', true);
     return;
   }
   exploded = next;
@@ -3417,7 +3417,7 @@ function setExploded(next) {
     place(explosionAmount);
   }
   $('#explodeButton').classList.toggle('active', exploded);
-  $('#explodeButton span').textContent = exploded ? 'Assemble' : 'Explode';
+  $('#explodeButton span').textContent = exploded ? 'Put together' : 'Take apart';
   updateStatus(exploded ? 'Assembly exploded' : 'Model ready', exploded ? 'Parts separated for inspection' : 'Ready to explore');
   playActionCue(exploded ? 'open' : 'lock');
 }
@@ -3890,7 +3890,7 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
     exploded = false;
     explosionAmount = 0;
     $('#explodeButton').classList.remove('active');
-    $('#explodeButton span').textContent = 'Explode';
+    $('#explodeButton span').textContent = 'Take apart';
     setModelReady(true);
     setMotion(false); // a model opened over a running one starts from rest
     $('#emptyProject').classList.add('hidden');
@@ -5628,7 +5628,7 @@ function resetExperience() {
   setXray(false);
   setMotion(false);
   $('#explodeButton').classList.remove('active');
-  $('#explodeButton span').textContent = 'Explode';
+  $('#explodeButton span').textContent = 'Take apart';
   selectedId = components[0]?.id || 'full-engine';
   $('#partsDrawer').classList.add('hidden');
   $('#partSearchInput').value = '';
@@ -5991,7 +5991,7 @@ whatIf = installWhatIf({
 for (const id of ['#howButton', '#learnButton', '#sidebarGuideButton', '#sidebarLearningButton', '#partsButton']) $(id)?.addEventListener('click', () => { doubts.hide(); soundBoard.hide(); whatIf.hide(); }, true);
 // Saving, sharing and exporting always use the model as it was made.
 $('#moreControlsButton').addEventListener('click', () => whatIf.hide(), true);
-document.querySelector('.look-extras')?.prepend($('#soundButton')); // sound is used too often to hide in More
+look.tidy();
 
 projectInfo = null;
 projectAnalysis = null;
