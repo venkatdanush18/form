@@ -86,10 +86,11 @@ def detailed(parts: list[dict]) -> list[dict]:
                 made += [core, {**copper, **extra, "name": _free(f"{name} windings", taken), "role": "Copper coils around the steel teeth. Current in them makes the magnetic field.", "target": name}]
             continue
         if motor and TURNING.search(name) and part["shape"] in {"finned", "cylinder", "windings"}:
+            # The words in brackets are left out when FORM decides what turns, so these bars turn with their rotor.
             bars = max(12, min(2 * int(part.get("detail") or 10), 32))
             made += [
                 {**part, "shape": "rotorcore", "material": "steel", "size": _resized(part, 0.84, 1), "detail": bars},
-                {**part, "name": _free(f"{name} bars and end rings", taken), "shape": "rotorcage", "material": "aluminium", "size": _resized(part, 1, 0.985), "detail": bars, "target": name, "evidence": [], "sourced_dimensions": [], "cuts": part["cuts"],
+                {**part, "name": _free(f"{name} (bars and end rings)", taken), "shape": "rotorcage", "material": "aluminium", "size": _resized(part, 1, 0.985), "detail": bars, "target": name, "evidence": [], "sourced_dimensions": [], "cuts": part["cuts"],
                  "role": "Metal bars joined by a ring at each end. The current induced in them turns the rotor."},
             ]
             continue

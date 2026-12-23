@@ -73,7 +73,7 @@ def named_halls(text: str) -> list[str]:
         listed = found if len(found) > max(1, len(listed)) else listed
     if listed:
         return [f"{name} mandapa" for name in listed[:5]]
-    if placed and re.search(r"(?<![\w-])mandapa\b(?=\s*(?:,|and\b|\())", text, re.I):
+    if placed and re.search(r"(?:[,:(]|\band|\bthe|\bof)\s+mandapa\b(?=\s*(?:,|and\b|\())", text, re.I):
         placed.append((3, "Mandapa"))
     return [label for _, label in sorted(placed)][:4]
 
@@ -115,8 +115,8 @@ def _number(value: object, low: float, high: float) -> float:
 
 LENGTH = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*-?\s*(m|metres?|meters?|ft|feet|foot)\b", re.I)
 ABOUT = {"height": r"\b(?:tall|high|height|rises?|soars?)\b", "length": r"\b(?:long|length)\b", "width": r"\b(?:wide|width|breadth|broad)\b", "plinth": r"\b(?:plinth|platform|base|terrace|jagati)\b", "storey": r"\b(?:storeys?|stor(?:y|ies)|floors?)\b"}
-WHOLE = re.compile(r"\b(?:temple|tower|shikhara|spire|structure|deula|vimana|building|mandir)\b", re.I)
-OTHERS = re.compile(r"\b(?:wall|gate|gateway|idol|statue|lamp|flag|pillar|column|hall|roof|plinth|platform|hill|sea level|each floor|door)\b", re.I)
+WHOLE = re.compile(r"\b(?:temple|tower|shikhara|spire|structure|deula?|vimana|building|mandir)\b", re.I)
+OTHERS = re.compile(r"\b(?:wall|gate|gateway|idol|statue|lamp|flag|chariot|ratha|stylobate|socle|pillar|column|hall|roof|plinth|platform|hill|sea level|each floor|door)\b", re.I)
 
 
 def _lengths(text: str) -> list[float]:
@@ -134,7 +134,9 @@ def _height_in(known: list[str]) -> float:
         for match in LENGTH.finditer(fact):
             before, after = fact[:match.start()], fact[match.end():match.end() + 45]
             subject = list(WHOLE.finditer(before[-90:] + " " + after))
-            if subject and not OTHERS.search(before[-60:]) and (re.match(r"[\s()\d.,a-z]{0,18}\b(?:tall|high|in height)\b", after, re.I) or re.search(r"\bheight (?:of|is)\s+(?:about |around |approximately )?$", before, re.I)):
+            if not 4 <= _lengths(match.group(0))[0] <= 150:
+                continue
+            if subject and not OTHERS.search(before[-60:]) and (re.match(r"[\s()\d.,a-z]{0,18}\b(?:tall|high|in height)\b", after, re.I) or re.search(r"\bheight (?:of|is)\s+(?:about |around |approximately )?$|\brises? (?:to |about )?$", before, re.I)):
                 return _lengths(match.group(0))[0]
     return 0.0
 
@@ -143,14 +145,14 @@ def _size_in(label: str, known: list[str]) -> float:
     """The outside width that a sentence gives for one hall, or for the sanctum."""
     word = re.escape(label.split()[0])
     for fact in known:
-        opening = re.search(r"\bmeasur\w*", fact)
-        if opening and re.search(word, fact[:opening.start()], re.I) and re.search(r"[×x]|\bby\b", fact[opening.end():]):
+        opening = re.search(r"\bmeasur\w*|\bis\b(?=[^.]{0,30}\bsquare\b)", fact)
+        if opening and re.search(word, fact[:opening.start()], re.I) and re.search(r"[×x]|\bby\b|\bsquare\b", fact[opening.end():]):
             part = fact[opening.end():]
             if "outside" in part:
                 part = part[:part.index("outside")].split("inside")[-1]
             sizes = _lengths(part)[:4]
             if sizes:
-                return max(sizes)
+                return max(sizes[:2] if "square" in part[:40] else sizes)
     return 0.0
 
 
@@ -261,9 +263,9 @@ def fit(form: dict, known: list[str]) -> dict:
             for sign, label in zip((1, -1), names):
                 wings.append({"name": label, "x": sign * (host["breadth"] / 2 + size / 2 + (width - host["breadth"] - 2 * size) * 0.2), "z": host["z"], "width": size, "breadth": size, "storeys": 1, "roof": size * 0.6})
     stone = form.get("stone") if form.get("stone") in STONES else "yellow"
-    if not re.search({"white": r"marble|white", "grey": r"granite|gr[ae]y|basalt|laterite|chlorite|khondalite"}.get(stone, stone), text, re.I):
+    if not re.search({"white": r"white (?:marble|stone|sandstone)|marble (?:temple|structure|building)", "grey": r"granite|gr[ae]y|basalt|laterite|chlorite|khondalite"}.get(stone, stone), text, re.I):
         stone = "yellow"  # a colour that no source supports is a guess, and buff sandstone is the usual stone of this style
-    for colour, words in (("pink", r"pink"), ("red", r"red (?:sand)?stone"), ("white", r"marble"), ("yellow", r"(?:yellow|buff|golden|honey)[- ]?(?:coloured )?(?:sand)?stone")):
+    for colour, words in (("pink", r"pink"), ("red", r"red (?:sand)?stone"), ("white", r"(?:built|made|constructed|carved|clad)\b[^.]{0,60}\bmarble|marble (?:temple|structure|building)"), ("yellow", r"(?:yellow|buff|golden|honey)[- ]?(?:coloured )?(?:sand)?stone")):
         if re.search(words, text, re.I):
             stone = colour
             break

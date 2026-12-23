@@ -39,7 +39,7 @@ class Machines(unittest.TestCase):
 
     def test_a_motor_gets_a_core_coils_bars_and_bearings(self):
         found = self.shapes("electric motor")
-        for part, shape in {"Stator": "stator", "Stator windings": "coils", "Rotor": "rotorcore", "Rotor bars and end rings": "rotorcage", "Front bearing": "bearing", "Housing": "casing"}.items():
+        for part, shape in {"Stator": "stator", "Stator windings": "coils", "Rotor": "rotorcore", "Rotor (bars and end rings)": "rotorcage", "Front bearing": "bearing", "Housing": "casing"}.items():
             self.assertEqual(found.get(part), shape, part)
 
     def test_other_machines_use_the_same_rules(self):
@@ -86,6 +86,19 @@ class Temples(unittest.TestCase):
         self.assertEqual((plan["height"], plan["plinth"], plan["steps"], plan["stone"]), (30, 3, 16, "pink"))
         self.assertTrue(all(plan["sourced"][key] for key in ("height", "length", "width", "plinth", "steps")))
         self.assertAlmostEqual(plan["length"], 40, delta=4)
+
+    def test_the_height_is_the_temples_own(self):
+        for sentence, height in {
+            "The wall is 6 metres high. The central tower of the temple is 180 ft (55 m) tall.": 54.86, "Its tower rises 65 metres (214 ft) above the sanctum.": 65, "The stylobate of the temple is 3 feet high.": 0,
+            "The temple has a chariot that is 14 metres high.": 0, "The spire has a height of about 40 m.": 40,
+        }.items():
+            self.assertAlmostEqual(temple_kit._height_in(split_sentences(sentence)), height, delta=0.1, msg=sentence)
+
+    def test_a_hall_gets_the_outside_size_from_its_own_sentence(self):
+        known = ["The jagamohana (assembly hall) measures 35 ft (11 m) × 30 ft (9.1 m) from the inside, 55 ft (17 m) × 50 ft (15 m) from the outside.", "The Bhoga mandapa is 80 feet (24 m) square."]
+        self.assertAlmostEqual(temple_kit._size_in("Jagamohana", known), 17, delta=0.1)
+        self.assertAlmostEqual(temple_kit._size_in("Bhoga mandapa", known), 24.4, delta=0.1)
+        self.assertEqual(temple_kit._size_in("Nata mandira", known), 0)
 
     def test_sandstone_is_not_drawn_white(self):
         self.assertEqual(self.plan({**FORM, "stone": "white"}, ARTICLE.replace("are pink sandstone", "of the temple and all of its halls are made of sandstone blocks"))["stone"], "yellow")
