@@ -12,6 +12,7 @@ import { installSounds } from './sounds/index.js';
 import { Pace } from './pace.js';
 import { installCompare } from './compare/index.js';
 import { installWhatIf } from './whatif/index.js';
+import { installLibrary } from './library/index.js';
 import { installDoubts } from './doubts/index.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -5981,6 +5982,7 @@ comparing = installCompare({
   read: (buffer) => new Promise((resolve, reject) => new GLTFLoader().parse(buffer, '', resolve, reject)),
   opened() { setMotion(false); stopVoicePlayback(); },
 });
+installLibrary({ create(name) { $('#formSearchInput').value = name; $('#formSearch').requestSubmit(); } });
 whatIf = installWhatIf({
   opened: () => { doubts.hide(); soundBoard.hide(); if (partDetailMode) closePartView(); if (exploded) setExploded(false); stopVoicePlayback(); look?.refit(); }, closed: () => look?.refit(),
   stage: experience, components, geometryById, info: () => projectInfo, selectedPart,

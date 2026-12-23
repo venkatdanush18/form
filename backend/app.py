@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from dotenv import load_dotenv
 
 from backend.assembly import jobs as assembly_jobs
-from backend.assembly import compare, gentle, kinds, places, doubts, sounds, step_import, teacher, whatif
+from backend.assembly import compare, gentle, kinds, places, doubts, sounds, starters, step_import, teacher, whatif
 
 load_dotenv()
 
@@ -982,6 +982,12 @@ class ModelChoice(BaseModel):
     name: str = Field(min_length=1, max_length=90)
     picked: str = Field(default="", pattern="^[0-9a-f]{0,40}$")
     wrong: str = Field(default="", pattern="^[0-9a-f]{0,40}$")
+
+
+@app.get("/api/starters")
+def starter_shelf() -> list[dict]:
+    """The objects in the starter library."""
+    return starters.shelf()
 
 
 @app.post("/api/model-choice")

@@ -14,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import anatomy, blueprints, checker, gentle, kinds, layout, planner, realmodels
+from . import anatomy, blueprints, checker, gentle, kinds, layout, planner, realmodels, starters
 from .research import collect, format_length, stem, terms
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -343,10 +343,12 @@ def _offer(job: Job, work: Path) -> dict:
     """The best matches with their pictures, for the person to tap the right one."""
     if anatomy.select(job.name) or not realmodels.ready():
         return {"skip": True, "options": []}
+    memory, ready_made = remembered(job.name), starters.approved(job.name)
+    if ready_made and ready_made not in memory.get("wrong", []) and memory.get("picked", "") in ("", ready_made):
+        return {"skip": True, "pick": ready_made, "options": []}
     job.report(1, 4, "Searching 723,000 open 3D models")
     research = collect(job.name, job.description)
     found, closest = _find(job, work, *next(((document.title, document.text) for document in research.documents if document.url), ("", "")))
-    memory = remembered(job.name)
     found = _with_memory(found, memory)
     likeness = lambda item: -((item.get("looks") or {}).get("alike") or (item.get("looks") or {}).get("typed") or 0)
     shown = found[:6] or sorted({item["uid"]: item for item in job.near}.values(), key=likeness)[:4]
