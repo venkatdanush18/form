@@ -159,6 +159,9 @@ class Sense(unittest.TestCase):
         self.assertEqual(pieces.meant(answer, "Picture")["body"]["kind"], "open frame")
         self.assertEqual(pieces.meant({}, "Tricycle"), {})
 
+    def test_the_same_piece_is_not_put_twice_in_one_place(self):
+        self.assertNotIn("Lens", put("barrel tube", choice("Front glass", "lens", side="front"), choice("Lens", "lens", side="front")))
+
     def test_a_cord_leaves_at_the_back(self):
         plan = put("rounded box", choice("Power cord", "cable", side="bottom"))
         self.assertLess(plan["Power cord"]["pos"][2], plan["Body"]["pos"][2])

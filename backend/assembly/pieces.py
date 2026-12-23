@@ -308,7 +308,8 @@ def assemble(answer: dict) -> dict | None:
                 part = place(choice, parts)
             except (TypeError, ValueError, KeyError, ZeroDivisionError):
                 continue
-            if part and part["name"].casefold() not in {other["name"].casefold() for other in parts}:
+            twin = part and any(np.allclose([*part["pos"], *part["size"]], [*other["pos"], *other["size"]], atol=0.5) for other in parts)
+            if part and not twin and part["name"].casefold() not in {other["name"].casefold() for other in parts}:
                 parts.append(part)
     holes = {part["home"] for part in parts if part["inside"]}
     plan = []
