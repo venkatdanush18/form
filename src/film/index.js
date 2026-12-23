@@ -1,6 +1,6 @@
 // "Make video": a short story film about the open object, made on this computer from FORM's own animation.
 // story -> voice -> music -> pictures -> one MP4 file. Nothing is uploaded, and it can be stopped at any moment.
-import { screenplay, surpriseIn } from './script.js';
+import { aboutPlace, screenplay, surpriseIn } from './script.js';
 import { BEAT, readingTime, timeline } from './timeline.js';
 import { cuts, landings } from './shots.js';
 import { Stage } from './stage.js';
@@ -38,10 +38,11 @@ export async function storyOf(app, tell, stopped) {
   // Without a lesson, the order worked out from part names still tells something, but no line without a part.
   const steps = (told || (app.guideSteps() || []).filter((step) => step.parts?.length))
     .filter((step) => !step.timeline && !/^The article FORM read/.test(step.text)) // notes for a reader, not for a listener
+    .map((step) => (kind === 'place' ? { ...step, text: aboutPlace(step.text), simple: step.simple && aboutPlace(step.simple) } : step)).filter((step) => step.simple || step.text)
     .map((step) => ({ ...step, sure: told ? step.tour || step.written || heart || !!info.sample || !!step.source : true }));
   const rule = kind === 'machine' && !heart ? ruleFor(info.name) : null;
   const { person, figure, height } = await someone(app, kind, heart), { named, star } = mainParts(app, steps), apart = canOpen(app, kind, heart);
-  const play = screenplay({ person, title: kind === 'place' ? teacher.subject.data.name : '', named: heart ? [] : named, count: app.components.length, apart, find: (pattern) => app.components.filter((part) => pattern.test(part.name)).map((part) => part.id), name: info.name, kind, heart, moves: app.canMove(), steps, law: rule && { law: rule.law, source: rule.source }, fact: rule || heart ? null : surpriseIn(steps), sources: teacher.sources() });
+  const play = screenplay({ person, title: kind === 'place' ? placeName(teacher.subject) : '', named: heart ? [] : named, count: app.components.length, apart, find: (pattern) => app.components.filter((part) => pattern.test(part.name)).map((part) => part.id), name: info.name, kind, heart, moves: app.canMove(), steps, law: rule && { law: rule.law, source: rule.source }, fact: rule || heart ? null : surpriseIn(steps), sources: teacher.sources() });
   if (play && !heart && star.length) play.scenes[0].parts = star;
   return play && { ...play, kind, heart, figure, height, apart, person, guessed: !told };
 }
@@ -74,6 +75,11 @@ async function someone(app, kind, heart) {
     if (!figure || (organ && !figure.place)) return { person: null, figure: null };
     return { person: organ ? 'inside' : 'beside', figure, height: height || 0 };
   } catch (error) { return { person: null, figure: null }; }
+}
+
+/** The name as people say it: "the Taj Mahal", but "Hoover Dam" when its article does not begin with "The". */
+function placeName({ data }) {
+  return /^the /i.test(data.summary || '') && !/^the /i.test(data.name) ? `the ${data.name}` : data.name;
 }
 
 /** On the way from a small view to a large one. The middle moves only as fast as the view grows, so the subject stays in the picture. */
@@ -167,7 +173,7 @@ export async function film(app, { tell, progress, preview, signal, height = 1080
         dress(app, story, cut);
         const ids = cut.parts || (shot.id === 'step' || shot.id === 'hook' ? shot.parts : null);
         app.modelRoot.updateMatrixWorld(true);
-        subject = ids?.length ? stage.sphere(ids, whole.radius * (story.kind === 'place' ? 0.42 : cut.parts ? 0.08 : 0.16)) : whole;
+        subject = ids?.length ? stage.sphere(ids, whole.radius * (story.kind === 'place' ? 0.42 : cut.parts ? 0.045 : 0.16)) : whole;
         subject = { ...subject, roam: shot.id === 'step' && !shot.parts?.length && !story.heart ? ROAM[roamed++ % ROAM.length] : null, radius: Math.min(subject.radius * (shot.id === 'step' ? 1.3 : 1), whole.radius) };
       }
       const zoom = seen && shot.id === 'person' ? ease((time - shot.from - 0.7) / (shot.to - shot.from - 1.4)) : 0;

@@ -57,9 +57,16 @@ const HEART = [
   { id: 'end', say: ['Every single minute, your heart does all of that about sixty times.', 'And you never even had to ask.'] },
 ];
 
+const pieces = (text) => sentences(String(text || '').replace(/\s*\([^)]*\)/g, ''), 400).flatMap((piece) => piece.match(/.+?[.!?]+(?=\s|$)|.+$/g) || []).map((item) => item.trim());
+
+/** What an article says about the building itself. Ticket prices, visitor numbers and quoted inscriptions do not belong in its story. */
+export function aboutPlace(text) {
+  return pieces(text).filter((item) => !/["“”]|\b(ticket|pric(e|es|ing)|entr(y|ance) fees?|admission|touris[mt]s?|visitors?|foreigners?|opening hours|parking)\b/i.test(item)).join(' ');
+}
+
 /** The first sentences of a text, at most `most` of them and about `longest` letters. */
 export function brief(text, most = 2, longest = 170) {
-  const all = sentences(String(text || '').replace(/\s*\([^)]*\)/g, ''), 400).flatMap((piece) => piece.match(/.+?[.!?]+(?=\s|$)|.+$/g) || []).map((item) => item.trim());
+  const all = pieces(text);
   // Half a quotation and very long sentences are hard to follow by ear, so they are left out when there is something else.
   const easy = all.filter((item) => item.length <= 180 && (item.match(/["“”]/g) || []).length % 2 === 0);
   const kept = [];

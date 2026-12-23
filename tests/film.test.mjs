@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { brief, called, screenplay } from '../src/film/script.js';
+import { aboutPlace, brief, called, screenplay } from '../src/film/script.js';
 import { BEAT, captions, timeline } from '../src/film/timeline.js';
 import { cuts, landings } from '../src/film/shots.js';
 import { credits } from '../src/film/credits.js';
@@ -86,4 +86,8 @@ test('the heart film shows where the heart sits, only when the body is there to 
   const find = () => ['x'], ids = (person) => screenplay({ name: 'Heart', heart: true, steps: [], person, find }).scenes.map((scene) => scene.id);
   assert.ok(ids('inside').includes('person'));
   assert.ok(!ids(null).includes('person'));
+});
+
+test('a building\'s story leaves out ticket prices, visitors and inscriptions', () => {
+  assert.equal(aboutPlace('Four towers stand at the corners. A three-tier pricing system is in place, with more expensive ones for foreigners. "O Soul, thou art at rest." The dome is made of marble.'), 'Four towers stand at the corners. The dome is made of marble.');
 });
