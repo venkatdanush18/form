@@ -117,3 +117,10 @@
 .look .look-guide .look-guide-card { background: var(--sheet); }
 .look .look-guide-top { color: var(--link); }
 .look-mode svg { width: 21px; height: 21px; }
+
+/* The opening. The word FORM is white light in both modes, and nothing of the plain page shows before FORM is dressed. */
+.look .is-titles.is-titles .look-room .look-name.look-name.look-name { color: #f4f9ff; text-shadow: none; }
+body:has(.is-titles) .app-sidebar { visibility: hidden; }
+body:not(.look) { background: #020816; }
+body:not(.look) > * { visibility: hidden; animation: plain-page 0s 6s forwards; }
+@keyframes plain-page { to { visibility: visible; } }
