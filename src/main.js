@@ -3528,6 +3528,9 @@ const pace = new Pace((level, { ratio, shadows }) => {
   fitRenderer();
 });
 for (const kind of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'click', 'resize']) addEventListener(kind, () => pace.wake(performance.now()), { passive: true, capture: true });
+// The desktop app says when its setup works in a window in front of this one.
+let resting = false;
+window.formDesktop?.onRest((value) => { resting = value; document.body.classList.toggle('is-resting', value); });
 const seenFrom = new THREE.Matrix4();
 /** Also true while an eased camera is still coming to rest. */
 function cameraMoved() {
@@ -3585,7 +3588,7 @@ function animate() {
   if (filming) { lastFrame = now; return; }
   if (cameraMoved() || engineMotion || clipRecorder || throwAnimations.length || upgrades?.teaching() || look?.moving()) pace.wake(now, 400);
   // The local model shares the graphics chip, so FORM draws less while an object is being built.
-  if (!pace.due(now, { building: assemblyBuildActive })) return;
+  if (!pace.due(now, { building: assemblyBuildActive, resting })) return;
   const delta = Math.min((now - lastFrame) / 1000, 0.05);
   lastFrame = now;
   realisticView.set(true);
