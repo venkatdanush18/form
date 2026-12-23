@@ -161,7 +161,8 @@ function allowDevices() {
     if (!allowed.has(permission) || !ours(details.requestingUrl || contents.getURL())) return answer(false);
     if (mac && permission === 'media') {
       for (const [type, device] of [['video', 'camera'], ['audio', 'microphone']]) {
-        if (details.mediaTypes?.includes(type) && !await systemPreferences.askForMediaAccess(device)) return answer(false);
+        // macOS can answer "no" to a new question although access was already given, so the question is only asked when needed.
+        if (details.mediaTypes?.includes(type) && systemPreferences.getMediaAccessStatus(device) !== 'granted' && !await systemPreferences.askForMediaAccess(device)) return answer(false);
       }
     }
     answer(true);
