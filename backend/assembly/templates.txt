@@ -226,7 +226,7 @@ Wick knob|Flame|Raises or lowers the wick to change the light.|turned x|34,14,14
 Tube|Body|Holds the batteries and carries the current back.|turned z|38,38,130|aluminium black|0,28,-30|100,0 100,14 92,17 92,26 100,29 100,71 92,74 92,83 100,86 100,100 both
 Head|Head|Holds the lens and the mirror.|turned z|56,56,56|aluminium black|0,28,60|68,0 72,20 96,55 100,100 both
 Tail cap|Body|Closes the tube and presses on the batteries.|turned z|40,40,22|aluminium black|0,28,-102|90,0 100,25 100,100 top
-Batteries|Power|Push the current round the circuit.|cell z|28,28,50|steel green|0,28,-62;0,28,-8
+Batteries|Power|Push the current round the circuit.|cell z|24,24,50|steel green|0,28,-62;0,28,-8
 Spring|Power|Keeps the batteries pressed together.|coil z|22,22,16|steel|0,28,-90|n4
 Reflector|Head|Curved mirror that turns the light into a beam.|turned z|50,50,34|steel|0,28,60|16,0 56,20 84,55 100,100 both
 Bulb|Head|Turns the current into light.|turned z|10,10,16|glass|0,28,50|60,0 60,40 100,70 50,100
@@ -392,7 +392,7 @@ Hinge|Opening|The lid turns about it.|cylinder x|90,18,18|plastic black|0,418,-1
 
 # Bathtub | bath tub, bath, tub
 = A long tub with taps, a drain and an overflow.
-Tub|Tub|Holds the water. The sloped end supports the back.|lofted y|760,500,1600|ceramic white|0,330,0|0,72,76 20,84,86 85,95,97 90,100,100 100,100,100 r62 top
+Tub|Tub|Holds the water. The sloped end supports the back.|lofted y|760,500,1600|ceramic white|0,330,0|0,72,76 20,82,85 45,88,91 70,94,96 88,99,99 100,100,100 r62 top
 Feet|Tub|Carry the weight of the tub and the water.|turned y|70,110,70|brass|-240,55,560;240,55,560;-240,55,-560;240,55,-560|45,0 60,12 36,40 60,75 100,100
 Water|Water|Holds up part of the body's weight.|lofted y|600,240,1330|water|0,260,20|0,86,90 100,100,100 r62
 Tap pillar|Taps|Brings hot and cold water.|cylinder y|34,120,34|brass|0,630,-760
