@@ -2655,7 +2655,7 @@ function selectAt(clientX, clientY, commit = true) {
 canvas.addEventListener('pointerdown', (event) => { pointerDown = { x: event.clientX, y: event.clientY }; });
 canvas.addEventListener('pointerup', (event) => {
   if (!pointerDown) return;
-  if (Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) < 5) {
+  if (!upgrades?.walking() && Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) < 5) {
     const id = selectAt(event.clientX, event.clientY);
     if (id) openPartView(id);
   }
@@ -3540,7 +3540,7 @@ function cameraMoved() {
 function animate() {
   requestAnimationFrame(animate);
   const now = performance.now();
-  if (cameraMoved() || engineMotion || clipRecorder || throwAnimations.length || upgrades?.teaching() || look?.moving()) pace.wake(now, 400);
+  if (cameraMoved() || engineMotion || clipRecorder || throwAnimations.length || upgrades?.teaching() || upgrades?.exploring() || look?.moving()) pace.wake(now, 400);
   // The local model shares the graphics chip, so FORM draws less while an object is being built.
   if (!pace.due(now, { building: assemblyBuildActive })) return;
   const delta = Math.min((now - lastFrame) / 1000, 0.05);
@@ -5901,7 +5901,7 @@ look = installLook({
   scene, camera, renderer, root: modelRoot, bounds: shownBounds, info: () => projectInfo, setView,
   apart: () => exploded || explosionAmount > 0.001, inPart: () => partDetailMode, newObject: openProjectDialog, sample: loadV8Sample,
   // Pictures for a mirror and for videos have the object in the middle.
-  controls, studying: () => !$('#howPanel').classList.contains('hidden') || !$('#gestureHud').classList.contains('hidden') || xrayEnabled,
+  controls, exploring: () => !!upgrades?.exploring(), studying: () => !!upgrades?.exploring() || !$('#howPanel').classList.contains('hidden') || !$('#gestureHud').classList.contains('hidden') || xrayEnabled,
   centred: () => pepperGhostEnabled || clipRecorder?.state === 'recording',
 });
 installVoices({ before: $('#sidebarImportButton').previousElementSibling, say: speakVoice });
