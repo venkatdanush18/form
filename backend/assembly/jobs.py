@@ -78,7 +78,7 @@ def start(name: str, description: str, images: list[bytes], model: str, style: s
     """`style` is "real" for an artist-made model, or "schematic" for CAD parts with internals."""
     request = [name.strip().casefold(), description.strip(), [hashlib.sha256(item).hexdigest() for item in images]]
     label = lambda *start: hashlib.sha256(json.dumps([*start, *request]).encode()).hexdigest()[:20]
-    digest = label(REVISION + anatomy.revision(name), model, style, choice, *([pick] if pick else []))
+    digest = label(REVISION + anatomy.revision(name), model, style, choice, *([pick + realmodels.checked_mark(pick)] if pick else []))
     with _JOBS_LOCK:
         job = JOBS.get(digest)
         if job and job.state in {"queued", "running", "done"} and not job.cancelled.is_set() and (job.state != "done" or (job.folder / "manifest.json").is_file()):
@@ -489,8 +489,11 @@ def build_real(job: Job, work: Path) -> dict | None:
         shared = found_parts["materials"].count(material) > max(3, 0.7 * len(labels)) or material.casefold() in whole
         if not labels[index] and material and not shared and not SURFACE.search(material):
             labels[index], origin[index] = material, "material"
+    checked = realmodels.checked_names(item["uid"], len(labels))
+    if checked:  # somebody looked at every part, so nothing is guessed, and what they could not tell stays without a name
+        labels, origin = checked, ["checked" if label else "" for label in checked]
     # The pieces of a scan are only where its file was cut, so they have no names to find.
-    pictures = [] if realmodels.is_scan(item) and len(set(found_parts["materials"])) <= 2 else [picture for picture in found_parts["pictures"] if not all(labels[index] for index in picture["parts"])]
+    pictures = [] if checked or realmodels.is_scan(item) and len(set(found_parts["materials"])) <= 2 else [picture for picture in found_parts["pictures"] if not all(labels[index] for index in picture["parts"])]
     deadline = time.monotonic() + NAMING_SECONDS
     with _PLAN_LOCK:
         for number, picture in enumerate(pictures):
@@ -560,7 +563,7 @@ def build_real(job: Job, work: Path) -> dict | None:
             role = f"FORM could not tell what this part is. {role}"
         measured = planner.describe_size(report[name]["measured_mm"])
         size_note = {"sourced": "scaled to a sourced overall size", "estimated": "scaled to an estimated overall size", "unknown": "real size not known"}[certainty]
-        naming = {"creator": "part name from the model's creator", "material": "named after the creator's material", "vision": "part name suggested by the local vision model, please check", "translated": "creator's part name, translated by the local AI, please check", "": "part not identified"}[origin[index]]
+        naming = {"checked": "part name checked by looking at the part", "creator": "part name from the model's creator", "material": "named after the creator's material", "vision": "part name suggested by the local vision model, please check", "translated": "creator's part name, translated by the local AI, please check", "": "part not identified"}[origin[index]]
         records.append({
             "id": f"part-{index}", "mesh_name": name, "system": match["system"] if match else "Parts", "parent": job.name, "summary": role, "role": role,
             "evidence": [f"“{entry['quote'][:300]}” ({entry['title']})" for entry in quotes], "anchor_local": [value / 1000 for value in report[name]["center_mm"]], "explode_vector": vectors[name],
@@ -568,7 +571,7 @@ def build_real(job: Job, work: Path) -> dict | None:
             "sound_key": "ambient", "sources": [source, *({"title": entry["title"], "url": entry["url"]} for entry in quotes[:1] if entry.get("url"))], "provenance": "artist model",
         })
     evidence = {
-        "kind": "artist-model", "total": len(names), "named_by_creator": origin.count("creator") + origin.count("material"), "named_by_model": origin.count("vision") + origin.count("translated"), "named_in_sources": sum(bool(part["evidence"]) for part in records),
+        "kind": "artist-model", "total": len(names), "named_by_creator": origin.count("creator") + origin.count("material"), "named_by_checking": origin.count("checked"), "named_by_model": origin.count("vision") + origin.count("translated"), "named_in_sources": sum(bool(part["evidence"]) for part in records),
         "sized_from_sources": len(names) if certainty == "sourced" else 0, "estimated": 0 if certainty == "sourced" else len(names), "overall": basis, "warnings": research.warnings,
         "closest": closest, "uid": item["uid"], "chosen_by_person": bool(job.pick) and remembered(job.name).get("picked") == job.pick, "interior": realmodels.has_interior(item), "title": item["name"], "author": item["author"], "license": license_name, "url": item["url"], "choice": (job.choice + step) % len(found), "choices": len(found), "split_by_body": found_parts["split_by_body"],
     }
