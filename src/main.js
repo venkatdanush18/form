@@ -12,6 +12,8 @@ import { installSounds } from './sounds/index.js';
 import { Pace } from './pace.js';
 import { installCompare } from './compare/index.js';
 import { installWhatIf } from './whatif/index.js';
+import { installCamera } from './camera/index.js';
+import { installWorkshop } from './workshop/index.js';
 import { installDoubts } from './doubts/index.js';
 import { installFilm } from './film/index.js';
 import { installVoices, pieces, ready as voicesReady } from './voices/index.js';
@@ -5862,6 +5864,11 @@ comparing = installCompare({
   read: (buffer) => new Promise((resolve, reject) => new GLTFLoader().parse(buffer, '', resolve, reject)),
   opened() { setMotion(false); stopVoicePlayback(); },
 });
+installCamera({
+  after: $('#formSearchMore'), opened() { if (handTracking) stopHandTracking(false); setMotion(false); stopVoicePlayback(); },
+  build(name) { $('#formSearchInput').value = name; $('#formSearch').requestSubmit(); },
+});
+installWorkshop({ download: downloadBlob, opened() { if (handTracking) stopHandTracking(false); setMotion(false); stopVoicePlayback(); } });
 whatIf = installWhatIf({
   opened: () => { doubts.hide(); soundBoard.hide(); if (partDetailMode) closePartView(); if (exploded) setExploded(false); stopVoicePlayback(); look?.refit(); }, closed: () => look?.refit(),
   stage: experience, components, geometryById, info: () => projectInfo, selectedPart,

@@ -87,6 +87,10 @@ Each part shows what is known about it:
 
 Most machine dimensions are estimates. The result is a study model, not manufacturing data, and it does not reproduce a specific product. For an exact product, open the maker's CAD as described under source-backed assemblies.
 
+### Show FORM a real thing
+
+Press the camera button in the search bar, hold one thing in the frame, and take a picture, or choose a photo. The local vision model suggests up to four names. Tap the right one, or type another, and FORM builds it. The picture is not saved and stays on your computer.
+
 ### Image shape
 
 **Image shape (one mesh)** runs Hunyuan3D-2 on one reference image and creates one untextured outer mesh. If you do not upload a photo, FORM first looks for a clearly licensed Wikimedia Commons image, then tries Gemini if a key is configured. The image source and license are kept in the study manifest. **Quick local preview** makes editable illustrative parts with Sculta.
@@ -171,6 +175,7 @@ Use **Parts** to search the model inventory and focus a component. X-ray and exp
 Open **More** for:
 
 - **Export GLB** — save the current assembly with hologram effects removed.
+- **Design, test, print** — press **Design and test** on the home screen, choose a wall hook, shelf bracket, bridge beam, phone stand, or pair of gears, and set its sizes. Load it until it breaks, see where and why, improve it, and save it for a 3D printer. The strength comes from handbook values and school beam theory, so test a real print before you trust it.
 - **3D print** — save a 3MF for Bambu Studio, Orca Slicer, PrusaSlicer, or Cura, or an STL without colours. Choose the longest side in millimetres, the bed, one assembled piece or a kit of flat parts, and how many filament colours to use. FORM makes CAD curves smoother for the chosen size, closes surface faults, leaves out parts under 0.8 mm, and says when something is too big for the bed. Bambu Studio 2.5 and later reads the colours and asks you to confirm them; in older versions, set each part's filament by hand.
 - **Export STEP** — save the real-size CAD solids for FreeCAD, Fusion, or another CAD app. Anatomy has no STEP file because it is mesh data.
 - **Export manifest** — save part names, local anchors, explode vectors, descriptions, material notes, sound keys, research citations, and the selected open sound’s license/artist/source as JSON.
@@ -217,13 +222,14 @@ Sculta is pinned to [`sculta-3d` 0.4.7](https://github.com/wrong-nebula/sculta) 
 
 ## Logo and icons
 
-The FORM logo is a blue globe, cut open to show what is inside. The files are in `brand/`:
+The FORM logo is a glass bulb with a brass gear inside. The files are in `brand/`:
 
-- `form-logo.png`: the full picture that every icon is made from
+- `form-logo.png`: the full picture, used for the larger icons
+- `form-logo-small.png`: a simpler version with a bigger gear, used for icons of 64 pixels and below
 - `form-icon-1024.png` and `form-icon.png`: the app icon with rounded corners, large and small
 - `form.icns` for macOS, `form.ico` for Windows, and `favicon.png` and `apple-touch-icon.png` for browsers and phones
 
-The picture is a 3D render. To change it, edit the scene in `tools/logo/`: run `shells.py` with a Python that has build123d, then render `globe.py` with Blender. Afterwards run `node tools/build_icons.mjs` on a Mac with Google Chrome to remake the icons.
+Both pictures are 3D renders. To change them, edit `tools/logo/bulb.py` and render it with Blender, using the two commands at the top of that file. Afterwards run `node tools/build_icons.mjs` on a Mac with Google Chrome to remake the icons.
 
 ## License
 
