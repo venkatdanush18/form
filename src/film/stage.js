@@ -55,6 +55,45 @@ export class Stage {
     scene.add(this.floor);
   }
 
+  /**
+   * A person of glass, from the same body as FORM's organs. An organ is put exactly where it belongs.
+   * Beside a machine, `metre` is how long one metre is in the scene. Returns { from, to }, what the camera sees.
+   */
+  addFigure(data, { metre = 0, front }) {
+    const read = (text, Kind) => new Kind(Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0)).buffer);
+    const geometry = new THREE.BufferGeometry(), { whole } = this;
+    geometry.setAttribute('position', new THREE.BufferAttribute(read(data.positions, Float32Array), 3));
+    geometry.setIndex(new THREE.BufferAttribute(read(data.indices, Uint16Array), 1));
+    geometry.computeVertexNormals();
+    // Bright where the surface turns away, like a glass figure with a light behind it.
+    const glass = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: metre ? THREE.FrontSide : THREE.DoubleSide, uniforms: { body: { value: metre ? 0.2 : 0.05 } },
+      vertexShader: 'varying vec3 n, v; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; v = -p.xyz; gl_Position = projectionMatrix * p; }',
+      fragmentShader: 'uniform float body; varying vec3 n, v; void main(){ float edge = pow(1. - abs(dot(normalize(n), normalize(v))), 2.2); gl_FragColor = vec4(vec3(.42, .68, 1.) * (.55 + edge * 1.5), body + edge * .72); }',
+    });
+    const figure = this.figure = new THREE.Mesh(geometry, glass);
+    figure.frustumCulled = false; figure.visible = false; figure.renderOrder = 8; figure.userData.formHelper = true;
+    this.app.scene.add(figure);
+    const ball = (centre, radius) => ({ centre, radius, low: whole.low });
+    if (data.place) {
+      const real = new THREE.Box3(new THREE.Vector3(...data.place[0]), new THREE.Vector3(...data.place[1])), shown = this.app.bounds(), a = real.getSize(new THREE.Vector3()), b = shown.getSize(new THREE.Vector3());
+      const scale = ['x', 'y', 'z'].map((axis) => b[axis] / a[axis]);
+      if (Math.max(...scale) / Math.min(...scale) > 1.06) return null; // not the same shape, so its place is not certain
+      const size = b.length() / a.length();
+      figure.scale.setScalar(size);
+      figure.position.copy(shown.getCenter(new THREE.Vector3())).addScaledVector(real.getCenter(new THREE.Vector3()), -size);
+      return { from: ball(figure.position.clone().add(new THREE.Vector3(0, data.height * 0.83 * size, 0)), 0.36 * size), to: ball(whole.centre.clone(), whole.radius * 1.35) };
+    }
+    const tall = data.height * metre, across = new THREE.Vector3(Math.cos(front), 0, -Math.sin(front)), box = this.app.bounds(), size = box.getSize(new THREE.Vector3());
+    const half = (Math.abs(across.x) * size.x + Math.abs(across.z) * size.z) / 2, apart = half + tall * 0.24;
+    figure.scale.setScalar(metre);
+    figure.rotation.y = front;
+    figure.position.copy(whole.centre).addScaledVector(across, apart).setY(whole.low);
+    const person = ball(figure.position.clone().setY(whole.low + tall / 2), tall * 0.54), high = Math.max(tall, size.y), wide = half + apart + tall * 0.2;
+    const both = ball(whole.centre.clone().addScaledVector(across, (apart + tall * 0.2 - half) / 2).setY(whole.low + high / 2), Math.max(high / 2, wide / 2 / 1.45));
+    return { from: tall < size.y ? person : { ...whole }, to: both };
+  }
+
   paintRoom() {
     const { width, height } = this, room = Object.assign(document.createElement('canvas'), { width, height }), pen = room.getContext('2d'), glow = pen.createRadialGradient(width / 2, height * 0.46, 0, width / 2, height * 0.46, width * 0.6);
     glow.addColorStop(0, '#22375a'); glow.addColorStop(0.45, '#101c33'); glow.addColorStop(1, '#03060d');
@@ -64,6 +103,9 @@ export class Stage {
 
   /** Draws one picture. gloom is how much light there is, from 0 to 1. */
   draw(cut, time, subject, { gloom = 1, front, blur = 1 }) {
+    const person = cut.shot.id === 'person';
+    if (this.figure) this.figure.visible = person;
+    if (this.floor) this.floor.scale.setScalar(person ? Math.max(1, subject.radius / this.whole.radius) : 1);
     const { app, camera, key, rim, edge, whole, pen, width, height } = this, { scene, renderer } = app;
     const { distance, way } = aim(camera, cut, time, subject, whole, front);
     const side = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new THREE.Vector3(0, 1, 0), reach = whole.radius * 2;
@@ -74,7 +116,7 @@ export class Stage {
     key.intensity = key.userData.strength * this.level * gloom; rim.intensity = rim.userData.strength * (0.5 + 0.5 * this.level) * (0.6 + 0.4 * gloom); edge.intensity = edge.userData.strength * this.level;
     scene.environmentIntensity = 0.42 * this.level * (0.3 + 0.7 * gloom);
     const close = Math.min(1, subject.radius / whole.radius);
-    this.cinema.render(scene, camera, { radius: whole.radius * (0.35 + 0.65 * close), blur, shade: true, focus: { at: distance, deep: Math.max(subject.radius, whole.radius * 0.3) * 0.95 } });
+    this.cinema.render(scene, camera, { radius: whole.radius * (0.35 + 0.65 * close), blur, shade: true, focus: { at: distance, deep: cut.shot.id === 'parts' ? subject.radius * 1.25 : Math.max(subject.radius, whole.radius * 0.3) * 0.95 } });
     pen.globalAlpha = 1;
     pen.drawImage(this.room, 0, 0);
     pen.drawImage(renderer.domElement, 0, 0, width, height);
@@ -89,6 +131,7 @@ export class Stage {
     scene.remove(this.lights);
     this.key.shadow.map?.dispose();
     if (this.floor) { scene.remove(this.floor); this.floor.geometry.dispose(); this.floor.material.alphaMap.dispose(); this.floor.material.dispose(); }
+    if (this.figure) { scene.remove(this.figure); this.figure.geometry.dispose(); this.figure.material.dispose(); }
     for (const item of this.keep.hidden) item.visible = true;
     scene.environmentIntensity = this.keep.environment;
     renderer.shadowMap.autoUpdate = this.keep.shadows;

@@ -6,10 +6,10 @@ import { BEAT } from './timeline.js';
 
 const RATE = 48000, pitch = (note) => 440 * 2 ** ((note - 69) / 12);
 const Dm = [38, 50, 57, 62, 65], Bb = [34, 46, 53, 58, 65], F = [41, 48, 57, 60, 65], C = [36, 48, 55, 60, 64], Gm = [31, 43, 55, 58, 62], D = [38, 50, 57, 66, 69, 74];
-const JOURNEY = [Bb, F, C, Gm, Dm, F, C], BRIGHT = { hook: 240, title: 900, dive: 900, step: 1200, turn: 1200, end: 1700 };
+const JOURNEY = [Bb, F, C, Gm, Dm, F, C], BRIGHT = { hook: 240, title: 900, person: 700, dive: 900, parts: 1100, join: 1400, step: 1200, turn: 1200, end: 1700 };
 
 /** shots: from timeline(). voices: one { buffer, skip } for each line, or null. */
-export async function score({ shots, length, voices, recipe }) {
+export async function score({ shots, length, voices, recipe, clicks = [], cutsAt = [] }) {
   const context = new OfflineAudioContext(2, Math.ceil(length * RATE), RATE);
   const gain = (value) => { const node = context.createGain(); node.gain.value = value; return node; };
   const filter = (type, frequency, more = {}) => { const node = context.createBiquadFilter(); node.type = type; node.frequency.value = frequency; if (more.q) node.Q.value = more.q; if (more.gain) node.gain.value = more.gain; return node; };
@@ -34,7 +34,7 @@ export async function score({ shots, length, voices, recipe }) {
   let step = 0;
   for (const shot of shots) {
     const beats = Math.round((shot.to - shot.from) / BEAT);
-    const list = shot.id === 'hook' ? [Dm, Bb] : shot.still ? [Dm] : shot.id === 'title' ? [F, C] : shot.id === 'dive' ? [Dm] : shot.id === 'turn' ? [Bb, F, C] : shot.id === 'end' ? [Bb, C, D, D] : beats > 6 ? [JOURNEY[step++ % 7], JOURNEY[step++ % 7]] : [JOURNEY[step++ % 7]];
+    const list = shot.id === 'hook' ? [Dm, Bb] : shot.still ? [Dm] : shot.id === 'title' ? [F, C] : shot.id === 'person' ? [Dm, Bb] : shot.id === 'dive' ? [Dm] : shot.id === 'turn' ? [Bb, F, C] : shot.id === 'end' ? [Bb, C, D, D] : beats > 6 ? [JOURNEY[step++ % 7], JOURNEY[step++ % 7]] : [JOURNEY[step++ % 7]];
     list.forEach((notes, i) => chords.push({ from: shot.from + Math.round(beats * i / list.length) * BEAT, to: shot.from + Math.round(beats * (i + 1) / list.length) * BEAT, notes, shot }));
   }
   const pluck = (at, note, level, where) => {
@@ -78,9 +78,21 @@ export async function score({ shots, length, voices, recipe }) {
     air.connect(band).connect(out); out.connect(master); out.connect(room); air.start(from); air.stop(to + 0.05);
   };
   for (const shot of shots) {
-    const strong = { title: 1.1, dive: 0.5, turn: 0.7, end: 0.8 }[shot.id];
+    const strong = { title: 1.1, person: 0.5, dive: 0.5, join: 0.4, turn: 0.7, end: 0.8 }[shot.id];
     if (strong && !shot.still) { hit(shot.from, strong); if (shot.id !== 'dive') rise(shot.from - 1.6, shot.from, 0.17); } else if (shot.id === 'step') hit(shot.from, 0.3);
   }
+
+  // ---- A soft knock for every part that finds its place, and a breath of air for every close-up
+  const knock = (at, level, note) => {
+    const tone = context.createOscillator(), out = gain(0), air = context.createBufferSource(), band = filter('bandpass', 1900, { q: 2 }), puff = gain(0);
+    tone.type = 'triangle'; tone.frequency.setValueAtTime(pitch(note) * 1.5, at); tone.frequency.exponentialRampToValueAtTime(pitch(note), at + 0.05);
+    out.gain.setValueAtTime(0, at); out.gain.linearRampToValueAtTime(0.32 * level, at + 0.003); out.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
+    tone.connect(out).connect(master); out.connect(room); tone.start(at); tone.stop(at + 0.25);
+    air.buffer = noise; puff.gain.setValueAtTime(0.4 * level, at); puff.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
+    air.connect(band).connect(puff).connect(master); air.start(at); air.stop(at + 0.06);
+  };
+  clicks.forEach((at, i) => knock(at, clicks.length > 14 ? 0.5 : 0.9, 50 + [0, 3, 7, 10][i % 4]));
+  for (const at of cutsAt) rise(at - 0.35, at, 0.07);
 
   // ---- The object's own sound, louder where it is the star
   const lines = shots.flatMap((shot) => shot.lines);
@@ -93,7 +105,7 @@ export async function score({ shots, length, voices, recipe }) {
     if (recipe.heart || recipe.beats) own.connect(shaped).connect(filter('highpass', 230)).connect(filter('lowpass', 1000)).connect(gain(recipe.heart ? 1.1 : 0.25)).connect(master);
     const sound = new ObjectSound(context, recipe, own);
     sound.master.gain.value = 1;
-    for (const shot of shots) own.gain.setTargetAtTime(shot.still ? 0 : { hook: 0.95, title: 0.9, dive: 0.7, step: 0.6, turn: 0.4, end: 0.45 }[shot.id], shot.from, shot.still ? 0.02 : 0.12);
+    for (const shot of shots) own.gain.setTargetAtTime(shot.still ? 0 : { hook: 0.95, title: 0.9, person: 0.4, dive: 0.6, parts: 0.35, join: 0.4, step: 0.6, turn: 0.4, end: 0.45 }[shot.id], shot.from, shot.still ? 0.02 : 0.12);
     own.gain.setTargetAtTime(0, Math.max(0, length - 1.8), 0.4);
     const silent = (at) => shots.some((shot) => shot.still && at >= shot.from - 0.01 && at < shot.to - 0.01);
     if (recipe.heart) for (let at = 0.004; at < length - 1.5; at += BEAT) { if (silent(at)) continue; sound.thump(at, 96, 48, 0.15, 1); sound.thump(at + (SQUEEZE[1] - SQUEEZE[0]) * BEAT, 128, 70, 0.09, 0.75); }

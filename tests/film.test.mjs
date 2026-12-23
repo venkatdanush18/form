@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { brief, called, screenplay } from '../src/film/script.js';
 import { BEAT, captions, timeline } from '../src/film/timeline.js';
-import { cuts } from '../src/film/shots.js';
+import { cuts, landings } from '../src/film/shots.js';
 import { credits } from '../src/film/credits.js';
 
 const steps = [
@@ -68,4 +68,22 @@ test('the credits name the maker of a model and never hide an unsure line', () =
   const info = { name: 'Taj Mahal', assembly: { kind: 'artist-model', title: 'Taj', author: 'Ana', license: 'CC BY 4.0' } };
   const text = credits(info, { sources: [{ title: 'Taj Mahal' }], unsure: true }, true).join(' ');
   for (const words of ['by Ana, CC BY 4.0', '“Taj Mahal”', 'local AI', 'Kokoro']) assert.ok(text.includes(words), words);
+});
+
+test('the parts are shown one by one, go together again, and a person stands beside the object', () => {
+  const named = [{ name: 'Blades', ids: ['a'] }, { name: 'Safety cage', ids: ['b'] }, { name: 'LED ring', ids: ['c'] }];
+  const film = screenplay({ name: 'Desk fan', steps, person: 'beside', named, count: 16, apart: true });
+  assert.deepEqual(film.scenes.slice(0, 6).map((scene) => scene.id), ['hook', 'title', 'person', 'dive', 'parts', 'join']);
+  assert.deepEqual(film.scenes[4].say, ['The blades.', 'The safety cage.', 'And the LED ring.']);
+  const plan = timeline(film.scenes, film.scenes.flatMap((scene) => scene.say).map(() => 0.8)), close = cuts(plan.shots).filter((cut) => cut.parts);
+  assert.deepEqual(close.map((cut) => cut.parts), [['a'], ['b'], ['c']]);
+  assert.ok(close.every((cut) => cut.to - cut.from >= 1.2));
+  const join = plan.shots.find((shot) => shot.id === 'join'), times = landings(join, 16);
+  assert.ok(times.every((at, i) => at > join.from && at < join.to && (!i || at > times[i - 1])));
+});
+
+test('the heart film shows where the heart sits, only when the body is there to show it', () => {
+  const find = () => ['x'], ids = (person) => screenplay({ name: 'Heart', heart: true, steps: [], person, find }).scenes.map((scene) => scene.id);
+  assert.ok(ids('inside').includes('person'));
+  assert.ok(!ids(null).includes('person'));
 });

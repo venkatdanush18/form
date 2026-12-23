@@ -2,12 +2,13 @@
 // story -> voice -> music -> pictures -> one MP4 file. Nothing is uploaded, and it can be stopped at any moment.
 import { screenplay, surpriseIn } from './script.js';
 import { BEAT, readingTime, timeline } from './timeline.js';
-import { cuts } from './shots.js';
+import { cuts, landings } from './shots.js';
 import { Stage } from './stage.js';
 import { credits } from './credits.js';
 import { drawCaption, drawCredits } from './captions.js';
 import { decoder, score, spokenPart } from './score.js';
 import { ruleFor } from '../whatif/rules.js';
+import { grouped } from '../teacher/names.js';
 import { SQUEEZE } from '../teacher/flow.js';
 import { ready as voicesReady, voiceName, wav } from '../voices/index.js';
 
@@ -38,19 +39,43 @@ export async function storyOf(app, tell, stopped) {
   const steps = (told || (app.guideSteps() || []).filter((step) => step.parts?.length))
     .map((step) => ({ ...step, sure: told ? step.tour || step.written || heart || !!info.sample || !!step.source : true }));
   const rule = kind === 'machine' && !heart ? ruleFor(info.name) : null;
-  const play = screenplay({ name: info.name, kind, heart, moves: app.canMove(), steps, law: rule && { law: rule.law, source: rule.source }, fact: rule || heart ? null : surpriseIn(steps), sources: teacher.sources() });
-  return play && { ...play, kind, heart, guessed: !told };
+  const { person, figure } = await someone(app, kind, heart), named = mainParts(app, steps), apart = canOpen(app, kind, heart);
+  const play = screenplay({ person, named: heart ? [] : named, count: app.components.length, apart, find: (pattern) => app.components.filter((part) => pattern.test(part.name)).map((part) => part.id), name: info.name, kind, heart, moves: app.canMove(), steps, law: rule && { law: rule.law, source: rule.source }, fact: rule || heart ? null : surpriseIn(steps), sources: teacher.sources() });
+  return play && { ...play, kind, heart, figure, apart, person, guessed: !told };
+}
+
+/** Up to five parts worth a close-up: the ones the lesson talks about most, with names FORM is sure of. */
+function mainParts(app, steps) {
+  const order = steps.flatMap((step) => step.parts || []), rank = (ids) => { const at = order.findIndex((id) => ids.includes(id)); return at < 0 ? 1e6 : at; };
+  const known = [...grouped(app.components).values()].filter((group) => !group.guess && group.name.length < 34 && /[a-z]/i.test(group.name));
+  return known.map((group) => ({ name: group.name, ids: group.ids, at: rank(group.ids) })).filter((group) => group.at < 1e6).sort((a, b) => a.at - b.at).slice(0, 5);
+}
+
+/** Buildings and organs stay whole. Everything else that FORM has as separate solids can come apart and go together again. */
+const canOpen = (app, kind, heart) => !heart && kind !== 'place' && app.components.length > 2 && !!app.info().assembly && app.info().assembly.kind !== 'reference-anatomy' && app.components.some((part) => part.explode?.length() > 0);
+
+/** A person in the picture: around an organ, or beside an object whose size does not come from a guess of the local AI. */
+async function someone(app, kind, heart) {
+  const { assembly, name } = app.info(), organ = assembly?.kind === 'reference-anatomy';
+  const sized = !organ && app.metre() > 0 && !/local model/i.test(assembly.overall || '') && (assembly.planned_by === 'FORM blueprint' || assembly.sized_from_sources > 0 || assembly.kind === 'maker-cad');
+  if (!organ && !sized) return { person: null, figure: null };
+  try {
+    const response = await fetch(`/api/figure?name=${encodeURIComponent(organ ? (heart ? 'heart' : name) : '')}`), figure = response.ok ? await response.json() : null;
+    if (!figure || (organ && !figure.place)) return { person: null, figure: null };
+    return { person: organ ? 'inside' : 'beside', figure };
+  } catch (error) { return { person: null, figure: null }; }
 }
 
 /** Which parts are lit, and what is see-through, in one shot. */
 function dress(app, story, cut) {
-  const { look, flow } = app.teacher, { shot } = cut, ids = shot.parts || [];
-  const inside = story.heart ? (['step', 'turn', 'end'].includes(shot.id) ? 'glass' : 'solid') : 'solid';
+  const { look, flow } = app.teacher, { shot } = cut, ids = cut.parts || shot.parts || [];
+  const lit = shot.id === 'step' || (shot.id === 'parts' && !story.apart); // parts that are taken apart can be seen as they are
+  const inside = story.heart ? (['parts', 'join', 'step', 'turn', 'end'].includes(shot.id) ? 'glass' : 'solid') : 'solid';
   look.flowing = story.heart && inside === 'glass';
-  look.focus = shot.id === 'step' && ids.length && story.kind !== 'place' && ids.length < app.components.length ? { ids, tint: story.heart ? 0 : 0x2a5f80, keep: story.heart ? 0.08 : 0.13 } : null;
+  look.focus = lit && ids.length && story.kind !== 'place' && ids.length < app.components.length ? { ids, tint: story.heart ? 0 : 0x2a5f80, keep: story.heart ? 0.08 : 0.13 } : null;
   look.setInside(inside);
   look.apply();
-  if (story.heart) flow.show(shot.flow || null);
+  if (story.heart) flow.show(shot.flow === 'all' ? null : shot.flow || null);
 }
 
 export async function film(app, { tell, progress, preview, signal, height = 1080 }) {
@@ -74,7 +99,10 @@ export async function film(app, { tell, progress, preview, signal, height = 1080
   }
   const plan = timeline(story.scenes, voices ? voices.map((voice) => voice.length) : lines.map(readingTime));
   tell('Writing the music…');
-  const sound = await score({ ...plan, voices, recipe: app.teacher.describe().recipe });
+  const positions = cuts(plan.shots), joining = story.apart && plan.shots.find((shot) => shot.id === 'join');
+  // The inner parts go in first, as they would in a workshop.
+  const arrivals = new Map(joining ? [...app.components].sort((a, b) => a.explode.length() - b.explode.length()).map((part, i, all) => [part.id, landings(joining, all.length)[i]]) : []);
+  const sound = await score({ ...plan, voices, recipe: app.teacher.describe().recipe, clicks: [...arrivals.values()], cutsAt: positions.filter((cut) => cut.parts && cut.second).map((cut) => cut.from) });
   check();
   progress(0.24);
 
@@ -90,10 +118,10 @@ export async function film(app, { tell, progress, preview, signal, height = 1080
   let stage = null, output = null;
   try {
     stage = new Stage(app, { width, height, floats: story.heart });
-    const { whole } = stage, front = app.front(), positions = cuts(plan.shots), end = plan.shots.at(-1), last = end.lines.at(-1).to + 0.35, notes = credits(info, story, !!voices);
-    const taken = !story.heart && story.kind !== 'place' && info.assembly?.kind !== 'artist-model' && app.components.length > 2;
+    const { whole } = stage, front = app.front(), end = plan.shots.at(-1), last = end.lines.at(-1).to + 0.35, notes = credits(info, story, !!voices);
+    const seen = story.figure && stage.addFigure(story.figure, { metre: story.person === 'beside' ? app.metre() : 0, front });
     let opened = whole;
-    if (taken) { app.move(0, 1); app.modelRoot.updateMatrixWorld(true); opened = stage.sphere(null); app.move(0, 0); app.modelRoot.updateMatrixWorld(true); }
+    if (story.apart) { app.move(0, 1); app.modelRoot.updateMatrixWorld(true); opened = stage.sphere(null); app.move(0, 0); app.modelRoot.updateMatrixWorld(true); }
     if (story.heart) app.setClock(SQUEEZE[0] * BEAT); // the first knock of every heartbeat lands on the music
     output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
     const pictures = new CanvasSource(stage.canvas, { codec: picture, quality: new Quality({ bitrate }) }), track_ = new AudioBufferSource({ codec: track, quality: new Quality({ bitrate: 192000 }) });
@@ -108,16 +136,22 @@ export async function film(app, { tell, progress, preview, signal, height = 1080
     for (let i = 0; i < frames; i += 1) {
       check();
       const time = i / RATE, now = positions.findLast((item) => time >= item.from - 1e-6) || positions[0], { shot } = now;
-      const open = taken && shot.id === 'dive' ? ease((time - shot.from - 0.3) / Math.max(1.4, (shot.to - shot.from) * 0.55)) : 0;
+      let open = 0, apart = 0;
+      if (story.apart && shot.id === 'dive') open = apart = ease((time - shot.from - 0.3) / Math.max(1.4, (shot.to - shot.from) * 0.5));
+      else if (story.apart && shot.id === 'parts') open = apart = 1;
+      else if (now.shot === joining) { open = 1 - ease((time - shot.from - 0.6) / (shot.to - shot.from - 1)); apart = (part) => 1 - ease((time - arrivals.get(part.id) + 0.7) / 0.7); }
       stage.open = open > 0;
-      app.move(shot.still ? 0 : 1 / RATE, open);
+      app.move(shot.still ? 0 : 1 / RATE, apart);
       if (now !== cut) {
         cut = now;
         dress(app, story, cut);
-        subject = shot.parts?.length && (shot.id === 'step' || shot.id === 'hook') ? stage.sphere(shot.parts, whole.radius * (story.kind === 'place' ? 0.42 : 0.3)) : whole;
+        const ids = cut.parts || (shot.id === 'step' || shot.id === 'hook' ? shot.parts : null);
+        app.modelRoot.updateMatrixWorld(true);
+        subject = ids?.length ? stage.sphere(ids, whole.radius * (story.kind === 'place' ? 0.42 : cut.parts ? 0.2 : 0.3)) : whole;
         subject = { ...subject, radius: Math.min(subject.radius * (shot.id === 'step' ? 1.3 : 1), whole.radius) };
       }
-      const size = open ? { ...whole, centre: whole.centre.clone().lerp(opened.centre, open), radius: whole.radius + (Math.min(opened.radius, whole.radius * 2.4) - whole.radius) * open } : subject;
+      const zoom = seen && shot.id === 'person' ? ease((time - shot.from - 0.7) / (shot.to - shot.from - 1.4)) : 0;
+      const size = seen && shot.id === 'person' ? { ...seen.from, centre: seen.from.centre.clone().lerp(seen.to.centre, zoom), radius: seen.from.radius * (seen.to.radius / seen.from.radius) ** zoom } : open && !cut.parts ? { ...whole, centre: whole.centre.clone().lerp(opened.centre, open), radius: whole.radius + (opened.radius - whole.radius) * open } : subject;
       const gloom = shot.id === 'hook' ? 0.3 + 0.55 * ease((time - 0.4) / 3) : shot.still ? 0.5 - 0.35 * ease((time - shot.from) / 2) : 1;
       stage.draw(cut, time, size, { gloom, front });
       if (time < last) drawCaption(stage.pen, width, height, plan.captions, time);

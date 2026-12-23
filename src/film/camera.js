@@ -10,7 +10,7 @@ export function aim(camera, cut, time, subject, whole, front) {
   const { move } = cut, plain = (time - cut.from) / (cut.to - cut.from), at = plain * 0.65 + ease(plain) * 0.35;
   let base = front;
   const out = subject.centre.clone().sub(whole.centre).setY(0);
-  if (out.length() > whole.radius * 0.12) { // look from the side the part is on, but never swing right round
+  if (cut.shot.id !== 'person' && out.length() > whole.radius * 0.12) { // look from the side the part is on, but never swing right round
     const wanted = Math.atan2(out.x, out.z) - front;
     base += THREE.MathUtils.clamp(Math.atan2(Math.sin(wanted), Math.cos(wanted)), -1.1, 1.1);
   }
@@ -20,8 +20,9 @@ export function aim(camera, cut, time, subject, whole, front) {
   look.y -= distance * Math.tan(rad(LENS / 2)) * 0.15; // the captions need the bottom of the picture
   camera.position.copy(look).addScaledVector(way, distance);
   camera.lookAt(look);
-  camera.near = Math.max(whole.radius * 0.01, distance - whole.radius * 5);
-  camera.far = distance + whole.radius * 9;
+  const deep = Math.max(whole.radius, subject.radius);
+  camera.near = Math.max(deep * 0.01, distance - deep * 5);
+  camera.far = distance + deep * 9;
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   return { distance, way };

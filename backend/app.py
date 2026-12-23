@@ -657,6 +657,15 @@ async def search_freesound(
     return SoundSearchResponse(results=results, count=int(payload.get("count", len(results)) or 0), query=query.strip())
 
 
+@app.get("/api/figure")
+def person_figure(name: str = Query("", max_length=90)) -> dict:
+    """The outline of a person, and where an organ sits in it."""
+    found = anatomy.figure(name)
+    if found is None:
+        raise HTTPException(404, "The human anatomy is not installed. Run setup again.")
+    return found
+
+
 @app.get("/api/voices")
 def list_voices() -> dict:
     return voices.listing()

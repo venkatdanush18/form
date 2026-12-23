@@ -1,6 +1,6 @@
 // Puts the spoken lines on a clock. Scenes begin on a beat of the music, and the captions follow the voice.
 export const BEAT = 60 / 66;
-const LEAD = { hook: 0.6, title: 0.45, dive: 0.4, step: 0.45, turn: 0.7, end: 0.5 }, HOLD = { title: 0.9, dive: 0.7, turn: 0.9, end: 3.6 }, GAP = 0.38;
+const LEAD = { hook: 0.6, title: 0.45, person: 0.7, dive: 0.4, parts: 0.35, join: 0.4, step: 0.45, turn: 0.7, end: 0.5 }, HOLD = { title: 0.9, person: 1.4, dive: 0.7, parts: 0.7, join: 2.2, turn: 0.9, end: 3.6 }, GAP = 0.38, SHOW = 0.85; // a part gets a moment of its own after its name
 
 /** Without a voice, a line stays as long as it takes to read. */
 export const readingTime = (text) => Math.max(1.4, text.length * 0.062 + 0.5);
@@ -37,7 +37,7 @@ export function timeline(scenes, lengths) {
   const shots = scenes.map((scene, i) => {
     const from = at;
     let time = from + LEAD[scene.id];
-    const lines = scene.say.map((text) => { const length = lengths[line++], item = { text, from: time, to: time + length }; time += length + GAP; return item; });
+    const lines = scene.say.map((text) => { const length = lengths[line++], item = { text, from: time, to: time + length }; time += length + (scene.id === 'parts' ? SHOW : GAP); return item; });
     time += (HOLD[scene.id] ?? 0.25) - GAP;
     at = Math.ceil((time - 1e-6) / BEAT) * BEAT;
     return { ...scene, index: i, from, to: at, lines };

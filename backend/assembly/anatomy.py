@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import re
+import struct
 from functools import lru_cache
 from pathlib import Path
 
@@ -158,3 +160,47 @@ def summaries(names: list[str], limit: int = 60) -> dict[str, dict[str, str]]:
                 for name in wanted[key]:
                     found[name] = {"quote": text[:420], "title": page["title"], "url": page.get("fullurl", "")}
     return found
+
+
+@lru_cache(maxsize=1)
+def _skin() -> dict | None:
+    """The outline of a person, as smooth as a shop dummy: 22,902 points in metres, standing on the floor and facing +z."""
+    atlas = load_atlas()
+    part = next((item for item in (atlas or {}).get("parts", []) if item["name"] == "Skin"), None)
+    if part is None or part["vertexCount"] > 65535:
+        return None
+    try:
+        with (ATLAS / f"body-{part['chunk']}.bin").open("rb") as file:
+            file.seek(part["positions"])
+            points = list(struct.iter_unpack("<3f", file.read(part["vertexCount"] * 12)))
+            file.seek(part["indices"])
+            corners = struct.unpack(f"<{part['indexCount']}I", file.read(part["indexCount"] * 4))
+    except (OSError, struct.error):
+        return None
+    points = [_modest(*point) for point in points]
+    return {
+        "height": part["bounds"][1][1],
+        "positions": base64.b64encode(b"".join(struct.pack("<3f", *point) for point in points)).decode(),
+        "indices": base64.b64encode(struct.pack(f"<{len(corners)}H", *corners)).decode(),
+    }
+
+
+def _modest(x: float, y: float, z: float) -> tuple[float, float, float]:
+    """The front of the hips is flattened, so the figure is a plain outline and not a nude."""
+    if abs(x) < 0.1 and 0.68 < y < 0.96:
+        edge = min(1.0, (0.96 - y) / 0.05, (0.1 - abs(x)) / 0.03)
+        z = min(z, z + (0.055 - z) * edge) if z > 0.055 else z
+    return x, y, z
+
+
+def figure(name: str) -> dict | None:
+    """A person for story films. For an organ it also says where the organ is, because both come from the same body."""
+    skin = _skin()
+    if skin is None:
+        return None
+    chosen = select(name) if name else None
+    if not chosen or chosen.get("missing") or chosen["whole_body"]:
+        return {**skin, "place": None}
+    wanted = {mesh for part in chosen["parts"] for mesh in part["meshes"]}
+    boxes = [part["bounds"] for part in load_atlas()["parts"] if part["id"] in wanted]
+    return {**skin, "place": [[min(box[0][axis] for box in boxes) for axis in range(3)], [max(box[1][axis] for box in boxes) for axis in range(3)]]}

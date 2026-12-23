@@ -3567,8 +3567,9 @@ function moveModel(delta, apart = null) {
   }
   if (apart == null) updateExplosion(delta);
   else {
-    explosionAmount = apart;
-    for (const item of components) if (item.home) geometryById.get(item.id)?.position.copy(item.home).addScaledVector(item.explode, apart);
+    const amount = typeof apart === 'function' ? apart : () => apart;
+    explosionAmount = Math.max(0, ...components.map(amount));
+    for (const item of components) if (item.home) geometryById.get(item.id)?.position.copy(item.home).addScaledVector(item.explode, amount(item));
   }
   upgrades?.tick(delta, (1 + throttle * 1.8) * (whatIf?.pace() ?? 1));
 }
@@ -5774,6 +5775,8 @@ installFilm({
   button: $('#explainerVideoButton'), scene, renderer, modelRoot, components, geometryById, info: () => projectInfo,
   teacher: upgrades.teacher, bounds: shownBounds, canMove: () => upgrades.canMove(), guideSteps: () => upgrades.guideSteps(),
   download: downloadBlob, fileName: exportFilename,
+  /** How long one real metre is on screen, or 0 when that is not known. */
+  metre: () => (projectInfo?.assembly && projectInfo.modelScale ? projectInfo.modelScale * modelRoot.scale.x : 0),
   move: moveModel, setClock: (time) => upgrades.setClock(time),
   /** The side the person looks at the object from. */
   front: () => Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z),
