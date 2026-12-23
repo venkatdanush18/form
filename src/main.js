@@ -5776,7 +5776,7 @@ look = installLook({
 installFilm({
   button: $('#explainerVideoButton'), scene, renderer, modelRoot, components, geometryById, info: () => projectInfo,
   teacher: upgrades.teacher, bounds: shownBounds, canMove: () => upgrades.canMove(), guideSteps: () => upgrades.guideSteps(),
-  download: downloadBlob, fileName: exportFilename,
+  download: downloadBlob, fileName: exportFilename, movingParts: () => upgrades.movingParts(), measured: () => upgrades.teacher.measured(),
   /** How long one real metre is on screen, or 0 when that is not known. */
   metre: () => (projectInfo?.assembly && projectInfo.modelScale ? projectInfo.modelScale * modelRoot.scale.x : 0),
   move: moveModel, setClock: (time) => upgrades.setClock(time),

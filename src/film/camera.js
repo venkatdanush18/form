@@ -16,8 +16,8 @@ export function aim(camera, cut, time, subject, whole, front) {
   }
   const turn = base + rad(mix(...move.turn, at)), tilt = rad(mix(...move.tilt, at));
   const way = new THREE.Vector3(Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), Math.cos(turn) * Math.cos(tilt));
-  const distance = subject.radius / Math.sin(rad(LENS / 2)) * 1.12 * mix(...move.far, at), look = subject.centre.clone();
-  look.y -= distance * Math.tan(rad(LENS / 2)) * 0.15; // the captions need the bottom of the picture
+  const distance = subject.radius / Math.sin(rad(LENS / 2)) * 1.2 * mix(...move.far, at), look = subject.centre.clone();
+  look.y -= distance * Math.tan(rad(LENS / 2)) * 0.13; // the captions need the bottom of the picture
   camera.position.copy(look).addScaledVector(way, distance);
   camera.lookAt(look);
   const deep = Math.max(whole.radius, subject.radius);

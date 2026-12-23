@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from dotenv import load_dotenv
 
 from backend.assembly import jobs as assembly_jobs
-from backend.assembly import compare, gentle, kinds, places, doubts, recognise, sounds, step_import, teacher, voices, whatif
+from backend.assembly import anatomy, compare, gentle, kinds, places, doubts, recognise, sounds, step_import, teacher, voices, whatif
 
 load_dotenv()
 

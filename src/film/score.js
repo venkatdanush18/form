@@ -126,11 +126,12 @@ export async function score({ shots, length, voices, recipe, clicks = [], cutsAt
   }
   master.gain.setTargetAtTime(0, Math.max(0, length - 1.6), 0.4);
   const mixed = await context.startRendering();
-  // Leave a little room at the top, so that no player distorts it.
-  let peak = 0;
-  for (let channel = 0; channel < 2; channel += 1) for (const value of mixed.getChannelData(channel)) peak = Math.max(peak, Math.abs(value));
-  const scale = peak ? Math.min(2, 0.88 / peak) : 1;
-  for (let channel = 0; channel < 2; channel += 1) { const data = mixed.getChannelData(channel); for (let i = 0; i < data.length; i += 1) data[i] *= scale; }
+  // As loud as other videos, measured where there is sound. Peaks are rounded off, so that no player distorts them.
+  const sides = [mixed.getChannelData(0), mixed.getChannelData(1)], block = RATE * 0.4, powers = [];
+  for (let from = 0; from + block <= mixed.length; from += block) { let sum = 0; for (const data of sides) for (let i = from; i < from + block; i += 4) sum += data[i] ** 2; powers.push(sum * 4 / block / 2); }
+  const heard = powers.filter((power) => power > 1e-4), level = Math.sqrt(heard.reduce((sum, power) => sum + power, 0) / (heard.length || 1)), scale = level ? Math.min(4, 0.16 / level) : 1;
+  const round = (x) => { const size = Math.abs(x); return size < 0.6 ? x : Math.sign(x) * (0.6 + 0.28 * Math.tanh((size - 0.6) / 0.28)); };
+  for (const data of sides) for (let i = 0; i < data.length; i += 1) data[i] = round(data[i] * scale);
   return mixed;
 }
 

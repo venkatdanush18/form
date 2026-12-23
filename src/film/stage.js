@@ -45,9 +45,9 @@ export class Stage {
 
   addFloor(scene) {
     const size = 256, paint = Object.assign(document.createElement('canvas'), { width: size, height: size }), pen = paint.getContext('2d'), fade = pen.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-    fade.addColorStop(0, '#fff'); fade.addColorStop(0.35, '#999'); fade.addColorStop(1, '#000');
+    for (let i = 0; i <= 10; i += 1) { const tone = Math.round(255 * (1 - i / 10) ** 2.6); fade.addColorStop(i / 10, `rgb(${tone},${tone},${tone})`); }
     pen.fillStyle = fade; pen.fillRect(0, 0, size, size);
-    this.floor = new THREE.Mesh(new THREE.CircleGeometry(this.whole.radius * 5, 64), new THREE.MeshStandardMaterial({ color: 0x0a1222, roughness: 0.42, metalness: 0.2, transparent: true, alphaMap: new THREE.CanvasTexture(paint) }));
+    this.floor = new THREE.Mesh(new THREE.CircleGeometry(this.whole.radius * 5, 64), new THREE.MeshStandardMaterial({ color: 0x070d1a, roughness: 0.55, metalness: 0.1, transparent: true, alphaMap: new THREE.CanvasTexture(paint) }));
     this.floor.rotation.x = -Math.PI / 2;
     this.floor.position.set(this.whole.centre.x, this.whole.low - this.whole.radius * 0.004, this.whole.centre.z);
     this.floor.receiveShadow = true;
@@ -90,7 +90,7 @@ export class Stage {
     figure.rotation.y = front;
     figure.position.copy(whole.centre).addScaledVector(across, apart).setY(whole.low);
     const person = ball(figure.position.clone().setY(whole.low + tall / 2), tall * 0.54), high = Math.max(tall, size.y), wide = half + apart + tall * 0.2;
-    const both = ball(whole.centre.clone().addScaledVector(across, (apart + tall * 0.2 - half) / 2).setY(whole.low + high / 2), Math.max(high / 2, wide / 2 / 1.45));
+    const both = ball(whole.centre.clone().addScaledVector(across, (apart + tall * 0.2 - half) / 2).setY(whole.low + high / 2), Math.max(high / 2, wide / 2 / 1.45) * 1.08);
     return { from: tall < size.y ? person : { ...whole }, to: both };
   }
 
@@ -122,6 +122,9 @@ export class Stage {
     pen.drawImage(renderer.domElement, 0, 0, width, height);
     return this.canvas;
   }
+
+  /** Parts may move down while the object is open, so the floor makes room. */
+  sink(amount) { if (this.floor) this.floor.position.y = this.whole.low - this.whole.radius * 0.004 + Math.min(0, amount); }
 
   /** The picture sinks into darkness at the very start and the very end. */
   dim(amount) { if (amount <= 0) return; this.pen.globalAlpha = ease(amount); this.pen.fillStyle = '#000'; this.pen.fillRect(0, 0, this.width, this.height); this.pen.globalAlpha = 1; }

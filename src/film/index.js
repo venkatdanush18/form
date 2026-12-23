@@ -39,16 +39,24 @@ export async function storyOf(app, tell, stopped) {
   const steps = (told || (app.guideSteps() || []).filter((step) => step.parts?.length))
     .map((step) => ({ ...step, sure: told ? step.tour || step.written || heart || !!info.sample || !!step.source : true }));
   const rule = kind === 'machine' && !heart ? ruleFor(info.name) : null;
-  const { person, figure } = await someone(app, kind, heart), named = mainParts(app, steps), apart = canOpen(app, kind, heart);
+  const { person, figure } = await someone(app, kind, heart), { named, star } = mainParts(app, steps), apart = canOpen(app, kind, heart);
   const play = screenplay({ person, named: heart ? [] : named, count: app.components.length, apart, find: (pattern) => app.components.filter((part) => pattern.test(part.name)).map((part) => part.id), name: info.name, kind, heart, moves: app.canMove(), steps, law: rule && { law: rule.law, source: rule.source }, fact: rule || heart ? null : surpriseIn(steps), sources: teacher.sources() });
+  if (play && !heart && star.length) play.scenes[0].parts = star;
   return play && { ...play, kind, heart, figure, apart, person, guessed: !told };
 }
 
-/** Up to five parts worth a close-up: the ones the lesson talks about most, with names FORM is sure of. */
+/**
+ * named: up to five parts worth a close-up, in the order of the lesson. Parts that move, that the lesson talks about
+ * and that are large come first, and only names FORM is sure of are used. star: the part that opens the film.
+ */
 function mainParts(app, steps) {
-  const order = steps.flatMap((step) => step.parts || []), rank = (ids) => { const at = order.findIndex((id) => ids.includes(id)); return at < 0 ? 1e6 : at; };
-  const known = [...grouped(app.components).values()].filter((group) => !group.guess && group.name.length < 34 && /[a-z]/i.test(group.name));
-  return known.map((group) => ({ name: group.name, ids: group.ids, at: rank(group.ids) })).filter((group) => group.at < 1e6).sort((a, b) => a.at - b.at).slice(0, 5);
+  const moving = new Set(app.movingParts()), sizes = new Map(app.measured().map((part) => [part.id, Math.hypot(...part.size)])), largest = Math.max(...sizes.values(), 1e-6);
+  const about = steps.map((step) => step.parts || []), list = [...grouped(app.components).values()].filter((group) => !group.guess && group.name.length < 34 && /[a-z]/i.test(group.name)).map(({ name, ids }) => {
+    const told = about.filter((parts) => parts.some((id) => ids.includes(id))).length, size = Math.max(...ids.map((id) => sizes.get(id) || 0)) / largest;
+    return { name, ids, told, first: about.findIndex((parts) => parts.some((id) => ids.includes(id))), size, worth: (ids.some((id) => moving.has(id)) ? 1.4 : 0) + Math.min(told, 3) * 0.6 + size };
+  });
+  const star = list.filter((group) => group.size > 0.25 && group.size < 0.95).sort((a, b) => b.worth + b.size - a.worth - a.size)[0];
+  return { star: star?.ids || [], named: list.filter((group) => group.told).sort((a, b) => b.worth - a.worth).slice(0, 5).sort((a, b) => a.first - b.first) };
 }
 
 /** Buildings and organs stay whole. Everything else that FORM has as separate solids can come apart and go together again. */
@@ -72,7 +80,7 @@ function dress(app, story, cut) {
   const lit = shot.id === 'step' || (shot.id === 'parts' && !story.apart); // parts that are taken apart can be seen as they are
   const inside = story.heart ? (['parts', 'join', 'step', 'turn', 'end'].includes(shot.id) ? 'glass' : 'solid') : 'solid';
   look.flowing = story.heart && inside === 'glass';
-  look.focus = lit && ids.length && story.kind !== 'place' && ids.length < app.components.length ? { ids, tint: story.heart ? 0 : 0x2a5f80, keep: story.heart ? 0.08 : 0.13 } : null;
+  look.focus = lit && ids.length && story.kind !== 'place' && ids.length < app.components.length ? { ids, tint: story.heart ? 0 : 0x050505, keep: story.heart ? 0.08 : 0.13 } : null;
   look.setInside(inside);
   look.apply();
   if (story.heart) flow.show(shot.flow === 'all' ? null : shot.flow || null);
@@ -108,7 +116,7 @@ export async function film(app, { tell, progress, preview, signal, height = 1080
 
   // ---- The file
   const { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality, getFirstEncodableAudioCodec, getFirstEncodableVideoCodec } = await import('/vendor/mediabunny/mediabunny.min.js');
-  const width = Math.round(height * 16 / 9), bitrate = height > 800 ? 7e6 : 4e6;
+  const width = Math.round(height * 16 / 9), bitrate = height > 800 ? 4e6 : 2.5e6;
   const picture = await getFirstEncodableVideoCodec(['avc'], { width, height, quality: new Quality({ bitrate }) });
   const track = await getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: sound.sampleRate, quality: new Quality({ bitrate: 192000 }) });
   if (!picture || !track) throw new Error('This browser cannot write MP4 files. Please use the FORM app or Chrome.');
@@ -141,6 +149,7 @@ export async function film(app, { tell, progress, preview, signal, height = 1080
       else if (story.apart && shot.id === 'parts') open = apart = 1;
       else if (now.shot === joining) { open = 1 - ease((time - shot.from - 0.6) / (shot.to - shot.from - 1)); apart = (part) => 1 - ease((time - arrivals.get(part.id) + 0.7) / 0.7); }
       stage.open = open > 0;
+      stage.sink((opened.low - whole.low) * open);
       app.move(shot.still ? 0 : 1 / RATE, apart);
       if (now !== cut) {
         cut = now;
