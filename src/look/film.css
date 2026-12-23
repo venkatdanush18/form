@@ -49,9 +49,9 @@
 
 /* Glass: clear enough to belong to the room, with a bright edge where the sun meets it. */
 .look :is(.part-panel, .how-panel, .lesson-panel, .parts-drawer, .gesture-hud, .doubt-board, .sound-board, .app-sidebar, .more-controls, .project-dialog, .share-dialog) {
-  border: 1px solid #ffffffb3; background: linear-gradient(128deg, #fffffff0, #edf4ffdb 46%, #dbe8fbd9);
+  border: 1px solid var(--rim); background: var(--glass);
   -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
-  box-shadow: inset 1.5px 1.5px 0 #fff, inset -1px -1px 0 #7fb0f04d, inset 0 34px 44px -34px #ffe9c2cc, 0 34px 70px #03102e59, 0 6px 16px #03102e2e; }
+  box-shadow: inset 1.5px 1.5px 0 var(--rim), inset -1px -1px 0 #7fb0f04d, var(--glass-warm) 0 34px 70px #03102e59, 0 6px 16px #03102e2e; }
 .look :is(.part-panel, .how-panel, .lesson-panel, .doubt-board, .sound-board, .gesture-hud):not(.hidden, [hidden]) { animation: panel-right .55s cubic-bezier(.16, .8, .24, 1); }
 .look .parts-drawer:not(.hidden) { animation: panel-left .55s cubic-bezier(.16, .8, .24, 1); }
 .look .project-dialog, .look .share-dialog { animation: panel-up .55s cubic-bezier(.16, .8, .24, 1); }
@@ -64,7 +64,55 @@
 /* A slower computer gets still, plain glass. */
 .look.is-light * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .look.is-light .look-sun { display: none; }
-@media (prefers-reduced-transparency: reduce) { .look :is(.part-panel, .how-panel, .lesson-panel, .parts-drawer, .gesture-hud, .app-sidebar, .more-controls, .project-dialog, .share-dialog) { background: #f3f8ff; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (prefers-reduced-transparency: reduce) { .look :is(.part-panel, .how-panel, .lesson-panel, .parts-drawer, .gesture-hud, .app-sidebar, .more-controls, .project-dialog, .share-dialog) { background: var(--sheet); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 @media (prefers-reduced-motion: reduce) { .look-room::after { display: none; } }
-.look .project-dialog.is-building #stopBuildButton:not(.hidden) { position: sticky; z-index: 2; bottom: -6px; background: #e3edfc; box-shadow: 0 -8px 16px #e9f1fd; }
+.look .project-dialog.is-building #stopBuildButton:not(.hidden) { position: sticky; z-index: 2; bottom: -6px; background: var(--paper-on); box-shadow: 0 -8px 16px #e9f1fd; }
 .is-forging :is(.how-panel, .lesson-panel, .part-panel, .parts-drawer, .doubt-board, .sound-board, .inside-bar) { visibility: hidden; }
+
+/* A real place behind the object */
+.look-place { display: block; width: 100%; height: 100%; }
+.has-place .look-day { background: #b9d1f3; }
+.has-place.mode-dark .look-day { background: #071838; }
+.mode-dark:not(.has-place) .look-day { filter: brightness(.45) saturate(1.2); }
+.has-place .look-sun { display: none; }
+.has-place :is(.look-name, .topbar .brand, .look-hello h2, .look-hello p, .look-credit) { color: var(--on-place); text-shadow: var(--on-place-glow); }
+.has-place .look-room .look-name.look-name.look-name { text-shadow: none; }
+.has-place:not(.mode-dark) .look-film { background: radial-gradient(80% 82% at 50% 48%, #0000 62%, #0a2f7821); }
+.has-place .look-credit { bottom: 4px; }
+.has-place .look-ellipse ellipse { stroke: var(--on-place); }
+/* Hologram and the galaxy are dark in both modes. */
+.has-place .experience[data-view='hologram'] :is(.look-name, .look-ellipse ellipse) { color: #fff; stroke: #fff; }
+.has-place .experience:not(.no-model)[data-view='hologram'] .topbar .brand, .has-place:has(.experience[data-view='hologram']:not(.no-model)) .topbar .brand { color: #fff; text-shadow: none; }
+/* Things stand on the ground of the place. Only what can fly is in the air. */
+@media (min-width: 1100px) {
+  .has-place .look-float:not([data-name='Drone']) { animation: none; }
+  .has-place .look-float img { grid-area: 1 / 1; position: relative; filter: brightness(.84) contrast(1.16) saturate(.88) drop-shadow(0 3px 3px #04153a66); }
+  .has-place .look-float::before { content: ''; grid-area: 1 / 1; align-self: end; width: 112%; height: 13%; margin-bottom: -4%; border-radius: 50%; background: radial-gradient(#020b24e6, #020b2470 45%, #020b2400 70%); filter: blur(5px); }
+  .has-place .look-float[data-name='Drone']::before { opacity: 0; }
+  .has-place .look-float span { grid-area: 2 / 1; margin-top: 4px; }
+  .has-place .look-float[data-name='Jet engine'] { --x: 14% !important; --y: 61% !important; --size: 25vw !important; }
+  .has-place .look-float[data-name='Heart'] { --x: 32% !important; --y: 85.5% !important; --size: 4.7vw !important; }
+  .has-place .look-float[data-name='Electric motor'] { --x: 69% !important; --y: 85.5% !important; --size: 8.6vw !important; }
+  .has-place .look-float[data-name='Scissor lift'] { --x: 88% !important; --y: 58% !important; --size: 14.5vw !important; }
+  .has-place .look-float[data-name='Drone'] { --x: 70% !important; --y: 20% !important; --size: 17vw !important; }
+}
+.has-space .look-sun { display: none; }
+
+/* Light and dark mode. Every part of FORM uses these names for its colours. */
+.look { color-scheme: light; --paper: #fff; --paper-on: #e6f0ff; --sheet: #f6faff; --chip: #fffffff2; --edge: #a9c3ea; --rim: #fffc;
+  --text: #08275c; --text-soft: #46618a; --link: #0b4fc0; --unsure: #7a4a00; --right: #d5f3e2; --right-text: #0b4a2a; --wrong: #ffe0d6; --wrong-text: #8a2414;
+  --glass: linear-gradient(128deg, #fffffff0, #edf4ffe0 46%, #dbe8fbdb); --glass-warm: inset 0 34px 44px -34px #ffe9c2cc,;
+  --label: #061c44; --label-glow: #fffc; --on-place: #0a2f78; --on-place-glow: 0 0 18px #fff, 0 0 5px #fffc; }
+.look.mode-dark { color-scheme: dark; --paper: #12264e; --paper-on: #1f3b74; --sheet: #0a1836; --chip: #0c1f45f2; --edge: #3a5b96; --rim: #7fb0f04d;
+  --text: #eaf2ff; --text-soft: #afc6e8; --link: #a5ccff; --unsure: #ffd38a; --right: #14513a; --right-text: #c6f5db; --wrong: #6a2a1e; --wrong-text: #ffd9cf;
+  --glass: linear-gradient(128deg, #132a58f0, #0c1d42eb 46%, #081634eb); --glass-warm: inset 0 34px 44px -34px #6fa8ff40,;
+  --label: #fff; --label-glow: #020b24d9; --on-place: #fff; --on-place-glow: 0 2px 22px #020b24, 0 1px 4px #020b24cc; }
+.look.mode-dark :is(.app-sidebar, .more-controls, .parts-drawer, .part-panel, .how-panel, .lesson-panel, .gesture-hud, .inside-bar, .project-dialog, .share-dialog, .look-guide-card) { --fill: rgb(140 185 255 / .11); --fill-hover: rgb(140 185 255 / .22); --fill-line: rgb(140 185 255 / .3); --tint: #6fa8ff; --tint-line: #6fa8ff; }
+.look.mode-dark:not(.has-real) .look-disc:not(.active)::before { background: linear-gradient(150deg, #2a4a8c 20%, #13295a); box-shadow: inset 0 2px 0 #7fb0f0b3, 0 9px 0 #0a1a40, 0 10px 1px #050f28, 0 26px 30px #010614b3; }
+.look.mode-dark .look-disc:not(.active) { color: #fff; }
+.look.mode-dark :is(.compare-dialog, .shop-view) { background: linear-gradient(#0b2a66, #12264e 55%, #0a1836); }
+.look.mode-dark :is(#formTrust, #anotherModelButton) { box-shadow: 0 0 0 1px #3a5b96; }
+.look.mode-dark .look-float img { filter: brightness(.7) contrast(1.16) saturate(.9) drop-shadow(0 3px 3px #020b2499); }
+.look .look-guide .look-guide-card { background: var(--sheet); }
+.look .look-guide-top { color: var(--link); }
+.look-mode svg { width: 21px; height: 21px; }

@@ -8,6 +8,8 @@ import { ringLayout } from './ring.js';
 import { installHome } from './home.js';
 import { installGuide } from './guide.js';
 import { installForge, playTitles } from './scenes.js';
+import { Place, PLACES } from './place.js';
+import { Buttons } from './buttons.js';
 import { play, setSound, soundOn } from './score.js';
 
 const make = (html) => { const holder = document.createElement('template'); holder.innerHTML = html.trim(); return holder.content.firstElementChild; };
@@ -25,6 +27,50 @@ export function installLook(app) {
   const line = make('<div class="look-line" role="slider" tabindex="0" aria-label="Where Real ends and Hologram begins" aria-valuemin="10" aria-valuemax="90" hidden><i></i></div>');
   stage.prepend(room);
   stage.append(line, make('<div class="look-film" aria-hidden="true"></div>'));
+  // Light and dark mode. FORM starts like the computer, until someone chooses.
+  const nightTime = matchMedia('(prefers-color-scheme: dark)');
+  let mode = nightTime.matches ? 'dark' : 'light';
+  try { mode = { dark: 'dark', light: 'light' }[localStorage.getItem('form-mode')] || mode; } catch { /* private window */ }
+  const modeButton = make('<button type="button" class="look-round look-mode" id="modeButton"></button>');
+  function showMode() {
+    document.body.classList.toggle('mode-dark', mode === 'dark');
+    const next = mode === 'dark' ? 'Light mode' : 'Dark mode';
+    modeButton.innerHTML = icon(mode === 'dark' ? 'M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8' : 'M20 14.2A8.2 8.2 0 0 1 9.8 4 8.2 8.2 0 1 0 20 14.2');
+    modeButton.title = next;
+    modeButton.setAttribute('aria-label', next);
+  }
+  function setMode(next) {
+    if (next === mode) return;
+    mode = next;
+    world?.setMode(mode);
+    dressButtons();
+    app.light?.(null); // the object gets its light again, from the new time of day
+    showMode();
+  }
+  modeButton.addEventListener('click', () => { setMode(mode === 'dark' ? 'light' : 'dark'); try { localStorage.setItem('form-mode', mode); } catch { /* private window */ } });
+  nightTime.addEventListener('change', () => { let chosen = null; try { chosen = localStorage.getItem('form-mode'); } catch { /* private window */ } if (!chosen) setMode(nightTime.matches ? 'dark' : 'light'); });
+  showMode();
+  // The place behind the object. Without it, the painted room is still there.
+  let world = null;
+  const buttons = new Buttons();
+  const usePlace = () => !!world?.around && !document.body.classList.contains('has-space');
+  const leavePlace = () => { world?.canvas.remove(); world = views.world = null; document.body.classList.remove('has-place'); app.light?.(null); };
+  try {
+    world = views.world = new Place(Object.keys(PLACES)[0], mode);
+    room.querySelector('.look-day').append(world.canvas);
+    document.body.classList.add('has-place');
+    world.canvas.addEventListener('webglcontextlost', leavePlace);
+    world.loaded.then(dressButtons).catch(leavePlace);
+  } catch { leavePlace(); }
+  /** The buttons are made of the same light as the place. Without it, the painted buttons stay. */
+  async function dressButtons() {
+    if (!world?.around) return;
+    const wanted = mode, looks = await buttons.make(wanted, world.around).catch(() => null);
+    if (!looks || wanted !== mode) return;
+    for (const [name, picture] of Object.entries(looks)) document.body.style.setProperty(`--real-${name}`, picture);
+    document.body.classList.add('has-real');
+  }
+  const worldView = () => ({ ...area, centre: views.centre, floor: views.floor.position.y, size: (views.radius || 6.5) / 1.9, open: open && views.radius > 0 });
   const giant = room.querySelector('.look-name'), ellipse = room.querySelector('ellipse');
 
   // ---- Top: menu, search and the switch
@@ -37,6 +83,7 @@ export function installLook(app) {
   topbar.prepend(menuButton);
   topbar.append(search);
   topbar.querySelector('.top-actions').prepend(toggle);
+  topbar.querySelector('.top-actions').append(modeButton);
 
   // ---- Top left: who made the model, how sure FORM is, and a way to say it is wrong
   const facts = make('<div class="look-facts"><span id="formTrust"></span><span id="formWrongObject"></span></div>');
@@ -207,6 +254,13 @@ export function installLook(app) {
     glide.last = camera.position.clone();
     if (glide.time === 1) glide = null;
   }
+  /** A place is seen from a person's height, so that its horizon is in the picture. */
+  function lower() {
+    const { camera, controls } = app, seen = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+    seen.phi = Math.max(seen.phi, world.about.phi ?? 1.43);
+    camera.position.setFromSpherical(seen).add(controls.target);
+    camera.lookAt(controls.target);
+  }
   /** The object's name arrives like a film title. */
   function showTitle() { stage.classList.remove('is-revealed'); void giant.offsetWidth; stage.classList.add('is-revealed'); }
 
@@ -215,7 +269,7 @@ export function installLook(app) {
     views.plain = app.centred();
     views.calm = !app.apart() && !app.inPart() && !app.studying();
     if (fresh) settle = 1;
-    if (settle > 0 && (settle -= 1) === 0) { if (!app.apart()) views.ground(); aim(); if (!fresh) startGlide(); if (fresh) { fresh = false; glide = null; startOpening(); views.reveal(); showTitle(); play('reveal'); } }
+    if (settle > 0 && (settle -= 1) === 0) { if (!app.apart()) views.ground(); if (fresh && usePlace()) lower(); aim(); if (!fresh) startGlide(); if (fresh) { fresh = false; glide = null; startOpening(); views.reveal(); showTitle(); play('reveal'); } }
     if (opening) moveOpening(delta); else if (glide) moveGlide(delta);
     lastEye.copy(app.camera.position);
     lastTarget.copy(app.controls.target);
@@ -265,16 +319,16 @@ export function installLook(app) {
   return {
     /** A panel on the right was opened or closed. */
     refit: () => requestAnimationFrame(place),
-    setView, view: () => views.view, paint: (...rest) => views.paint(...rest), home,
+    setView, view: () => views.view, paint(context, width, height) { if (usePlace() && views.split > 0) world.render(app.camera, worldView(), true); views.paint(context, width, height, usePlace() ? world.canvas : null); }, home,
     /** Everything right of this part of the width is the dark room. */
     nightFrom: () => views.split,
     /** The camera was pointed somewhere new. */
     framed() { settle = 2; },
     modelChanged(ready) { open = fresh = ready; views.surfaces.living = !!app.info()?.anatomy; views.forget(); settle = 2; writeName(); $('exportStepButton').hidden = !app.info()?.assembly?.step; home.show(!ready); if (ready) guide.modelReady(); },
     /** How much the look may cost: 0 and 1 are the full film look, 2 is a light one, 3 is the lightest. */
-    setQuality(level) { views.quality = level; },
+    setQuality(level) { views.quality = level; if (world) world.quality = level; },
     /** True while the look itself moves something. */
     moving: () => fresh || settle > 0 || !!opening || !!glide || views.busy,
-    render(delta) { follow(delta); drawLine(views.render(delta)); },
+    render(delta) { follow(delta); views.placed = usePlace(); document.body.classList.toggle('has-place', !!world && !document.body.classList.contains('has-space')); app.light?.(views.placed ? world : null); if (views.placed && views.split > 0) world.render(app.camera, worldView()); drawLine(views.render(delta)); },
   };
 }
