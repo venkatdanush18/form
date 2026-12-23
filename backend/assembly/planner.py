@@ -217,11 +217,13 @@ def clean_plan(raw: dict, name: str) -> list[dict]:
         if not isinstance(item, dict):
             continue
         label = re.sub(r"\s+", " ", re.sub(r"[_{}\[\]<>|\\/]+", " ", str(item.get("name", "")))).strip()[:60]
-        if not label or label.casefold() in used or label.casefold() in BARE_SHAPES or (" ".join(terms(label)) == whole and whole):
+        if not label or label.casefold() in used:
+            continue
+        if not raw.get("ready") and (label.casefold() in BARE_SHAPES or (" ".join(terms(label)) == whole and whole)):
             continue
         # "Fan blade" after "Blades" on a fan is the same part again, not a second one.
         words, own = all_words(label), all_words(name)
-        if any(words ^ all_words(part["name"]) <= own and words & all_words(part["name"]) for part in parts):
+        if not raw.get("ready") and any(words ^ all_words(part["name"]) <= own and words & all_words(part["name"]) for part in parts):
             continue
         try:
             size = [abs(float(item[key])) * factor for key in ("w", "h", "d")]
@@ -268,6 +270,11 @@ def clean_plan(raw: dict, name: str) -> list[dict]:
             "place": place if place == "at" or parts else "base", "target": target["name"] if parts and target and place != "at" else "", "pos": pos,
             "count": count, "pattern": pattern, "detail": detail,
         }
+        if item.get("drawing"):  # an outline, already checked, from a ready layout
+            part["drawing"] = item["drawing"]
+        part.update({key: item[key] for key in ("mount", "home", "painted") if item.get(key)})  # what a piece is fixed to, for closing gaps, and whether its colour is paint
+        if item.get("spots"):
+            part["spots"] = [[value * factor for value in spot] for spot in item["spots"]]
         if item.get("ring"):  # only hand-written layouts set this
             part["ring_axis"], part["ring_radius"] = item["ring"][0], float(item["ring"][1:]) * factor
         used[label.casefold()] = part

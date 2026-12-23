@@ -17,7 +17,7 @@ CHOICES = ["natural", *COLOURS]  # what a plan may say
 SAME = {"gray": "grey", "amber": "orange", "golden": "gold", "beige": "cream", "violet": "purple", "clear": "natural"}
 _WORDS = "|".join([*COLOURS, *SAME])
 WORD = re.compile(rf"\b({_WORDS})\b", re.I)
-PAINTABLE = {"painted-metal", "white-paint", "plastic", "fabric", "leather", "ceramic", "glass", "rubber", "organic"}
+PAINTABLE = {"painted-metal", "white-paint", "plastic", "fabric", "leather", "ceramic", "glass", "rubber", "organic", "water"}
 METAL = {"steel", "dark-metal", "aluminium"}
 PAINT = {"white", "black", "red", "orange", "yellow", "green", "blue", "cream"}  # on metal these can only be paint
 MEANING = [  # colours that road and safety rules fix for every machine
@@ -63,7 +63,7 @@ def light_of(part: dict, colour: str) -> tuple[int, int, int] | None:
     """The light a part gives when the object works, or nothing."""
     name, material = part["name"], part["material"]
     if FIRE.search(name):
-        return HOT
+        return COOL if colour == "blue" else HOT  # a gas flame with enough air is blue
     if HOLDS.search(name):
         return None
     if LAMP.search(name) and (material in CARRIES_LIGHT or re.search(r"\b(?:filament|led)s?\b", name, re.I)):
@@ -77,7 +77,7 @@ def dress(parts: list[dict]) -> list[dict]:
         part.pop("tint", None)
         part.pop("glow", None)
         colour = colour_of(part)
-        if colour and (part["material"] in PAINTABLE or (part["material"] in METAL and colour in PAINT)):
+        if colour and (part["material"] in PAINTABLE or ((part["material"] in METAL or part.get("painted")) and colour in PAINT)):
             part["tint"] = list(COLOURS[colour])
         light = light_of(part, colour)
         if light:

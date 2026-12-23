@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 
+from . import templates
 from .research import terms
 
 DESK_FAN = """mm
@@ -241,4 +242,4 @@ def find_blueprint(name: str) -> dict | None:
             unit, *rows = table.splitlines()
             keys = ("name", "system", "role", "shape", "axis", "w", "h", "d", "material", "place", "target", "count", "pattern", "detail")
             return {"summary": summary, "unit": unit, "parts": [_row(dict(zip(keys, row.split("|")))) for row in rows]}
-    return None
+    return templates.find(name)

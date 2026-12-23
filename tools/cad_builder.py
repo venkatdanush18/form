@@ -22,6 +22,7 @@ from build123d import (
 )
 from OCP.BRepTools import BRepTools
 from PIL import Image
+from scipy.interpolate import PchipInterpolator
 from trimesh.visual.material import PBRMaterial
 
 FALLBACK = {  # base colour, metallic, roughness, texture tile in metres
@@ -484,11 +485,12 @@ def _box(shape, exact: bool) -> tuple[np.ndarray, np.ndarray]:
 
 def fit_to_size(shape, part: dict):
     """Make the solid fill the planned size, whatever the shape code did."""
-    size, exact = part["size"], part["shape"] in PADDED
+    size, exact = part["size"], part["shape"] in PADDED or bool(part.get("drawing"))
     if isinstance(shape, (list, tuple)):
         shape = Compound(children=list(shape))
     low, high = _box(shape, exact)
-    axis = "xyz".index(part["axis"]) if part["shape"] in ROUND else None
+    turned_part = part["drawing"]["make"] == "turned" if part.get("drawing") else part["shape"] in ROUND
+    axis = "xyz".index(part["axis"]) if turned_part else None
     factors = [target / max(b - a, 1e-9) for target, a, b in zip(size, low, high)]
     if axis is not None:
         # Round parts keep their centre line and stay round. Three blades fill less of the box than their circle does.
@@ -520,12 +522,115 @@ def cutter(cut: dict):
     return Pos(*cut["center"]) * solid
 
 
+TURN = {"x": Rot(0, 90, 0), "y": Rot(-90, 0, 0), "z": Rot(0, 0, 0)}
+
+
+def flowing(points: list, steps: int = 6) -> np.ndarray:
+    """More points between the given ones. The curve never swings wider than the points themselves."""
+    points = np.array(points, float)
+    places = np.concatenate([[0], np.cumsum(np.maximum(np.linalg.norm(np.diff(points, axis=0), axis=1), 1e-6))])
+    fine = np.unique(np.concatenate([np.linspace(a, b, steps, endpoint=False) for a, b in zip(places, places[1:])] + [places[-1:]]))
+    return PchipInterpolator(places, points)(fine)
+
+
+def closed_surface(shape) -> bool:
+    size = max(shape.bounding_box().size)
+    vertices, faces = shape.tessellate(size * 0.004, 0.5)
+    BRepTools.Clean_s(shape.wrapped)
+    _, inverse = np.unique(np.round(np.array([[p.X, p.Y, p.Z] for p in vertices]) / (size * 2e-6)), axis=0, return_inverse=True)
+    faces = inverse.reshape(-1)[np.array(faces)]
+    faces = faces[(faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 0] != faces[:, 2])]
+    return bool(trimesh.Trimesh(np.zeros((faces.max() + 1, 3)), faces, process=False).is_watertight)
+
+
+def drawn_shape(part: dict):
+    """The outline that backend/assembly/drawing.py checked, in shares of the part's own space. Sizes are fitted afterwards."""
+    drawing, size = part["drawing"], np.array(part["size"], float)
+    points, make = drawing["points"], drawing["make"]
+    width, height, depth = part["size"]
+    u, v, l = {"x": (depth, height, width), "y": (width, depth, height), "z": (width, height, depth)}[part["axis"]]
+    opened = drawing.get("open", "closed")
+    if part.get("hollow") and opened == "closed":
+        opened = "shell"
+    if make == "turned":
+        r = min(u, v) / 2
+        line = flowing(points) if drawing["curved"] else np.array(points, float)
+        line = [(float(radius) * r, (float(at) - 0.5) * l) for radius, at in line]
+        if opened == "closed":
+            return TURN[part["axis"]] * turned([(0, line[0][1]), *line, (0, line[-1][1])])
+        wall = min(r, l) * 0.08
+        inner = [(max(radius - wall, r * 0.01), at) for radius, at in line]
+        low, high = line[0][1] + (0 if opened in {"bottom", "both"} else wall), line[-1][1] - (0 if opened in {"top", "both"} else wall)
+        radius_at = lambda at: float(np.interp(at, [item[1] for item in inner], [item[0] for item in inner]))
+        core = [(radius_at(low), low), *[item for item in inner if low < item[1] < high], (radius_at(high), high)]
+        # Cut a little past an open end, so no thin skin is left there.
+        core = [(core[0][0], low - (wall if opened in {"bottom", "both"} else 0)), *core, (core[-1][0], high + (wall if opened in {"top", "both"} else 0))]
+        return TURN[part["axis"]] * (turned([(0, line[0][1]), *line, (0, line[-1][1])]) - turned([(0, core[0][1]), *core, (0, core[-1][1])]))
+    if make == "lofted":
+        def body(inset: float, low: float = 0, high: float = 0):
+            sections = []
+            for index, (at, wide, deep) in enumerate(points):
+                a, b = max(wide * u - 2 * inset, u * 0.02), max(deep * v - 2 * inset, v * 0.02)
+                place = (at - 0.5) * l + (low if index == 0 else high if index == len(points) - 1 else 0)
+                sections.append(Pos(0, 0, place) * RectangleRounded(a, b, min(a, b) * (0.06 + 0.43 * drawing["round"])))
+            return loft(sections, ruled=not drawing["curved"])
+        solid = body(0)
+        if opened != "closed":
+            wall = min(u, v, l) * 0.06
+            solid -= body(wall, -wall if opened in {"bottom", "both"} else wall, wall if opened in {"top", "both"} else -wall)
+        return TURN[part["axis"]] * solid
+    if drawing.get("strokes"):
+        lines = [*drawing["strokes"], points]
+        return Compound(children=[drawn_shape({**part, "drawing": {**drawing, "points": line, "strokes": None}}) for line in lines])
+    if make == "bent":
+        thick = max(sorted(size)[1] * drawing["thick"], max(size) * 0.012) if min(size) > max(size) * 0.02 else min(size)
+        radius = min(thick, max(min(size), max(size) * 0.012)) / 2
+        room = np.maximum(size - 2 * radius, 0)
+        path = [tuple(point) for point in (np.array(points) - 0.5) * room]
+        path = [point for index, point in enumerate(path) if index == 0 or math.dist(point, path[index - 1]) > radius * 0.4]
+        if drawing["curved"]:
+            line = Spline(*path)
+            try:
+                tube = sweep(Plane(origin=line @ 0, z_dir=line % 0) * Circle(radius), path=line)
+                if closed_surface(tube):
+                    return tube
+            except Exception:
+                pass
+            # A bend tighter than the tube folds the surface into itself, so it is built from short rods instead.
+            path = [tuple(line @ (index / 28)) for index in range(29)]
+        return Compound(children=[*[_rod(a, b, radius) for a, b in zip(path, path[1:])], *[Pos(*point) * Sphere(radius) for point in path]])
+    # Flat: cut from a sheet that lies across the thinnest direction, seen from its front, from above or from the right.
+    thin = drawing.get("across", int(size.argmin()))
+    outline = np.array(points, float) - 0.5
+    if drawing["curved"]:
+        closed = flowing([*outline, outline[0]])
+        outline = closed[:-1]
+    across, up = {0: (depth, height), 1: (width, depth), 2: (width, height)}[thin]
+    sheet = Polygon(*[(float(a) * across, float(b) * up) for a, b in outline], align=None)
+    if thin == 0:  # the sheet's own x runs along z, and its y up
+        return Rot(0, -90, 0) * extrude(sheet, size[0] / 2, both=True)
+    if thin == 1:
+        return Rot(-90, 0, 0) * extrude(sheet, size[1] / 2, both=True)
+    return extrude(sheet, size[2] / 2, both=True)
+
+
+def solid_of(part: dict, make):
+    shape = fit_to_size(make(part), part)
+    if not shape.volume or shape.volume <= 0:
+        raise ValueError("empty solid")
+    return shape
+
+
 def build_part(part: dict):
-    notes = []
+    notes, shape = [], None
+    if part.get("drawing"):
+        try:
+            shape = solid_of(part, drawn_shape)
+        except Exception as error:
+            notes.append(f"Its own outline could not be drawn ({type(error).__name__}); a plain {part['shape']} is used.")
+            part = {key: value for key, value in part.items() if key != "drawing"}
     try:
-        shape = fit_to_size(world_shape(part), part)
-        if not shape.volume or shape.volume <= 0:
-            raise ValueError("empty solid")
+        shape = shape or solid_of(part, world_shape)
     except Exception as error:
         notes.append(f"Detailed {part['shape']} failed ({type(error).__name__}); a plain block of the same size is used.")
         shape = Box(*part["size"])
@@ -545,6 +650,40 @@ def build_part(part: dict):
             notes.append("An opening for a neighbouring part could not be cut.")
     copies = [Pos(*position) * shape for position in part["positions"]]
     return (copies[0] if len(copies) == 1 else Compound(children=copies)), notes
+
+
+TOWARDS = {"above": (1, -1), "below": (1, 1), "left": (0, 1), "right": (0, -1), "front": (2, -1), "behind": (2, 1)}
+
+
+def close_gaps(parts: list[dict], shapes: list) -> list:
+    """Slide a part up to the one it is mounted on. The plan let their boxes touch, and a drawn outline can be slimmer than its box."""
+    shapes, at = list(shapes), {part["name"]: index for index, part in enumerate(parts)}
+    for index, part in enumerate(parts):
+        home, place = at.get(part.get("target") or part.get("home")), part.get("mount") or part.get("place")
+        if home is None or place not in TOWARDS or part["count"] != 1 or not (part.get("drawing") or parts[home].get("drawing")):
+            continue
+        axis, sign = TOWARDS[place]
+        limit, near = (part["size"][axis] + parts[home]["size"][axis]) / 2, max(part["size"]) * 0.004
+        moved, step = 0.0, [0.0, 0.0, 0.0]
+        for _ in range(16):  # each step is the free distance, so the part cannot run into the other one
+            step[axis] = sign * moved
+            gap = (Pos(*step) * shapes[index]).distance_to(shapes[home])
+            if gap <= near or moved > limit:
+                break
+            moved += gap
+        if gap <= near < moved <= limit:
+            pass
+        elif part.get("mount") and gap > near:  # beside a slimmer outline there is nothing in that direction, so take the shortest way
+            _, here, there = shapes[index].distance_to_with_closest_points(shapes[home])
+            step = [b - a for a, b in zip(here, there)]
+        else:
+            continue
+        family = {part["name"]}
+        for other_index, other in enumerate(parts):
+            if other_index == index or (other.get("target") or other.get("home")) in family:
+                family.add(other["name"])
+                shapes[other_index] = Pos(*step) * shapes[other_index]
+    return shapes
 
 
 # Some scans are near black, which hides detail on FORM's dark stage.
@@ -643,11 +782,13 @@ def painted(surface, material: PBRMaterial, tile: float):
 
 def textured_mesh(shape, part: dict, textures: Path, cache: dict):
     size = max(part["size"])
-    thin = part["shape"] in {"cage", "lattice", "coil", "cable", "torus", "bikeframe", "handlebar"}
-    vertices, faces = shape.tessellate(max(size * (0.006 if thin else 0.0015), 0.01), 0.7 if thin else 0.22)
+    thin = part["shape"] in {"cage", "lattice", "cable", "torus", "bikeframe", "handlebar"}
+    smooth = part["shape"] in {"sphere", "coil"} or (part.get("drawing") or {}).get("make") == "turned"
+    vertices, faces = shape.tessellate(max(size * (0.006 if thin else 0.0015), 0.01), 0.5 if thin else 0.15 if smooth else 0.22)
     points = np.array([[p.X, p.Y, p.Z] for p in vertices])
-    # Faces are meshed one by one, so weld their shared edges before checking the surface.
-    _, first, inverse = np.unique(np.round(points / (size * 2e-6)), axis=0, return_index=True, return_inverse=True)
+    # Faces are meshed one by one, so weld their shared edges before checking the surface. The small shift keeps
+    # round numbers, where most edges lie, away from the border between two rounding steps.
+    _, first, inverse = np.unique(np.round(points / (size * 2e-6) + 0.3137), axis=0, return_index=True, return_inverse=True)
     faces = inverse.reshape(-1)[np.array(faces)]
     faces = faces[(faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 0] != faces[:, 2])]
     watertight = trimesh.Trimesh(points[first] / 1000.0, faces, process=False)
@@ -661,8 +802,9 @@ def main() -> int:
     recipe = json.loads(recipe_path.read_text(encoding="utf-8"))
     scene, solids, report, cache = trimesh.Scene(), [], [], {}
     total = len(recipe["parts"])
-    for index, part in enumerate(recipe["parts"], start=1):
-        shape, notes = build_part(part)
+    built = [build_part(part) for part in recipe["parts"]]
+    shapes = close_gaps(recipe["parts"], [shape for shape, _ in built])
+    for index, (part, shape, (_, notes)) in enumerate(zip(recipe["parts"], shapes, built), start=1):
         mesh, watertight, texture = textured_mesh(shape, part, textures, cache)
         node = part["name"]
         scene.add_geometry(mesh, node_name=node, geom_name=node)
