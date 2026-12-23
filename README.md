@@ -168,6 +168,7 @@ Use **Parts** to search the model inventory and focus a component. X-ray and exp
 Open **More** for:
 
 - **Export GLB** — save the current assembly with hologram effects removed.
+- **Design, test, print** — press **Design and test** on the home screen, choose a wall hook, shelf bracket, bridge beam, phone stand, or pair of gears, and set its sizes. Load it until it breaks, see where and why, improve it, and save it for a 3D printer. The strength comes from handbook values and school beam theory, so test a real print before you trust it.
 - **3D print** — save a 3MF for Bambu Studio, Orca Slicer, PrusaSlicer, or Cura, or an STL without colours. Choose the longest side in millimetres, the bed, one assembled piece or a kit of flat parts, and how many filament colours to use. FORM makes CAD curves smoother for the chosen size, closes surface faults, leaves out parts under 0.8 mm, and says when something is too big for the bed. Bambu Studio 2.5 and later reads the colours and asks you to confirm them; in older versions, set each part's filament by hand.
 - **Export STEP** — save the real-size CAD solids for FreeCAD, Fusion, or another CAD app. Anatomy has no STEP file because it is mesh data.
 - **Export manifest** — save part names, local anchors, explode vectors, descriptions, material notes, sound keys, research citations, and the selected open sound’s license/artist/source as JSON.
