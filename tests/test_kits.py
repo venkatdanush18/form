@@ -69,6 +69,28 @@ class Machines(unittest.TestCase):
         self.assertEqual([part["shape"] for part in parts], ["brakedisc", "cylinder", "cylinder"])
 
 
+    def test_a_pump_planned_crosswise_is_threaded_on_its_shaft(self):
+        def part(name, shape, axis, size, place="inside", target="Casing", count=1):
+            return {"name": name, "system": "S", "role": "", "shape": shape, "axis": axis, "size": list(size), "material": "steel", "place": place, "target": target, "pos": [0, 0, 0], "count": count, "pattern": "row" if count > 1 else "single", "detail": 0}
+
+        parts = [part("Casing", "cylinder", "x", (400, 430, 430), "base", ""), part("Shaft", "shaft", "y", (40, 600, 40), "through"), part("Impeller", "blades", "x", (200, 200, 200)), part("Bearings", "cylinder", "y", (30, 150, 30), count=2), part("Shaft seal", "cylinder", "y", (52, 99, 52))]
+        machine_kit.point_along(parts)
+        planner.ground_plan(parts, Research([], [], []))
+        layout.solve(parts)
+        machine_kit.line_up(parts)
+        shaft, *ring = parts[1:]
+        spans = []
+        for item in ring:
+            self.assertEqual(item["axis"], shaft["axis"])
+            for spot in item["positions"]:
+                self.assertEqual((spot[1], spot[2]), (shaft["positions"][0][1], shaft["positions"][0][2]))
+                self.assertGreater(min(item["size"][1:]), shaft["size"][1])
+                spans.append((spot[0] - item["size"][0] / 2, spot[0] + item["size"][0] / 2))
+        spans.sort()
+        self.assertEqual(len(spans), 4)
+        self.assertTrue(all(before[1] <= after[0] for before, after in zip(spans, spans[1:])), spans)
+
+
 class Temples(unittest.TestCase):
     def plan(self, form=FORM, text=ARTICLE):
         return temple_kit.fit(form, temple_kit.facts("Example Temple", read(text)))

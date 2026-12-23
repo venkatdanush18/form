@@ -32,7 +32,7 @@ FALLBACK = {  # base colour, metallic, roughness, texture tile in metres
     "water": ((54, 128, 176), 0.0, 0.08, 1.0), "organic": ((112, 140, 92), 0.0, 0.8, 0.3),
 }
 ROUND = {"sphere", "dome", "torus", "gear", "blades", "cage", "coil", "windings", "wheel", "tire", "bolt", "cone", "tube", "cylinder", "shaft", "finned"}
-ROUND |= {"stator", "coils", "rotorcore", "rotorcage", "bearing", "piston", "flywheel", "pulley", "planetary", "brakedisc", "stages", "impeller", "casing", "crankshaft", "camshaft", "cell"}
+ROUND |= {"stator", "coils", "rotorcore", "rotorcage", "bearing", "piston", "flywheel", "pulley", "planetary", "brakedisc", "stages", "impeller", "casing", "crankshaft", "camshaft", "cell", "sleeve"}
 PADDED = {"sphere", "dome", "torus", "blades"}
 TAPERED = {"cone", "sphere", "dome"}  # a straight bore would break through their walls
 TEXTURE_ALIAS = {"copper": "steel", "brass": "steel"}
@@ -119,6 +119,10 @@ def machine_shape(part: dict, r: float, l: float):
         count = max(6, min(int(2 * math.pi * middle / (ball * 2.7)), 14))
         cage = Cylinder(middle + ball * 0.16, ball * 1.1) - Cylinder(middle - ball * 0.16, l) - around(count, Pos(middle, 0, 0) * Sphere(ball * 1.04))
         return [outer, inner, cage, *around(count, Pos(middle, 0, 0) * Sphere(ball))]
+    if shape == "sleeve":  # a seal or a bush: a ring with a flange, open for its shaft
+        hole = min(max(bore, r * 0.5), r * 0.85)
+        lip = (r + hole) / 2 if r - hole > 0.1 * r else r
+        return turned([(hole, -l / 2), (r, -l / 2), (r, -l * 0.2), (lip, -l * 0.2), (lip, l / 2), (hole, l / 2)])
     if shape == "piston":
         groove, land = l * 0.045, l * 0.075
         edge = [(0, l / 2 - l * 0.04), (r * 0.62, l / 2 - l * 0.04), (r * 0.74, l / 2), (r * 0.985, l / 2)]

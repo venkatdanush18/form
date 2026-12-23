@@ -792,6 +792,8 @@ def build_cad(job: Job, work: Path) -> dict:
     job.parts = [part["name"] for part in parts]
     job.report(2, 58, "Checking parts and sizes against the sources")
 
+    if not by_hand:
+        machine_kit.point_along(parts)
     corrected = [] if by_hand else checker.prepare(parts)
     checker.remember(parts)
     measurement, body = _whole_size(job, research, parts)
@@ -817,6 +819,8 @@ def build_cad(job: Job, work: Path) -> dict:
         layout_check["corrected"] = corrected
         job.report(2, 59, f"Checked the layout: {layout_check['found']} problems found, {layout_check['fixed']} fixed")
 
+    if not by_hand:
+        machine_kit.line_up(parts)
     size = body["size"] if body else layout.overall_size(parts)
     parts = machine_kit.detailed(parts)
     job.parts = [part["name"] for part in parts]

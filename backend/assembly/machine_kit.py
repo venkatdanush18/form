@@ -15,6 +15,7 @@ ROUND = {"cylinder", "tube", "torus", "finned", "gear", "shaft", "wheel", "cone"
 # What the part is called, the plain shapes it may replace, and the detailed shape.
 RULES = [
     (r"\b(?:ball |roller |main |front |rear |wheel |shaft )*bearings?$", {"cylinder", "tube", "torus"}, "bearing"),
+    (r"\b(?:shaft seals?|mechanical seals?|oil seals?|bushings?|bush)$", {"cylinder", "tube", "torus"}, "sleeve"),
     (r"\bcrank ?shaft\b", {"shaft", "cylinder"}, "crankshaft"),
     (r"\bcam ?shafts?\b", {"shaft", "cylinder"}, "camshaft"),
     (r"^(?!.*\b(?:rod|pin|rings?|caliper|housing)\b).*\bpistons?\b", {"cylinder", "tube"}, "piston"),
@@ -64,6 +65,86 @@ def _free(name: str, taken: set[str]) -> str:
         label, number = f"{name} {number}", number + 1
     taken.add(label.casefold())
     return label
+
+
+# What sits on a shaft, by how near it is to the middle of the machine. Bearings go to the ends.
+CARRIED = [
+    (re.compile(r"\b(?:impellers?|rotor|armature|turbine wheel|fly ?wheel)$", re.I), 0), (re.compile(r"\b(?:shaft seals?|mechanical seals?|oil seals?|bushings?|bush|collar)$", re.I), 1),
+    (re.compile(r"\b(?:bearings?)$", re.I), 2),
+]
+
+
+def _carried(part: dict) -> int | None:
+    return next((order for pattern, order in CARRIED if pattern.search(part["name"]) and part["shape"] in ROUND), None)
+
+
+def _turned(part: dict, axis: str) -> None:
+    """Point a round part along another axis and keep its own length and width."""
+    size, old, new = part["size"], AXES[part["axis"]], AXES[axis]
+    size[old], size[new] = size[new], size[old]
+    part["axis"] = axis
+
+
+def one_shaft(parts: list[dict]) -> dict | None:
+    """The only shaft of a machine with something on it. With two or more shafts, no rule can tell what sits where."""
+    shafts = [part for part in parts if part["shape"] == "shaft" and part["count"] == 1 and re.search(r"\bshaft$", part["name"], re.I)]
+    return shafts[0] if len(shafts) == 1 and any(_carried(part) == 0 and part["count"] == 1 for part in parts) else None
+
+
+def point_along(parts: list[dict]) -> None:
+    """Before the layout is solved: the shaft and all that turns on it point the same way. Small models often cross them."""
+    shaft = one_shaft(parts)
+    if not shaft:
+        return
+    main = next(part for part in parts if _carried(part) == 0 and part["count"] == 1)
+    longest = max(range(3), key=lambda index: shaft["size"][index])
+    shaft["axis"] = "xyz"[longest]
+    _turned(shaft, main["axis"])
+    thick = sorted(shaft["size"])[1]
+    axis = AXES[main["axis"]]
+    for part in parts:
+        order = _carried(part)
+        if order is None or part is main:
+            continue
+        _turned(part, main["axis"])
+        if part["sourced_dimensions"] if "sourced_dimensions" in part else False:
+            continue
+        # A ring round a shaft is wider than the shaft and not much longer than it is wide.
+        width = thick * (2.2 if order == 2 else 1.7)
+        part["size"] = [min(part["size"][index], width * 0.45) if index == axis else width for index in range(3)]
+
+
+def line_up(parts: list[dict]) -> None:
+    """After the layout is solved: thread them on the shaft, bearings at its ends, with none inside another."""
+    shaft = one_shaft(parts)
+    if not shaft:
+        return
+    axis = AXES[shaft["axis"]]
+    centre, half = shaft["positions"][0], shaft["size"][axis] / 2
+    carried = sorted((part for part in parts if _carried(part) is not None and part["axis"] == shaft["axis"]), key=_carried)
+    main = next((part for part in carried if _carried(part) == 0 and part["count"] == 1), None)
+    if main is None:
+        return
+    house = next((part for part in parts if part["name"] == main["target"] and part.get("hollow")), None)
+    room = min(half, house["size"][axis] / 2 - 2 * house["wall"]) if house else half
+    at = lambda along: [centre[index] + along if index == axis else centre[index] for index in range(3)]
+    middle = max(-room * 0.35, min(room * 0.35, main["positions"][0][axis] - centre[axis]))
+    main["size"][axis] = min(main["size"][axis], room * 0.9, 0.6 * min(value for index, value in enumerate(main["size"]) if index != axis) if re.search("impeller", main["name"], re.I) else room * 2)
+    main["positions"], main["cuts"] = [at(middle)], []
+    side, reach = 1, {1: middle + main["size"][axis] / 2, -1: middle - main["size"][axis] / 2}
+    for part in carried:
+        if part is main:
+            continue
+        places, long = [], part["size"][axis]
+        for _ in range(part["count"]):
+            if _carried(part) == 2:  # as far apart as the housing allows
+                spot = side * max(abs(reach[side]) + long * 0.6, min(room - long * 0.6, half - long))
+            else:
+                spot = reach[side] + side * long * 0.6
+                reach[side] = spot + side * long * 0.5
+            places.append(at(spot))
+            side = -side
+        part["positions"], part["cuts"] = places, []
 
 
 def detailed(parts: list[dict]) -> list[dict]:
