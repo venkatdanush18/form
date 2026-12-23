@@ -11,7 +11,7 @@ import { installGuide } from './guide.js';
 import { installForge, playTitles } from './scenes.js';
 import { Place, PLACES } from './place.js';
 import { Buttons } from './buttons.js';
-import { play, setSound, soundOn } from './score.js';
+import { play, ready, setSound, soundOn } from './score.js';
 
 const make = (html) => { const holder = document.createElement('template'); holder.innerHTML = html.trim(); return holder.content.firstElementChild; };
 const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -61,7 +61,7 @@ export function installLook(app) {
     room.querySelector('.look-day').append(world.canvas);
     document.body.classList.add('has-place');
     world.canvas.addEventListener('webglcontextlost', leavePlace);
-    world.loaded.then(dressButtons).catch(leavePlace);
+    world.loaded.then(() => { setTimeout(() => { if (!open && !before) views.warm().catch(() => {}); }, 2500); return dressButtons(); }).catch(leavePlace);
   } catch { leavePlace(); }
   /** The buttons are made of the same light as the place. Without it, the painted buttons stay. */
   async function dressButtons() {
@@ -231,7 +231,7 @@ export function installLook(app) {
     opening.last.copy(camera.position);
     if (opening.time === 1) opening = null;
   }
-  for (const kind of ['pointerdown', 'wheel', 'keydown']) stage.addEventListener(kind, () => { if (views.cover.showing) stage.style.removeProperty('--cover'); opening = null; glide = null; views.hurry(); }, { capture: true, passive: true });
+  for (const kind of ['pointerdown', 'wheel', 'keydown']) stage.addEventListener(kind, () => { if (views.cover.showing) stage.style.removeProperty('--cover'); if (views.cover.held && glide) { glide.time = 1; moveGlide(0); } opening = null; glide = null; views.hurry(); }, { capture: true, passive: true });
 
   // When FORM points the camera somewhere new, it travels there in one smooth move.
   let glide = null;
@@ -263,7 +263,7 @@ export function installLook(app) {
     camera.lookAt(controls.target);
   }
   /** The object's name arrives like a film title. */
-  function showTitle() { stage.classList.remove('is-revealed'); void giant.offsetWidth; stage.classList.add('is-revealed'); }
+  function showTitle() { stage.classList.remove('is-revealed', 'is-starting'); void giant.offsetWidth; stage.classList.add('is-revealed'); }
 
   // While an object is made: the warehouse with its lights low, and something under a cloth.
   let before = null;
@@ -293,7 +293,7 @@ export function installLook(app) {
     before = null;
   }
 
-  let fresh = false;
+  let fresh = false, starting = false; // starting: the object is ready, and the cloth waits for the graphics chip
   function follow(delta) {
     views.plain = app.centred();
     views.calm = !app.apart() && !app.inPart() && !app.studying();
@@ -306,21 +306,24 @@ export function installLook(app) {
         fresh = false; glide = opening = null;
         const covered = views.cover.on && !slow.matches;
         stage.style.setProperty('--cover', covered ? '2s' : '0s');
+        stage.classList.toggle('is-starting', covered);
         views.reveal();
         if (covered) {
           // The camera goes on from where it stood, measured from the floor under the object.
           const unit = views.radius / 1.9 / 3.4, low = views.floor.position.y, shift = (at) => at.set(at.x * unit + views.centre.x, (at.y + 1.02) * unit + low, at.z * unit + views.centre.z);
           shift(lastEye); shift(lastTarget);
           startGlide(1.5);
-          play('cover');
-        } else { startOpening(); play('reveal'); }
-        showTitle();
+          ready();
+          starting = true;
+        } else { startOpening(); play('reveal'); showTitle(); }
       } else startGlide();
     }
-    if (opening) moveOpening(delta); else if (glide) moveGlide(delta);
+    const { held } = views.cover;
+    if (starting && !held) { starting = false; if (views.cover.showing && views.cover.on) play('cover'); showTitle(); }
+    if (opening) moveOpening(delta); else if (glide) moveGlide(held ? 0 : delta);
     lastEye.copy(app.camera.position);
     lastTarget.copy(app.controls.target);
-    const goal = before ? { x: area.width >= 900 ? -190 : 0, y: -area.height * 0.03 } : app.centred() ? { x: 0, y: 0 } : wanted, speed = Math.min(1, delta * 7);
+    const goal = before ? { x: area.width >= 900 ? -190 : 0, y: -area.height * 0.03 } : app.centred() ? { x: 0, y: 0 } : wanted, speed = held ? 0 : Math.min(1, delta * 7);
     shift = { x: shift.x + (goal.x - shift.x) * speed, y: shift.y + (goal.y - shift.y) * speed };
     const { camera } = app, x = -shift.x, y = -shift.y, now = camera.view;
     if (!now || now.fullWidth !== area.width || now.fullHeight !== area.height || Math.abs(now.offsetX - x) > 0.05 || Math.abs(now.offsetY - y) > 0.05) camera.setViewOffset(area.width, area.height, x, y, area.width, area.height);
@@ -353,7 +356,7 @@ export function installLook(app) {
   setView('real');
 
   const home = installHome({ stage, create: (name) => { if (!app.ready?.(name)) create(name, true); }, ready: () => app.browse(), openFile: () => $('modelFileInput').click(), showGuide: () => guide.start() });
-  const guide = installGuide({ stage, sample: app.sample, isOpen: () => open });
+  const guide = installGuide({ stage, sample: app.sample, isOpen: () => open, isShowing: () => fresh || views.cover.showing });
   sidebar.querySelector('#aboutButton').before(make(`<button type="button" id="guideAgainButton" class="sidebar-nav-button"><span class="sidebar-nav-icon">${icon('M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 17.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18')}</span><span>Show me how</span></button>`));
   $('guideAgainButton').addEventListener('click', () => guide.start());
   $('guideAgainButton').after(make(`<button type="button" id="filmSoundButton" class="sidebar-nav-button"><span class="sidebar-nav-icon">${icon('M4 10v4h3l5 4V6l-5 4H4Zm12-1a5 5 0 0 1 0 6')}</span><span></span></button>`));

@@ -8,6 +8,7 @@ const still = matchMedia('(prefers-reduced-motion: reduce)');
 const THREADS = 60, FINE = THREADS * 2 - 1, STEP = 1 / 60;
 const UNIT = 3.4; // FORM makes the longest side of an object this long
 const FIT = 1, PULL = 1.9, LAMPS = 0.75; // seconds: sinking onto the object, sliding off, and when the lamps start in that slide
+const PATIENCE = 4; // seconds to wait at most for the graphics chip
 const LOW = 0.1; // how bright the room is while FORM works
 const smooth = (t) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
 
@@ -39,6 +40,7 @@ export class Cover {
     this.phase = 'off'; // off, waiting, fitting, pulling
     this.lit = 1; // how many of the lamps are on, from 0 to 1
     this.progress = 0;
+    this.held = false; // the object is ready, but the graphics chip is not
     this.scene = scene;
   }
 
@@ -99,6 +101,7 @@ export class Cover {
 
   /** The object is ready. box is the space it takes, eye is the camera. */
   uncover(root, box, eye) {
+    this.held = false;
     if (this.phase !== 'waiting' || still.matches) { this.end(!still.matches); return; }
     const size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3()), unit = (Math.max(size.x, size.y, size.z) || 1) / UNIT, { cloth, mesh } = this;
     const shape = this.measure(root, box, unit);
@@ -110,9 +113,11 @@ export class Cover {
     const right = new THREE.Vector3().setFromMatrixColumn(eye.matrixWorld, 0), away = new THREE.Vector3().setFromMatrixColumn(eye.matrixWorld, 2);
     this.way = [[1, 0], [-1, 0], [0, 1], [0, -1]].sort((a, b) => score(b) - score(a))[0];
     function score([x, z]) { return x * right.x + z * right.z - 0.5 * (x * away.x + z * away.z); }
-    Object.assign(this, { phase: 'fitting', time: 0, spare: 0, high: shape.high });
-    this.renderer.compileAsync?.(root, eye, this.scene).catch(() => {});
+    Object.assign(this, { phase: 'fitting', time: 0, spare: 0, high: shape.high, held: true });
   }
+
+  /** Everything stands still while the graphics chip gets ready, and then the show begins. */
+  begin() { this.held = false; this.time = this.spare = 0; }
 
   /** How high the object is at each place, seen from above. */
   measure(root, box, unit) {
@@ -159,6 +164,7 @@ export class Cover {
   /** The cloth is gone at once. With lamps, they still come on one after another. */
   end(lamps = false) {
     this.phase = 'off';
+    this.held = false;
     if (this.mesh) this.mesh.visible = false;
     if (!lamps) this.lit = 1;
   }
@@ -170,6 +176,7 @@ export class Cover {
     const { cloth } = this;
     if (this.phase === 'off') { this.lit = Math.min(1, this.lit + delta / 1.1); return; }
     this.time += delta;
+    if (this.held) { if (this.time > PATIENCE) this.begin(); return; }
     if (this.phase === 'waiting') {
       this.lit += (this.low() - this.lit) * Math.min(1, delta * 3);
       if (still.matches) return;

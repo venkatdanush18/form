@@ -97,6 +97,16 @@ export class Cinema {
     this.soft = new THREE.WebGLRenderTarget(Math.max(1, Math.round(x / 3)), Math.max(1, Math.round(y / 3)), { type: THREE.HalfFloatType, depthBuffer: false });
   }
 
+  /** Builds the programs of all steps on the side. */
+  prepare() {
+    const { renderer, steps, sheet, scene, camera } = this;
+    return [['shade', this.rough], ['smooth', this.clean], ['blur', this.soft], ['finish', null]].map(([step, target]) => {
+      sheet.material = steps[step];
+      renderer.setRenderTarget(target);
+      return renderer.compileAsync(scene, camera);
+    });
+  }
+
   run(step, target) {
     this.sheet.material = this.steps[step];
     this.renderer.setRenderTarget(target);

@@ -13,7 +13,7 @@ export function guideSteps() {
 const KEY = 'form-guide-seen';
 const seen = () => { try { return !!localStorage.getItem(KEY); } catch (error) { return true; } };
 
-export function installGuide({ stage, sample, isOpen }) {
+export function installGuide({ stage, sample, isOpen, isShowing }) {
   const card = make(`<div class="look-guide" id="formGuide" role="dialog" aria-label="How to use FORM" hidden><div class="look-guide-ring"></div>
     <div class="look-guide-card"><div class="look-guide-top"><span></span><button type="button" data-do="skip">Skip</button></div><h3 tabindex="-1"></h3><p></p><div class="look-guide-foot"><button type="button" data-do="back">Back</button><button type="button" class="look-main" data-do="next">Next</button></div></div></div>`);
   stage.append(card);
@@ -61,6 +61,6 @@ export function installGuide({ stage, sample, isOpen }) {
   return {
     start() { stop(); steps = guideSteps(); go(0); follow(); },
     /** A new person opened their first object without the guide, so it starts with what to do next. */
-    modelReady() { if (at < 0 && !seen()) setTimeout(() => { if (at < 0 && isOpen() && !stage.querySelector('#projectOverlay:not(.hidden)')) { steps = guideSteps().filter((step) => step.model); go(0); follow(); } }, 1500); },
+    modelReady() { if (at < 0 && !seen()) setTimeout(() => { if (isShowing()) { this.modelReady(); return; } if (at < 0 && isOpen() && !stage.querySelector('#projectOverlay:not(.hidden)')) { steps = guideSteps().filter((step) => step.model); go(0); follow(); } }, 1500); },
   };
 }

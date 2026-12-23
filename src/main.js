@@ -5896,7 +5896,7 @@ document.addEventListener('visibilitychange', () => {
 upgrades = installUpgrades({
   scene, camera, renderer, controls, modelRoot,
   openPart: (id) => openPartView(id),
-  busy: () => partDetailMode || projectAwaitingModel || pepperGhostEnabled || !$('#projectOverlay').classList.contains('hidden'),
+  busy: () => partDetailMode || projectAwaitingModel || pepperGhostEnabled || look?.showing() || !$('#projectOverlay').classList.contains('hidden'),
   apart: () => explosionAmount, inPart: () => partDetailMode,
   talking: () => !!(voiceAudio && !voiceAudio.paused) || !!(window.speechSynthesis?.speaking && !window.speechSynthesis.paused),
   /** Pause or carry on. Returns true when the voice is now paused. */

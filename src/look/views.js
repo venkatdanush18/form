@@ -25,6 +25,8 @@ export class Views {
     this.blur = 0;
     this.calm = true; // false while a person studies parts, so that nothing they look at is out of focus
     this.film = true;
+    this.hidden = 0;
+    this.unseen = false;
     this.quality = 0; // 0 is the full film look, 1 leaves out the focus blur, 2 and 3 are a plain picture. src/pace.js decides
     this.cover = new Cover(scene, renderer);
 
@@ -73,8 +75,46 @@ export class Views {
   reveal() {
     this.ground();
     if (!this.radius) this.cover.end();
-    else if (this.cover.on) this.cover.uncover(this.root, this.bounds(), this.camera);
+    else if (this.cover.on) { this.cover.uncover(this.root, this.bounds(), this.camera); if (this.cover.held) this.prepare(this.root); }
     else if (this.view === 'real') this.cover.dim();
+  }
+
+  /**
+   * The first picture of anything new stops everything while the graphics chip builds its programs. So they are built on
+   * the side first, and then one picture is drawn that nobody sees. Until that is done, the cloth stands still.
+   */
+  async prepare(thing) {
+    const { renderer, scene, camera, cinema } = this, film = this.film && this.quality < 2, turn = this.turn = {};
+    this.hidden = 0;
+    this.surfaces.all(thing); // it changes the programs, so it comes first
+    if (film) cinema.fit();
+    try {
+      // The programs for the film look are not the same as those for a plain picture.
+      renderer.setRenderTarget(film ? cinema.main : null);
+      const built = [renderer.compileAsync(thing, camera, scene)];
+      renderer.setRenderTarget(null);
+      if (film) built.push(...cinema.prepare());
+      await Promise.all(built);
+    } catch (error) { console.warn('The object could not be made ready early.', error); } finally { renderer.setRenderTarget(null); }
+    if (this.turn === turn) this.hidden = 4; // pictures until the show begins; the first of them is the unseen one
+  }
+
+  /** At a quiet moment, before the first object is made: get the cloth, the floor and the film look ready. */
+  async warm() {
+    const { cover } = this;
+    if (cover.on || this.radius || still.matches) return;
+    cover.make();
+    const box = Cover.room(), thing = new THREE.Group();
+    // The most common kinds of surface, so that much of the work for a new object is done as well.
+    thing.add(cover.mesh.clone(), this.floor.clone(), this.gloss.clone(), ...[0, 1].map((metalness) => new THREE.Mesh(this.floor.geometry, new THREE.MeshStandardMaterial({ metalness }))));
+    for (const item of thing.children) item.receiveShadow = true;
+    await this.prepare(thing);
+    if (cover.on || this.radius) return;
+    this.hidden = 0;
+    this.ground(box);
+    cover.mesh.visible = true;
+    try { this.render(0); } finally { cover.mesh.visible = cover.on; this.radius = 0; }
+    this.renderer.clear();
   }
 
   /** Is anything in the picture still changing by itself? */
@@ -90,9 +130,14 @@ export class Views {
   render(delta) {
     const { renderer, scene, camera, floor, grid, cover, root } = this, seen = root.visible;
     cover.tick(delta);
+    if (cover.held && this.hidden > 0 && !this.unseen) {
+      this.hidden -= 1;
+      if (this.hidden === 3) { this.unseen = true; try { this.render(0); } finally { this.unseen = false; } }
+      else if (this.hidden === 0) cover.begin();
+    }
     const goal = this.target();
     if (cover.on) this.split = 1;
-    if (cover.hides) root.visible = false;
+    if (cover.hides && !this.unseen) root.visible = false;
     this.split += (goal - this.split) * (still.matches ? 1 : Math.min(1, delta * (this.view === 'real' ? 3.4 : 5)));
     if (Math.abs(goal - this.split) < 0.002) this.split = goal;
     const { split } = this, { x: width, y: height } = renderer.getSize(this.size), line = Math.round(width * split);
