@@ -11,7 +11,7 @@ FORM runs as an app on Apple silicon Macs and 64-bit Windows computers. Download
 - **Mac:** open the `.dmg` and drag FORM to Applications. The app has no Apple developer signature, so macOS blocks it the first time. Open **System Settings → Privacy & Security** and press **Open Anyway**.
 - **Windows:** run the `.exe`. It has no paid signature either, so SmartScreen may warn you. Choose **More info → Run anyway**.
 
-The first start downloads the 3D tools, about 1 GB. The local AI is a separate choice and needs the free app [Ollama](https://ollama.com/download). Setup offers three sizes, marks the one that suits the computer, and downloads it while you already use FORM:
+FORM opens at once with ready objects. To build any object by name, it downloads the 3D tools once, about 1 GB. The local AI is a separate choice and needs the free app [Ollama](https://ollama.com/download). Setup offers three sizes, marks the one that suits the computer, and downloads it while you already use FORM:
 
 | Size | Download | Suits |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ The first start downloads the 3D tools, about 1 GB. The local AI is a separate c
 | Normal | 3.3 GB | Computers with 16 GB of memory. |
 | Full | 6.2 GB | Computers with 24 GB of memory or more. |
 
-To change the size later, choose **Help → Run setup again**. The old AI stays in Ollama until you remove it there. Without an AI, FORM can still build models from the open library, common machines, and human anatomy.
+To change the size later, choose **Help → Get 3D tools or local AI**. The old AI stays in Ollama until you remove it there. Without an AI, FORM can still build models from the open library, common machines, and human anatomy.
 
 The app does everything the browser version does, except voice commands and spoken questions: these need the speech service in Chrome or Edge. Choose **Help → Open in browser** to use them. The app and the browser version keep separate **Saved models**; use **Export GLB** to move one.
 

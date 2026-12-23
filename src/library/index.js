@@ -62,8 +62,8 @@ export async function installLibrary({ openModel, sample, toast }) {
   // ---- The tools and the AI
   const desktop = window.formDesktop;
   const tools = make(`<dialog class="library-dialog library-tools" aria-labelledby="toolsTitle"><header><div><h2 id="toolsTitle"></h2><p></p></div><button type="button" class="library-close" aria-label="Close">×</button></header><div class="library-shelves">
-    <ul><li><strong>Ready objects</strong> work now, with nothing to download.</li><li><strong>3D tools</strong>, about 2 GB. They let you name any object and build it.</li><li><strong>Local AI</strong>, about 11 GB. It writes lessons and answers questions about any object. It is free, runs on this computer, and you can add it later.</li></ul>
-    ${desktop ? '' : '<p>FORM is running from its folder. Close it, run <code>npm run setup</code> there for the 3D tools, or <code>npm run setup -- --models</code> for the local AI too, then start FORM again.</p>'}
+    <ul><li><strong>Ready objects</strong> work now, with nothing to download.</li><li><strong>3D tools</strong>, about 1 GB. They let you name any object and build it.</li><li><strong>Local AI</strong>, 1.9 to 6.2 GB: you choose the size. It writes lessons and answers questions about any object. It is free, runs on this computer, and you can add it later.</li></ul>
+    ${desktop ? '' : '<p>FORM is running from its folder. Close it, run <code>npm run setup</code> there for the 3D tools, or <code>npm run setup -- --ai normal</code> for the local AI too, then start FORM again.</p>'}
     <div class="library-actions">${desktop ? '<button type="button" class="library-main" data-do="get">Choose what to download</button>' : ''}<button type="button" data-do="browse">See ready objects</button></div></div></dialog>`);
   tools.querySelector('[data-do="get"]')?.addEventListener('click', () => { tools.close(); desktop.tools(); });
   tools.querySelector('[data-do="browse"]').addEventListener('click', () => { tools.close(); browse(); });

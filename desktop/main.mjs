@@ -206,7 +206,7 @@ async function openSetup(automatic) {
   setupWindow = new BrowserWindow({ width: 620, height: 640, resizable: false, maximizable: false, fullscreenable: false, title: 'Set up FORM', backgroundColor: '#101a2e', webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, sandbox: true } });
   updating = automatic;
   openLinksOutside(setupWindow);
-  // Closing the window stops the 3D tools' download. What is finished is kept, so it goes on from there next time. The AI goes on without the window.
+  // Closing the window stops the download of the tools. What is finished is kept, so it goes on from there next time. The AI goes on.
   setupWindow.once('closed', () => { setupWindow = null; if (!aiDownload) stopSetup(); if (!main && !quitting) app.quit(); });
   await setupWindow.loadFile(join(here, 'setup.html'));
 }
