@@ -15,7 +15,7 @@ import { play, ready, setSound, soundOn } from './score.js';
 
 const make = (html) => { const holder = document.createElement('template'); holder.innerHTML = html.trim(); return holder.content.firstElementChild; };
 const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
-const RING = ['partsButton', 'explodeButton', 'insideButton', 'labelsButton', 'howButton', 'learnButton', 'motionButton', 'voiceModeButton', 'gestureButton'];
+const RING = ['partsButton', 'explodeButton', 'insideButton', 'walkButton', 'storyButton', 'labelsButton', 'howButton', 'learnButton', 'motionButton', 'voiceModeButton', 'gestureButton'];
 const LEFT = '.parts-drawer', RIGHT = '.how-panel, .lesson-panel, .part-panel, .gesture-hud, :is(.doubt-board, .sound-board):not([hidden])';
 
 export function installLook(app) {
@@ -322,7 +322,7 @@ export function installLook(app) {
     if (opening) moveOpening(delta); else if (glide) moveGlide(held ? 0 : delta);
     lastEye.copy(app.camera.position);
     lastTarget.copy(app.controls.target);
-    const goal = before ? { x: area.width >= 900 ? -190 : 0, y: -area.height * 0.03 } : app.centred() ? { x: 0, y: 0 } : wanted, speed = held ? 0 : Math.min(1, delta * 7);
+    const goal = before ? { x: area.width >= 900 ? -190 : 0, y: -area.height * 0.03 } : app.centred() || app.exploring() ? { x: 0, y: 0 } : wanted, speed = held ? 0 : Math.min(1, delta * 7);
     shift = { x: shift.x + (goal.x - shift.x) * speed, y: shift.y + (goal.y - shift.y) * speed };
     const { camera } = app, x = -shift.x, y = -shift.y, now = camera.view;
     if (!now || now.fullWidth !== area.width || now.fullHeight !== area.height || Math.abs(now.offsetX - x) > 0.05 || Math.abs(now.offsetY - y) > 0.05) camera.setViewOffset(area.width, area.height, x, y, area.width, area.height);

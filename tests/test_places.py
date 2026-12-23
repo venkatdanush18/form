@@ -18,6 +18,14 @@ A film from 1999 shows a secret chamber full of gold beneath the tower.
 SUBJECT = {"title": "Old Mill Tower", "name": "Old Mill Tower", "url": "https://example.org/mill", "summary": "", "entity": ""}
 
 
+class BuildingTests(unittest.TestCase):
+    def test_how_it_was_built_is_about_the_building(self):
+        rows = [("History", "Later, the government gave the group permission for the foundation stone ceremony with bricks, stone and workers."),
+                ("History", "The court verdict on the construction was read before the foundation was completed."),
+                ("Construction", "The foundation was made with concrete and local stone.")]
+        self.assertEqual(places._best(rows, places.BUILT, 4, set(), 2), [rows[2][1]])
+
+
 class KindTests(unittest.TestCase):
     def test_kind_comes_from_the_description(self):
         for text, kind in (("Type of electric tool", "machine"), ("Muscular organ in most animals", "living"), ("Mausoleum in Agra, India", "place"),

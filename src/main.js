@@ -16,6 +16,7 @@ import { installWhatIf } from './whatif/index.js';
 import { installLibrary } from './library/index.js';
 import { installCamera } from './camera/index.js';
 import { installWorkshop } from './workshop/index.js';
+import { installProcess } from './process/index.js';
 import { installDoubts } from './doubts/index.js';
 import { installFilm } from './film/index.js';
 import { Captions, installVoices, pieces, titled } from './voices/index.js';
@@ -244,6 +245,7 @@ let library = null; // ready objects, and how to get the 3D tools
 let doubts = null; // questions a student asks
 let soundBoard = null; // the sounds of one object and where they come from
 let modelMarks = null; // trust mark and part names
+let processes = null; // things that happen, such as photosynthesis
 let upgrades = null; // lessons, working animations, STEP import and sharing
 
 function metal(color, roughness, metalness, glow) {
@@ -2003,6 +2005,7 @@ async function createAssemblyFromForm(style = 'real', choice = 0, pick = '', ask
         progress: (job) => setLiveBuildProgress({ title: 'Finding a realistic model', detail: job.detail || 'Reading public articles…', progress: job.progress, step: 1 }),
         started: (id) => { assemblyJobId = id; $('#stopBuildButton').classList.remove('hidden'); },
       });
+      if (answer.process) { await processes.open(name); return; }
       if (answer.cancelled) throw new Error(answer.message || 'Nothing was built.');
       assemblyBuildActive = false;
       return await createAssemblyFromForm(answer.style || 'real', 0, answer.pick || '', false);
@@ -2653,7 +2656,7 @@ function selectAt(clientX, clientY, commit = true) {
 canvas.addEventListener('pointerdown', (event) => { pointerDown = { x: event.clientX, y: event.clientY }; });
 canvas.addEventListener('pointerup', (event) => {
   if (!pointerDown) return;
-  if (Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) < 5) {
+  if (!upgrades?.walking() && Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) < 5) {
     const id = selectAt(event.clientX, event.clientY);
     if (id) openPartView(id);
   }
@@ -3583,7 +3586,7 @@ function animate() {
   requestAnimationFrame(animate);
   const now = performance.now();
   if (filming) { lastFrame = now; return; }
-  if (cameraMoved() || engineMotion || clipRecorder || throwAnimations.length || upgrades?.teaching() || look?.moving()) pace.wake(now, 400);
+  if (cameraMoved() || engineMotion || clipRecorder || throwAnimations.length || upgrades?.teaching() || upgrades?.exploring() || look?.moving()) pace.wake(now, 400);
   // The local model shares the graphics chip, so FORM draws less while an object is being built.
   if (!pace.due(now, { building: assemblyBuildActive, resting })) return;
   const delta = Math.min((now - lastFrame) / 1000, 0.05);
@@ -5109,7 +5112,7 @@ function finishVoicePlayback(requestId) {
   }
   $('#narrateStepButton span').textContent = 'Listen';
   scheduleVoiceRestart();
-  upgrades?.voiceEnded();
+  if (!processes?.voiceEnded()) upgrades?.voiceEnded();
 }
 
 function stopVoicePlayback() {
@@ -5126,6 +5129,12 @@ function stopVoicePlayback() {
   voiceAudioUrl = null;
   voiceWords.stop();
   voiceSpeaking = false;
+}
+
+/** Pause or carry on. Returns true when the voice is now paused. */
+function pauseVoice() {
+  if (voiceAudio) { if (voiceAudio.paused) { voiceAudio.play().catch(() => {}); return false; } voiceAudio.pause(); return true; }
+  return voiceWords.on ? voiceWords.pause() : false;
 }
 
 async function speakVoice(text) {
@@ -5712,11 +5721,7 @@ upgrades = installUpgrades({
   busy: () => partDetailMode || projectAwaitingModel || pepperGhostEnabled || look?.showing() || !$('#projectOverlay').classList.contains('hidden'),
   apart: () => explosionAmount, inPart: () => partDetailMode,
   talking: () => voiceSpeaking && !voiceAudio?.paused && !voiceWords.paused,
-  /** Pause or carry on. Returns true when the voice is now paused. */
-  pauseSpeaking() {
-    if (voiceAudio) { if (voiceAudio.paused) { voiceAudio.play().catch(() => {}); return false; } voiceAudio.pause(); return true; }
-    return voiceWords.on ? voiceWords.pause() : false;
-  },
+  pauseSpeaking: pauseVoice,
   setVoicePace(value) { voicePace = value; if (voiceAudio) voiceAudio.playbackRate = value; },
   components, geometryById, artistMoves, restArtistClips, info: () => projectInfo, selected: () => selectedId, xray: () => xrayEnabled,
   handsOn: () => !$('#gestureHud').classList.contains('hidden'), nightFrom: () => (look ? look.nightFrom() : 1),
@@ -5744,7 +5749,7 @@ look = installLook({
   scene, camera, renderer, root: modelRoot, bounds: shownBounds, info: () => projectInfo, setView,
   apart: () => exploded || explosionAmount > 0.001, inPart: () => partDetailMode, newObject: openProjectDialog, sample: loadV8Sample, ready: (name) => library?.tapped(name), browse: () => library?.browse(),
   // Pictures for a mirror and for videos have the object in the middle.
-  controls, studying: () => !$('#howPanel').classList.contains('hidden') || !$('#gestureHud').classList.contains('hidden') || xrayEnabled,
+  controls, exploring: () => !!upgrades?.exploring(), studying: () => !!upgrades?.exploring() || !$('#howPanel').classList.contains('hidden') || !$('#gestureHud').classList.contains('hidden') || xrayEnabled,
   centred: () => pepperGhostEnabled || clipRecorder?.state === 'recording',
   light: (place, lit = 1) => { realisticView.setPlace(place); realisticView.setLit(lit); },
 });
@@ -5843,6 +5848,10 @@ comparing = installCompare({
 installCamera({
   after: $('#formSearchMore'), opened() { if (handTracking) stopHandTracking(false); setMotion(false); stopVoicePlayback(); },
   build(name) { $('#formSearchInput').value = name; $('#formSearch').requestSubmit(); },
+});
+processes = installProcess({
+  environment: () => scene.environment, speak: speakVoice, quiet: stopVoicePlayback, talking: () => voiceSpeaking && !voiceAudio?.paused && !voiceWords.paused, pauseSpeaking: pauseVoice,
+  opened() { if (handTracking) stopHandTracking(false); setMotion(false); closeProjectDialog(); },
 });
 installWorkshop({ download: downloadBlob, opened() { if (handTracking) stopHandTracking(false); setMotion(false); stopVoicePlayback(); } });
 whatIf = installWhatIf({

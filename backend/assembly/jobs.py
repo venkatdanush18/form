@@ -14,8 +14,8 @@ import threading
 import time
 from pathlib import Path
 
-from . import anatomy, blueprints, checker, gentle, kinds, layout, looks, machine_kit, planner, realmodels, starters, temple_kit
-from .research import collect, format_length, stem, terms
+from . import anatomy, blueprints, checker, gentle, kinds, layout, looks, machine_kit, planner, process, realmodels, starters, temple_kit
+from .research import collect, format_length, stem, terms, without_place
 
 ROOT = Path(__file__).resolve().parents[2]
 STORE = ROOT / ".cache" / "assemblies"
@@ -237,7 +237,11 @@ def _unique_names(labels: list[str]) -> list[str]:
 
 def _find(job: Job, work: Path, title: str, about: str) -> tuple[list[dict], str]:
     """Realistic matches for the name, and the other name they were found under when the library lacks the exact one."""
-    exact = realmodels.spelling(job.name)
+    try:
+        name = without_place(job.name) or job.name  # a city in the name would match other buildings
+    except OSError:
+        name = job.name
+    exact = realmodels.spelling(name)
     tried: list[tuple[str, bool]] = [(exact, True)]
 
     likeness = realmodels.words(kinds.likeness_of(exact))
@@ -253,12 +257,12 @@ def _find(job: Job, work: Path, title: str, about: str) -> tuple[list[dict], str
                 tried.append((text, same))
 
     add([(realmodels.spelling(text), same) for text, same in realmodels.shorter(exact)])
-    stated = realmodels.stated_kinds(job.name, title, about)
+    stated = realmodels.stated_kinds(name, title, about)
     add([(text, index == 0 and text == title) for index, text in enumerate(stated)])
     photo = ""
     try:  # Wikipedia forgives spelling, and its lead photo shows what the real thing looks like
-        page, corrected = kinds.find_article(job.name)
-        if page and (corrected or realmodels.names_the_same(job.name, page["title"])):
+        page, corrected = kinds.find_article(name)
+        if page and (corrected or realmodels.names_the_same(name, page["title"])):
             photo = realmodels.photo(page, work)
             job.place = bool(page.get("coordinates")) or bool(likeness)
             if corrected:
@@ -272,7 +276,7 @@ def _find(job: Job, work: Path, title: str, about: str) -> tuple[list[dict], str
             asked = True
             job.report(1, 20, "No exact match, so looking for other names")
             with _PLAN_LOCK:
-                add([(text, False) for text in realmodels.other_names(job.model, job.name, about, job.cancelled.is_set)])
+                add([(text, False) for text in realmodels.other_names(job.model, name, about, job.cancelled.is_set)])
         if position >= len(tried) or job.cancelled.is_set():
             break
         text, same = tried[position]
@@ -363,7 +367,18 @@ def _offer(job: Job, work: Path) -> dict:
     memory = remembered(job.name)
     if ready_made := approved(job.name):
         return {"skip": True, "pick": ready_made, "options": []}
+    try:
+        if process.is_process(job.name):  # something that happens has no shape to look for
+            return {"skip": True, "process": True, "options": []}
+    except OSError:
+        pass
     job.report(1, 4, "Searching 723,000 open 3D models")
+    try:
+        own = without_place(job.name)  # "Eiffel Tower Paris" has the same approved model as "Eiffel Tower"
+        if ready_made := own and approved(own):
+            return {"skip": True, "pick": ready_made, "options": []}
+    except OSError:
+        pass
     research = collect(job.name, job.description)
     found, closest = _find(job, work, *next(((document.title, document.text) for document in research.documents if document.url), ("", "")))
     found = _with_memory(found, memory)

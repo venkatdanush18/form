@@ -2,6 +2,7 @@
 // by install(); everything else, including the panels, lives in this folder.
 import { installTeacher } from '../teacher/index.js';
 import { installLearning } from '../teacher/learning.js';
+import { installExplore } from '../explore/index.js';
 import { titled } from '../voices/sentences.js';
 import { installPrint } from '../making/print.js';
 import { Mechanism } from './mechanisms.js';
@@ -84,7 +85,7 @@ export function install(app) {
   }
   function guideClosed() { if (playing) setPlaying(false); if (!lesson && !quiz) emphasise(); teacher.guideClosed(); }
   function voiceEnded() {
-    if (!playing) return;
+    if (explore.voiceEnded() || !playing) return;
     clearTimeout(playTimer);
     playTimer = setTimeout(() => {
       if (!playing) return;
@@ -142,6 +143,7 @@ export function install(app) {
     /** Words and buttons under the answers. */
     say(text, buttons) { const said = Object.assign(document.createElement('div'), { className: 'lesson-said' }); said.append(Object.assign(document.createElement('p'), { textContent: text })); $('lessonExtra').append(said); $('lessonActions').replaceChildren(...buttons); buttons[0]?.focus({ preventScroll: true }); },
   });
+  const explore = installExplore(app, teacher, getStory);
   function openLessons() {
     if (!app.components.length) return;
     openPanel();
@@ -291,7 +293,8 @@ export function install(app) {
     /** A new model has replaced the old one, whose meshes are already gone. */
     modelChanged(ready) {
       mechanism.forget();
-      teacher.modelChanged(ready);
+      explore.modelChanged(ready);
+      teacher.modelChanged(ready, () => explore.known());
       printing.modelChanged(ready);
       story = null;
       if (playing) setPlaying(false);
@@ -307,10 +310,12 @@ export function install(app) {
     hold: (ids) => { mechanism.held = new Set(ids); },
     moves: () => !!mechanism.rigs?.length,
     setClock: (time) => { mechanism.time = time; },
+    /** Someone walks through the model, or a story moves the camera. */
+    exploring: () => explore.walking() || explore.telling(), walking: explore.walking,
     teacher, learning: () => !panel.classList.contains('hidden'),
     teaching: () => !document.querySelector('#howPanel').classList.contains('hidden') && getStory().length > 0,
     motionNote: () => (isSpecial() || !app.components.length ? '' : mechanism.note()),
-    tick: (delta, speed) => { mechanism.advance(delta, speed, app.moving()); mechanism.tick(); teacher.tick(delta, speed); },
+    tick: (delta, speed) => { mechanism.advance(delta, speed, app.moving()); mechanism.tick(); teacher.tick(delta, speed); explore.tick(delta); },
     /** Returns true when the chosen files include a STEP file, which this handles from start to finish. */
     openFiles(files) {
       const file = files.find(isStepFile);

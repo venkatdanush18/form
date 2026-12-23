@@ -15,6 +15,8 @@ FACTS = (("P571", "Begun or founded"), ("P1619", "Opened"), ("P112", "Founded by
 SKIP = re.compile(r"see also|notes|references|citations|sources|external links|further reading|bibliography|popular culture|gallery|myths|symbolism|etymology|naming|works", re.I)
 BUILT = re.compile(r"\b(?:built|constructed|construction|erected|commissioned|foundations?|workers|labou?rers|scaffold\w*|bricks?|stone|marble|concrete|completed|engineers?|materials?|transported)\b", re.I)
 STANDS = re.compile(r"\b(?:foundations?|load|weight|support\w*|pillars?|columns?|arch(?:es)?|vault\w*|domes?|buttress\w*|walls?|girders?|piers?|gravity|earthquakes?|reinforc\w*|pressure|thrust)\b", re.I)
+# The "foundation stone" of a ceremony and the "support" of a party say nothing about how a building is made.
+QUARREL = re.compile(r"\b(?:permission|ministers?|party|parties|politic\w*|courts?|verdict|petition\w*|leaders?|ceremony|disput\w*|riots?|elections?|lawsuits?|protest\w*|foundation stone|donat\w*|fund(?:s|ing|rais\w*))\b", re.I)
 HAPPENED = re.compile(r"\b(?:began|begun|built|completed|opened|finished|damaged|destroyed|restored|repaired|collapsed|converted|declared|designated|added|renovated|fire|earthquake|captured|looted|rebuilt|inaugurated|closed|moved|listed|commissioned|dedicated|started)\b", re.I)
 YEAR = re.compile(r"\b(1[0-9]{3}|20[0-2][0-9])\b(?!\s*(?:m|ft|feet|metres|meters|km|tons?|tonnes|people|workers|men|%|,\d))")
 
@@ -36,7 +38,7 @@ def _best(rows: list[tuple[str, str]], pattern: re.Pattern, limit: int, used: se
     scored = []
     for order, (_, sentence) in enumerate(rows):
         words = len({word.casefold() for word in pattern.findall(sentence)})
-        if sentence not in used and words >= least and len(sentence) < 420 and not re.match(r"(?:He|She|They|It|This|These|However|But|His|Her|Their)\b", sentence):
+        if sentence not in used and words >= least and len(sentence) < 420 and not QUARREL.search(sentence) and not re.match(r"(?:He|She|They|It|This|These|However|But|His|Her|Their|Later|Then|Meanwhile|Afterwards?|Since then)\b", sentence):
             scored.append((words - max(0, len(sentence) - 220) / 120, order, sentence))
     chosen = sorted(sorted(scored, key=lambda row: -row[0])[:limit], key=lambda row: row[1])
     used.update(sentence for *_, sentence in chosen)
