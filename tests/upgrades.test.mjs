@@ -190,3 +190,54 @@ test('a sound is shown on a part only when that part is certain', async () => {
   assert.equal(sourceOf('Barking of a dog', []).why.includes('throat'), true);
   assert.deepEqual(sourceOf('Something odd', parts), { ids: [], why: '' });
 });
+
+const machineOf = async (name, parts) => {
+  const { Mechanism } = await import('../src/upgrades/mechanisms.js');
+  const three = await import('three');
+  const geometryById = new Map(), components = parts.map(([title, geometry, home], i) => {
+    const group = new three.Group();
+    group.position.set(...home);
+    group.add(new three.Mesh(geometry));
+    geometryById.set(`p${i}`, group);
+    return { id: `p${i}`, name: title, description: '', home: new three.Vector3(...home) };
+  });
+  const machine = new Mechanism({ components, geometryById, info: () => ({ name, assembly: { kind: 'artist-model', title: name } }) });
+  return { machine, components, moves: machine.plan().map(({ id }) => components.find((part) => part.id === id).name) };
+};
+
+test('cabins go round with a Ferris wheel and hang level, bolts on a housing stay', async () => {
+  const three = await import('three');
+  const around = (title, count, radius) => Array.from({ length: count }, (_, i) => [`${title} ${i + 1}`, new three.BoxGeometry(0.2, 0.2, 0.2), [Math.cos(i / count * 2 * Math.PI) * radius, 3 + Math.sin(i / count * 2 * Math.PI) * radius, 0]]);
+  const wheel = ['Wheel', new three.CylinderGeometry(2, 2, 0.2, 48).rotateX(Math.PI / 2), [0, 3, 0]];
+  const { machine, components, moves } = await machineOf('ferris wheel', [wheel, ...around('Carriage', 8, 2), ['Stairs', new three.BoxGeometry(1, 0.3, 1), [0, 0.2, 1]]]);
+  assert.equal(moves.filter((name) => /Carriage/.test(name)).length, 8);
+  assert.ok(!moves.includes('Stairs'));
+  machine.start();
+  machine.turns = 0.25;
+  machine.tick();
+  const { pivot, home } = machine.rigs.find((rig) => rig.part === components[1]).pieces[0];
+  assert.ok(Math.abs(pivot.position.clone().sub(home).length() - 2 * Math.SQRT2) < 0.02, 'a quarter turn carries the cabin a quarter of the way round');
+  assert.ok(Math.abs(pivot.quaternion.w) > 0.999, 'the cabin stays level');
+  const bolted = await machineOf('turbo charger', [['Turbine wheel', wheel[1].clone(), [0, 3, 0]], ...around('Bolt', 6, 2)]);
+  assert.ok(!bolted.moves.some((name) => /Bolt/.test(name)));
+});
+
+test('blades turn whatever language their names are in', async () => {
+  const three = await import('three');
+  const blade = (angle) => new three.BoxGeometry(1.4, 0.02, 0.2).translate(1, 0, 0).rotateY(angle);
+  const { moves } = await machineOf('ceiling fan', [['Motor', new three.CylinderGeometry(0.25, 0.25, 0.2, 32), [0, 3, 0]], ...[0, 1, 2].map((i) => [`Pakha ${i + 1}`, blade(i * 2 * Math.PI / 3), [0, 3, 0]])]);
+  assert.equal(moves.filter((name) => /Pakha/.test(name)).length, 3);
+});
+
+test('the broad blades of a table fan turn, its cage and the fins of a submarine do not', async () => {
+  const three = await import('three');
+  const hub = (at) => ['Cap', new three.CylinderGeometry(0.15, 0.15, 0.1, 32).rotateX(Math.PI / 2), [0, 3, at]];
+  // A leaf that faces along the axle, a little twisted, and a flat fin that stands edge-on to it.
+  const leaf = (angle) => { const shape = new three.CircleGeometry(0.45, 24).scale(1, 0.7, 1).rotateX(0.4).translate(0.62, 0, 0).rotateZ(angle), back = shape.clone(); back.setIndex([...shape.index.array].reverse()); return [shape, back]; };
+  const twoSided = (angle) => { const [front, back] = leaf(angle), all = new three.BufferGeometry(), a = front.toNonIndexed(), b = back.toNonIndexed(); all.setAttribute('position', new three.Float32BufferAttribute([...a.attributes.position.array, ...b.attributes.position.array], 3)); return all; };
+  const fan = await machineOf('table fan', [hub(0), ...[0, 1, 2].map((i) => [`Leaf ${i + 1}`, twoSided(i * 2 * Math.PI / 3), [0, 3, 0]]), ['Base', new three.BoxGeometry(1.4, 0.1, 1.4), [0, 0.05, 0]], ['Cage', new three.TorusGeometry(1.2, 0.01, 6, 48), [0, 3, 0]]]);
+  assert.deepEqual(fan.moves.filter((name) => /Leaf/.test(name)).length, 3);
+  assert.ok(!fan.moves.some((name) => /Base|Cage/.test(name)));
+  const fins = await machineOf('submarine', [hub(0), ...[0, 1, 2, 3].map((i) => [`Piece ${i + 1}`, new three.BoxGeometry(0.9, 0.05, 0.6).translate(0.6, 0, 0).rotateZ(i * Math.PI / 2), [0, 3, 0]]), ['Hull', new three.BoxGeometry(1, 1, 8), [0, 3, -4.5]]]);
+  assert.ok(!fins.moves.some((name) => /Piece/.test(name)), fins.moves.join());
+});

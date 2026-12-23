@@ -123,6 +123,45 @@ class SeveralTests(unittest.TestCase):
         self.assertGreater(rate("tractor", "Tractor with interior"), 2)
 
 
+class LikenessTests(unittest.TestCase):
+    def test_a_statue_is_looked_for_by_who_it_shows(self):
+        from backend.assembly import kinds, sounds
+        self.assertEqual(kinds.likeness_of("hanuman statue"), "hanuman")
+        self.assertEqual([kinds.likeness_of(name) for name in ("statue", "statue of liberty", "robust")], ["", "", ""])
+        self.assertIn(("hanuman", True), realmodels.shorter("hanuman statue"))
+        self.assertEqual(sounds.recordings("hanuman statue"), [])
+        self.assertTrue(sounds.SPEECH.search("Space Shuttle Discovery Landing Postponed"))
+
+    def test_one_piece_of_a_thing_is_not_the_thing(self):
+        rate = lambda name, title: realmodels.relevance(realmodels.words(name), title, "", "")
+        self.assertLess(rate("t rex dinosaur", "T-Rex Dinosaur Skull Relief"), rate("t rex dinosaur", "Dinosaurs T-rex") - 2)
+        self.assertGreater(rate("human skull", "Human Skull"), 2.5)
+
+
+class BlindTestFindings(unittest.TestCase):
+    def test_a_named_character_is_not_the_animal(self):
+        rate = lambda name, title: realmodels.relevance(realmodels.words(name), title, "", "")
+        self.assertLess(rate("giraffe", "MLP - Gina the giraffe"), rate("giraffe", "Giraffe") - 2)
+        self.assertLess(rate("giraffe", "Knitted Giraffe"), rate("giraffe", "Giraffe") - 1)
+        self.assertGreater(rate("giraffe", "The giraffe"), 2)
+
+    def test_words_that_mean_too_many_things_are_no_stand_in(self):
+        self.assertTrue({"vessel", "container", "appliance"} <= realmodels.VAGUE)
+
+    def test_a_motorised_rickshaw_is_a_machine(self):
+        from backend.assembly import kinds
+        self.assertEqual(kinds.kind_of("Motorized version of a rickshaw", "An auto rickshaw is a motorized version of the pulled rickshaw or cycle rickshaw.", False), "machine")
+        self.assertEqual(kinds.kind_of("Continuous movement of water", "The water cycle is a cycle.", False), "process")
+
+
+class TagTests(unittest.TestCase):
+    def test_a_note_on_every_name_is_dropped(self):
+        from backend.assembly.jobs import _without_tag
+        self.assertEqual(_without_tag(["Lid lr", "Valve lr", "Body lr", "Lock lr", "Screw handle lr"]), ["Lid", "Valve", "Body", "Lock", "Screw handle"])
+        for names in (["Gear box", "Tool box", "Fuse box", "Seat"], ["Front leg", "Rear leg"], ["Lid", "Valve"], []):
+            self.assertEqual(_without_tag(names), names)
+
+
 class SizeTests(unittest.TestCase):
     def test_a_guess_must_agree_with_itself(self):
         self.assertEqual(realmodels.agreed_size({"fact": "A typical helicopter is about 15 meters long.", "metres": 15}), 1500)

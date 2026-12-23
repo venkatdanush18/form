@@ -18,16 +18,26 @@ WORDS = (
     ("process", r"process|phenomenon|reaction|cycle|digestion|respiration|precipitation|formation|movement of|conversion of|division|photosynthesis|state change|physical change|disaster|eruption|rupture in"),
     ("living", r"species|genus|subspecies|breed|animal|mammal|bird|fish(?:es)?|cat native|insect|reptile|amphibian|plant|tree|flower|fung(?:us|i)|bacteri\w+|virus|organ|organism|muscle|bone|tissue|gland|cell|organelle|body part|dinosaur|clade|human|fruit|vegetable|dna|genetic|enzyme|protein"),
     ("place", r"building|mausoleum|monument|temple|church|cathedral|mosque|palace|castle|fort|fortress|tower in|skyscraper|bridge in|stadium|museum|city|town|village|country|capital|island|mountain|volcano in|river|lake|ruins?|archaeological site|amphitheat\w+|statue|square|park|dam in|landmark|heritage site"),
-    ("machine", r"machine|device|vehicle|engine|motor|tool|instrument|appliance|apparatus|aircraft|spacecraft|rocket|liner|submarine|phone|smartphone|laptop|tank|tank destroyer|ride|ship|boat|computer|mechanism|equipment|reactor|turbine|generator|pump|robot|weapon|firearm|rotorcraft|telescope|camera|clock|watch|system|locomotive|train|car|automobile|bicycle|motorcycle"),
+    ("machine", r"machine|motori[sz]ed|rickshaw|device|vehicle|engine|motor|tool|instrument|appliance|apparatus|aircraft|spacecraft|rocket|liner|submarine|phone|smartphone|laptop|tank|tank destroyer|ride|ship|boat|computer|mechanism|equipment|reactor|turbine|generator|pump|robot|weapon|firearm|rotorcraft|telescope|camera|clock|watch|system|locomotive|train|car|automobile|bicycle|motorcycle"),
 )
 
 
 # Names people use for one thing although the article with that title is about another.
-MEANT = {"microwave": "Microwave oven", "drill": "Drill", "fan": "Fan (machine)", "table": "Table (furniture)", "mixer": "Mixer (appliance)", "iron": "Clothes iron", "crane": "Crane (machine)", "mouse": "Computer mouse", "seal": "Seal (mechanical)"}
+MEANT = {"microwave": "Microwave oven", "drill": "Drill", "fan": "Fan (machine)", "table": "Table (furniture)", "mixer": "Mixer (appliance)", "iron": "Clothes iron", "crane": "Crane (machine)", "mouse": "Computer mouse", "jcb": "Backhoe loader", "seal": "Seal (mechanical)"}
 
 
 # What an article can be about that nobody asks a 3D model of.
 NOT_A_THING = re.compile(r"\b(?:album|song|(?:music|musical|film|literary) genre|single by|film|movie|band|musician|singer|rapper|novel|short story|television|tv series|episode|video game|company|corporation|manufacturer|automaker|brand|surname|given name|disambiguation|topics referred to)\b", re.I)
+
+
+# A likeness of someone or something. Another statue is never a stand-in for the one that was asked for.
+LIKENESS = re.compile(r"\b(?:statue|idol|sculpture|murti|figurine|bust|painting|portrait)s?$", re.I)
+
+
+def likeness_of(name: str) -> str:
+    """"hanuman" for "hanuman statue". Empty when the name is not a likeness of anything named."""
+    rest = LIKENESS.sub("", name.strip()).strip()
+    return rest if rest != name.strip() else ""
 
 
 def thing(page: dict) -> bool:
@@ -67,6 +77,10 @@ def find_article(name: str) -> tuple[dict | None, bool]:
     pages = _pages(MEANT.get(name.casefold(), name))
     if pages and thing(pages[0]):
         return pages[0], False
+    if shown := likeness_of(name):  # who it shows says more than the article about statues in general
+        pages = _pages(shown)
+        if pages and thing(pages[0]):
+            return pages[0], False
     # Wikipedia's own search forgives spelling. Its answer counts only when it is nearly the same name.
     search = research._get_json(research.WIKIPEDIA, {"action": "query", "list": "search", "srsearch": name, "srlimit": 6, "srinfo": "suggestion"}).get("query", {})
     titles = [item["title"] for item in search.get("search", [])]
@@ -123,6 +137,8 @@ def understand(name: str) -> dict:
         )
         if corrected or close(name, title):
             result["name"] = re.sub(r"\s*\([^)]*\)", "", title)
+    if likeness_of(name):  # a statue has a history to tell, and nothing about it lives, eats or runs
+        result["kind"] = "place"
     if body:
         result["kind"] = "living"
     elif layout and result["kind"] != "place":

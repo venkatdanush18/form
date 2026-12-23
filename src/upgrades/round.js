@@ -166,3 +166,60 @@ export function findRotors(pieces, height) {
   const largest = Math.max(0, ...rotors.map(({ reach }) => reach));
   return rotors.filter(({ reach }) => reach > largest * 0.25);
 }
+
+/**
+ * Broad blades, as on a table fan: solid leaves set evenly around one line, each reaching from near the hub to the same
+ * distance. The wires of a cage lie in the same place but are mostly holes. Same result as findRotors().
+ */
+export function findBroadBlades(pieces, height) {
+  const lines = [], rotors = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (const { shape } of pieces) {
+    if (!shape?.round || shape.radius < height * 0.015) continue;
+    if (!lines.some((line) => Math.abs(line.way.dot(shape.way)) > 0.99 && apart(line.centre, shape.centre, line.way).across < height * 0.015)) lines.push({ centre: shape.centre, way: shape.way });
+  }
+  for (const { centre, way } of lines.slice(0, 40)) {
+    const u = new THREE.Vector3(way.y, way.z, way.x).cross(way).normalize(), v = way.clone().cross(u), leaves = [];
+    for (const piece of pieces) {
+      if (piece.shape?.round) continue;
+      const { position } = piece.geometry.attributes, { index } = piece.geometry, count = index ? index.count : position.count;
+      if (count > 90000) continue;
+      const spots = [];
+      let area = 0, whole = 0, x = 0, y = 0, near = Infinity, far = 0, low = Infinity, high = -Infinity;
+      const flat = (at, to) => { to.fromBufferAttribute(position, index ? index.getX(at) : at).add(piece.home).sub(centre); const up = to.dot(way); low = Math.min(low, up); high = Math.max(high, up); to.set(to.dot(u), to.dot(v), 0); const out = to.length(); near = Math.min(near, out); far = Math.max(far, out); spots.push([to.x, to.y]); };
+      for (let i = 0; i + 2 < count; i += 3) {
+        const corner = (k) => new THREE.Vector3().fromBufferAttribute(position, index ? index.getX(i + k) : i + k), p = corner(0);
+        whole += corner(1).sub(p).cross(corner(2).sub(p)).length() / 4;
+        flat(i, a); flat(i + 1, b); flat(i + 2, c);
+        const part = Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 4; // a leaf has two sides
+        area += part; x += part * (a.x + b.x + c.x) / 3; y += part * (a.y + b.y + c.y) / 3;
+      }
+      // A tail fin stands edge-on to the line it sits around. A blade faces along it.
+      if (area < whole * 0.35) continue;
+      if (!area || far < height * 0.08 || near > far * 0.5 || high - low > far * 0.6) continue;
+      x /= area; y /= area;
+      const out = Math.hypot(x, y), around = outlineArea(spots);
+      // A leaf with only one side drawn has half the area.
+      if (out < far * 0.3 || out > far * 0.85 || area < around * 0.3) continue;
+      leaves.push({ piece, angle: Math.atan2(y, x), out, far, low, high, around });
+    }
+    for (const first of leaves) {
+      const alike = leaves.filter((item) => Math.abs(item.far / first.far - 1) < 0.15 && Math.abs(item.out / first.out - 1) < 0.3 && item.low < first.high && item.high > first.low && item.around > first.around * 0.5 && item.around < first.around * 2).sort((p, q) => p.angle - q.angle);
+      // One blade can be several layers, such as a front and a back. They count as one.
+      const angles = alike.map(({ angle }) => angle).filter((angle, k, all) => !k || angle - all[k - 1] > 0.2);
+      if (angles.length > 1 && angles[0] + Math.PI * 2 - angles.at(-1) < 0.2) angles.pop();
+      if (angles.length < 3 || angles.length > 9) continue;
+      const step = Math.PI * 2 / angles.length;
+      if (angles.some((angle, k) => Math.abs((k ? angle - angles[k - 1] : angle + Math.PI * 2 - angles.at(-1)) - step) > step * 0.2)) continue;
+      if (!rotors.some((rotor) => rotor.items.some((item) => alike.some(({ piece }) => piece === item)))) rotors.push({ items: alike.map(({ piece }) => piece), pivot: centre, way, reach: first.far });
+    }
+  }
+  return rotors;
+}
+
+/** The area inside a line drawn around all the points. */
+function outlineArea(points) {
+  const sorted = [...points].sort((p, q) => p[0] - q[0] || p[1] - q[1]), cross = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+  const half = (list) => { const line = []; for (const point of list) { while (line.length > 1 && cross(line.at(-2), line.at(-1), point) <= 0) line.pop(); line.push(point); } return line.slice(0, -1); };
+  const hull = [...half(sorted), ...half(sorted.reverse())];
+  return Math.abs(hull.reduce((sum, [x, y], i) => { const [nx, ny] = hull[(i + 1) % hull.length]; return sum + x * ny - nx * y; }, 0)) / 2;
+}

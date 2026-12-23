@@ -4,9 +4,14 @@ import * as THREE from 'three';
 import { lungs } from './breath.js';
 import { machineFor, mightMove, motionNote, pistonDrop, planMotions } from './machines.js';
 import { LOOSE, hangOnHubs, stretch } from './rotors.js';
-import { findRotors, findWheels, turning } from './round.js';
+import { findBroadBlades, findRotors, findWheels, turning } from './round.js';
 import { isGuess, isUnknown } from '../teacher/names.js';
 
+// Named parts that never turn with a rotor. Any other name, also one in a language FORM does not know, may belong to a blade
+// when the shape says so: alike, flat, in one plane and around one hub.
+const FIXED = /\b(?:stand|guard|cage|grill|grille|frame|legs?|arms?|housing|case|casing|body|base|roof|doors?|windows?|pillar|tower|mount|bracket|pipe|rod|tail|fins?|skids?|panel|seat|floor|cover|shroud|duct|cable|wire|cord|switch|chains?|lamp|light|bulb|shade|glass)s?(?: \d+)?$/i;
+
+const ROLLING = /\b(?:car|cab|taxi|truck|lorry|van|bus|jeep|suv|vehicle|rover|tractor|loader|dozer|digger|jcb|bike|scooter|moped|rickshaw|tuk|cart|kart|trolley|tram|train|wagon|carriage|chariot|buggy|ambulance|limousine|trailer|roller|mower|cannon|bogie)s?\b/i;
 const GLOW = { heat: 0xff5a1c, light: 0xffe2a8, charge: 0x2fbf71 };
 
 /** Split a mesh into its separate copies (four wheels in one mesh become four pieces). */
@@ -106,7 +111,8 @@ export class Mechanism {
     });
     this.motions = this.withHubs(this.hang(planMotions(parts, this.anatomy(), kind)));
     this.pistons = parts.filter((part) => /\bpistons?$/i.test(part.name) && this.motions.some((motion) => motion.id === part.id)).reduce((sum, part) => sum + part.copies, 0);
-    if (!this.anatomy()) { const seen = this.byShape(); this.motions = [...this.motions, ...seen]; }
+    if (!this.anatomy()) { const seen = this.byShape(); this.motions = this.withHubs([...this.motions, ...seen]); }
+    if (!this.anatomy()) this.motions.push(...this.riders(this.motions));
     // A parts diagram does not have its rods in the right places, so nothing slides there.
     if (this.app.info()?.assembly?.recognisable === false) this.motions = this.motions.filter((motion) => motion.kind !== 'slide');
     return this.motions;
@@ -167,7 +173,10 @@ export class Mechanism {
       moving.set(piece.id, motion);
     };
     if (rolls) {
-      const wheels = findWheels(pieces, whole.min.y, height), widest = Math.max(0, ...wheels.map(([wheel]) => wheel.shape.radius));
+      let wheels = findWheels(pieces, whole.min.y, height);
+      // A camera lens is as round as a wheel. When FORM does not know that a thing rolls, its name or a part's name has to say so.
+      if (!machine.known && !ROLLING.test(this.app.info()?.name || '') && !this.app.components.some(wheelish)) wheels = [];
+      const widest = Math.max(0, ...wheels.map(([wheel]) => wheel.shape.radius));
       const named = this.motions.find((motion) => motion.kind === 'spin' && wheelish(this.app.components.find((part) => part.id === motion.id)));
       // Every wheel rolls over the same ground, so the shapes set the speeds, also for wheels with a name.
       const replaced = new Set(wheels.flat().filter((piece) => busy.has(piece.id) && wheelish(piece.part)).map((piece) => piece.id));
@@ -178,8 +187,11 @@ export class Mechanism {
     }
     if (flies && !this.motions.some((motion) => motion.kind === 'spin')) {
       const before = moving.size;
-      for (const { items, pivot, way } of findRotors(pieces, height)) for (const piece of items) {
-        if (busy.has(piece.id) || !(isUnknown(piece.part) || isGuess(piece.part) || /rotor|blade|prop|fan|wing|imported|object|mesh|part/i.test(piece.part.name))) continue;
+      // A square foot is as even as a rotor with four blades, so what somebody named as fixed is left out first.
+      const free = pieces.filter((piece) => !busy.has(piece.id) && !(FIXED.test(piece.part.name) && !isGuess(piece.part)));
+      const slim = findRotors(free, height);
+      this.broad = !slim.length;
+      for (const { items, pivot, way } of slim.length ? slim : findBroadBlades(free, height)) for (const piece of items) {
         const axis = [0, 1, 2].reduce((top, i) => (Math.abs(way.getComponent(i)) > Math.abs(way.getComponent(top)) ? i : top), 0), home = piece.part.home || this.app.geometryById.get(piece.id).position;
         const motion = moving.get(piece.id) || { id: piece.id, kind: 'spin', axis, turns: 1, only: new Map() };
         motion.only.set(piece.index, 1);
@@ -225,6 +237,8 @@ export class Mechanism {
       rotor.reach = Math.max(rotor.reach, blade.distanceTo(centre));
       rotors.set(key, rotor);
     }
+    // Broad blades sit on the hub itself. What stands around them in a ring is the cage.
+    if (this.broad) return motions;
     const busy = new Set(motions.map((motion) => motion.id)), added = new Map();
     for (const { centre, motion, count, reach } of rotors.values()) {
       if (count < 2) continue;
@@ -254,6 +268,41 @@ export class Mechanism {
       }
     }
     return [...motions, ...added.values()];
+  }
+
+  /** What sits around the rim of a big upright wheel goes round with it. The cabins of a Ferris wheel hang level, buckets are fixed to it. */
+  riders(motions) {
+    const busy = new Set(motions.map((motion) => motion.id)), found = [];
+    const free = this.app.components.filter((part) => !busy.has(part.id) && this.app.geometryById.get(part.id)).map((part) => {
+      const box = localBox(this.app.geometryById.get(part.id));
+      return { part, size: box.getSize(new THREE.Vector3()).length(), centre: box.getCenter(new THREE.Vector3()).add(part.home || this.app.geometryById.get(part.id).position) };
+    });
+    if (free.length < 5) return found;
+    for (const motion of motions) {
+      if (motion.kind !== 'spin' || motion.axis === 1 || motion.level) continue;
+      const wheel = this.app.components.find((part) => part.id === motion.id), home = wheel.home || this.app.geometryById.get(motion.id).position;
+      const shape = this.split(this.app.geometryById.get(motion.id), motion.id).map((piece) => this.shapeOf(piece)).filter(Boolean).sort((a, b) => b.radius - a.radius)[0];
+      if (!shape) continue;
+      const hub = shape.centre.clone().add(home);
+      const near = free.filter((item) => {
+        const away = item.centre.clone().sub(hub), along = Math.abs(away.getComponent(motion.axis));
+        item.away = away.setComponent(motion.axis, 0);
+        item.across = away.length();
+        return !busy.has(item.part.id) && item.size < shape.radius * 0.8 && along < shape.radius * 0.6 && item.across > shape.radius * 0.6 && item.across < shape.radius * 1.4;
+      });
+      const alike = near.map((one) => near.filter((item) => Math.abs(item.size / one.size - 1) < 0.25 && Math.abs(item.across / one.across - 1) < 0.15)).sort((a, b) => b.length - a.length)[0] || [];
+      const lean = alike.reduce((sum, item) => sum.add(item.away), new THREE.Vector3()).length();
+      if (alike.length < 5 || lean > alike.reduce((sum, item) => sum + item.across, 0) * 0.15) continue;
+      const hangs = /ferris|\b(?:big|giant|observation|sky) wheel|london eye/i.test(this.app.info()?.name || '') || alike.filter(({ part }) => /cabin|carriage|gondola|capsule|\bpod|basket|\bseat|\bcar\b/i.test(part.name)).length * 2 > alike.length;
+      // A ring of bolts may as well belong to the housing, so only what is known to sit on a wheel turns with it.
+      if (!hangs && !alike.every(({ part }) => /bucket|paddle|vane|scoop|\bcup|spoke|blade|float/i.test(part.name))) continue;
+      for (const { part, away } of alike) {
+        busy.add(part.id);
+        found.push({ id: part.id, kind: 'spin', axis: motion.axis, turns: motion.turns, ...(hangs ? { rides: away.clone() } : {}) });
+        if (!hangs) this.hubs.set(part.id, this.split(this.app.geometryById.get(part.id), part.id).map((_, index) => [index, hub.clone().sub(part.home || this.app.geometryById.get(part.id).position)]));
+      }
+    }
+    return found;
   }
 
   /** Whether a movement planned from a name fits the shape of the part. Turning must not make it wobble. */
@@ -363,11 +412,12 @@ export class Mechanism {
       if (this.held?.has(motion.id)) continue;
       if (motion.kind === 'spin') {
         // Pedals go round with the crank but stay level.
-        for (const { pivot, centre, middle, way, still, turns } of pieces) {
+        for (const { pivot, home, centre, middle, way, still, turns } of pieces) {
           if (still) continue;
           const angle = (motion.rps ? this.time * motion.rps : this.turns * (turns ?? motion.turns)) % 1 * whole;
           turn.setFromAxisAngle(way || axis.set(0, 0, 0).setComponent(motion.axis, 1), angle);
-          if (motion.level && middle) pivot.position.copy(centre).sub(middle).applyQuaternion(turn).add(middle); else pivot.quaternion.copy(turn);
+          if (motion.rides) pivot.position.copy(motion.rides).applyQuaternion(turn).sub(motion.rides).add(home);
+          else if (motion.level && middle) pivot.position.copy(centre).sub(middle).applyQuaternion(turn).add(middle); else pivot.quaternion.copy(turn);
         }
       } else if (motion.kind === 'swing') {
         turn.setFromAxisAngle(axis.set(0, 0, 0).setComponent(motion.axis, 1), Math.sin(this.time / motion.period * whole) * motion.angle);
@@ -408,6 +458,7 @@ export class Mechanism {
     this.hubs = new Map();
     this.machine = machineFor('');
     this.found = '';
+    this.broad = false;
     this.time = this.turns = this.level = this.pistons = 0;
   }
 }

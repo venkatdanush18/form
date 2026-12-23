@@ -28,7 +28,7 @@ SURFACE = re.compile(r"plastic|metal|steel|chrome|iron|rubber|glass|wood|leather
 SPINS = re.compile(r"\bwind ?(?:turbine|mill|generator)|\bfan\b", re.I)
 BLADES = re.compile(r"blade|rotor|propell|impeller", re.I)
 NAMING_SECONDS = 75  # part names are helpful, but never worth a stalled build
-REVISION = "assembly-v26"
+REVISION = "assembly-v28"
 EARLIER_REVISIONS = ("assembly-v11", "assembly-v10")  # their plans are still good, and only the solids are drawn again
 KEEP = 40
 FILES = {"model.glb": "model/gltf-binary", "model.step": "application/step", "manifest.json": "application/json"}
@@ -211,6 +211,15 @@ def _real_size(job: Job, research, size: list[float], typical: list[float], gues
     return 1 / max(size), "unknown", "real size not known"
 
 
+def _without_tag(labels: list[str]) -> list[str]:
+    """ "Lid lr", "Valve lr" and "Handles lr" are a lid, a valve and handles. What nearly every name ends with is the artist's own note."""
+    ends = [label.split()[-1] for label in labels if len(label.split()) > 1]
+    tag = max(set(ends), key=ends.count) if ends else ""
+    if not re.fullmatch(r"[A-Za-z]{1,3}", tag) or ends.count(tag) < 4 or ends.count(tag) < 0.7 * len(labels):
+        return labels
+    return [label[: -len(tag)].strip() if label.split()[-1:] == [tag] and len(label.split()) > 1 else label for label in labels]
+
+
 def _unique_names(labels: list[str]) -> list[str]:
     seen: dict[str, int] = {}
     total = {label.casefold(): sum(other.casefold() == label.casefold() for other in labels) for label in labels}
@@ -227,7 +236,11 @@ def _find(job: Job, work: Path, title: str, about: str) -> tuple[list[dict], str
     exact = realmodels.spelling(job.name)
     tried: list[tuple[str, bool]] = [(exact, True)]
 
+    likeness = realmodels.words(kinds.likeness_of(exact))
+
     def add(names: list[tuple[str, bool]]) -> None:
+        if likeness:  # an unrelated statue would show somebody else
+            names = [(text, same) for text, same in names if set(likeness) <= set(realmodels.words(text))]
         known = {" ".join(realmodels.words(text)) for text, _ in tried}
         for text, same in names:
             key = " ".join(realmodels.words(text))
@@ -243,7 +256,7 @@ def _find(job: Job, work: Path, title: str, about: str) -> tuple[list[dict], str
         page, corrected = kinds.find_article(job.name)
         if page and (corrected or realmodels.names_the_same(job.name, page["title"])):
             photo = realmodels.photo(page, work)
-            job.place = bool(page.get("coordinates"))
+            job.place = bool(page.get("coordinates")) or bool(likeness)
             if corrected:
                 add([(re.sub(r"\s*\(.*?\)", "", page["title"]), True)])
     except Exception:  # without it the choice rests on the titles and pictures alone
@@ -507,6 +520,8 @@ def build_real(job: Job, work: Path) -> dict | None:
     if job.cancelled.is_set():
         raise BuildStopped("The build was cancelled.")
     given = [index for index, where in enumerate(origin) if where in {"creator", "material"}]
+    for index, label in zip(given, _without_tag([labels[index] for index in given])):
+        labels[index] = label
     if given:
         with _PLAN_LOCK:
             english = realmodels.in_english(job.model, job.name, sorted({labels[index] for index in given}), job.cancelled.is_set)
