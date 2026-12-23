@@ -11,7 +11,15 @@ FORM runs as an app on Apple silicon Macs and 64-bit Windows computers. Download
 - **Mac:** open the `.dmg` and drag FORM to Applications. The app has no Apple developer signature, so macOS blocks it the first time. Open **System Settings → Privacy & Security** and press **Open Anyway**.
 - **Windows:** run the `.exe`. It has no paid signature either, so SmartScreen may warn you. Choose **More info → Run anyway**.
 
-The first start downloads the 3D tools, about 2 GB. The local AI models are a separate choice of about 11 GB and need the free app [Ollama](https://ollama.com/download). Without them, FORM can still build models from the open library, common machines, and human anatomy.
+The first start downloads the 3D tools, about 1 GB. The local AI is a separate choice and needs the free app [Ollama](https://ollama.com/download). Setup offers three sizes, marks the one that suits the computer, and downloads it while you already use FORM:
+
+| Size | Download | Suits |
+| --- | --- | --- |
+| Light | 1.9 GB | Computers with 8 GB of memory. Makes the most mistakes. |
+| Normal | 3.3 GB | Computers with 16 GB of memory. |
+| Full | 6.2 GB | Computers with 24 GB of memory or more. |
+
+To change the size later, choose **Help → Run setup again**. The old AI stays in Ollama until you remove it there. Without an AI, FORM can still build models from the open library, common machines, and human anatomy.
 
 The app does everything the browser version does, except voice commands and spoken questions: these need the speech service in Chrome or Edge. Choose **Help → Open in browser** to use them. The app and the browser version keep separate **Saved models**; use **Export GLB** to move one.
 
@@ -27,11 +35,11 @@ npm run setup
 npm run dev
 ```
 
-Open `http://127.0.0.1:4173`. The Python backend starts by itself. `npm run setup` installs the Python packages, the 3D builder, the anatomy library, the textures, and the search list of realistic models (about 2 GB). It skips what is already there, so it is safe to run again.
+Open `http://127.0.0.1:4173`. The Python backend starts by itself. `npm run setup` installs the Python packages, the 3D builder, the anatomy library, the textures, and the search list of realistic models (about 1 GB). It skips what is already there, so it is safe to run again.
 
 FORM also opens without any of this: **Open a ready object** on the home screen shows a shelf of finished models that need no Python, no AI and no internet (see [library/README.md](library/README.md)). Building a new object by name needs the 3D tools. The desktop app starts this way too, and **3D tools and local AI** in its menu downloads the rest when you want it.
 
-To plan new objects, write lessons, and answer questions, install [Ollama](https://ollama.com/download) and download the models with `npm run setup -- --models`. One free model, `qwen3-vl:8b`, does all of it on your computer. Object research adds public reference links from Wikimedia’s open MediaWiki search API. These paths use no cloud API credits. Natural speech can use a Gemini key if you add one. Making pictures with Gemini costs money, so it stays off unless you set `FORM_ALLOW_PAID_IMAGES=yes`. To add keys or choose other installed models, copy `.env.example` to `.env` and edit it.
+To plan new objects, write lessons, and answer questions, install [Ollama](https://ollama.com/download) and choose a size with `npm run setup -- --ai normal` (`light`, `normal` or `full`). One free model does all of it on your computer. Object research adds public reference links from Wikimedia’s open MediaWiki search API. These paths use no cloud API credits. Natural speech can use a Gemini key if you add one. Making pictures with Gemini costs money, so it stays off unless you set `FORM_ALLOW_PAID_IMAGES=yes`. To add keys or choose other installed models, copy `.env.example` to `.env` and edit it.
 
 ### Build the desktop apps
 

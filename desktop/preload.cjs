@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 if (location.protocol === 'file:') {
   contextBridge.exposeInMainWorld('formSetup', {
     state: () => ipcRenderer.invoke('setup:state'),
-    start: (models) => ipcRenderer.invoke('setup:start', { models: Boolean(models) }),
+    start: (ai) => ipcRenderer.invoke('setup:start', { ai: String(ai) }),
     getOllama: () => ipcRenderer.invoke('setup:ollama'),
     open: () => ipcRenderer.invoke('setup:open'),
     onEvent: (listener) => ipcRenderer.on('setup:event', (_, event) => listener(event)),

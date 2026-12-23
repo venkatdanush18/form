@@ -42,6 +42,7 @@ GEMINI_IMAGE_MODEL = os.getenv("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3-vl:8b")
 OLLAMA_VISION_MODEL = os.getenv("OLLAMA_VISION_MODEL", "qwen3-vl:8b")
 PLANNER_MODEL = os.getenv("OLLAMA_PLANNER_MODEL", OLLAMA_VISION_MODEL)
+AI_MISSING = f"The local AI ({OLLAMA_MODEL}) is not here yet. If it is still downloading, try again when that is done. Otherwise open Ollama, or run setup again."
 FREESOUND_API_KEY = os.getenv("FREESOUND_API_KEY", "").strip()
 PROVIDER_GATE = asyncio.Semaphore(2)
 analysis_calls = 0
@@ -738,7 +739,7 @@ async def generate_hunyuan_mesh(image: UploadFile = File(...)) -> Response:
 async def analyze(images: list[UploadFile] = File(...)) -> SubjectAnalysis:
     global analysis_calls
     if not ollama_model_ready(OLLAMA_VISION_MODEL):
-        raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local vision model {OLLAMA_VISION_MODEL} is installed.")
+        raise HTTPException(status_code=503, detail=AI_MISSING)
     if not images or len(images) > MAX_IMAGES:
         raise HTTPException(status_code=413, detail=f"Choose between 1 and {MAX_IMAGES} images.")
 
@@ -816,7 +817,7 @@ async def build_object(
     """Build a reviewable part plan with local Ollama and public reference links."""
     global build_calls
     if not ollama_model_ready():
-        raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
+        raise HTTPException(status_code=503, detail=AI_MISSING)
 
     image_contents: list[dict[str, str]] = []
     image_digests: list[str] = []
@@ -1144,7 +1145,7 @@ class Doubt(BaseModel):
 async def answer_doubt(request: Doubt) -> dict[str, object]:
     """Answer one doubt on this computer, with the sentence that backs it up when there is one."""
     if not ollama_model_ready():
-        raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
+        raise HTTPException(status_code=503, detail=AI_MISSING)
     try:
         return await asyncio.to_thread(doubts.answer, request.name, request.question, OLLAMA_MODEL, request.way, request.part, request.step, request.parts, request.before)
     except (OSError, ValueError) as error:
@@ -1160,7 +1161,7 @@ class Comparison(BaseModel):
 async def compare_two(request: Comparison) -> dict[str, object]:
     """What two objects share and what sets them apart, written on this computer."""
     if not ollama_model_ready():
-        raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
+        raise HTTPException(status_code=503, detail=AI_MISSING)
     try:
         return await asyncio.to_thread(compare.answer, request.a, request.b, OLLAMA_MODEL)
     except (OSError, ValueError) as error:
@@ -1171,7 +1172,7 @@ async def compare_two(request: Comparison) -> dict[str, object]:
 async def recognise_photo(photo: UploadFile = File(...)) -> dict[str, object]:
     """Name the main thing in one photo. The photo is read on this computer and is not kept."""
     if not ollama_model_ready():
-        raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
+        raise HTTPException(status_code=503, detail=AI_MISSING)
     content = await photo.read(4_000_001)
     if photo.content_type != "image/jpeg" or not content.startswith(b"\xff\xd8\xff") or len(content) > 4_000_000:
         raise HTTPException(status_code=415, detail="Send one JPEG photo smaller than 4 MB.")
@@ -1192,7 +1193,7 @@ class WhatIf(BaseModel):
 async def what_if(request: WhatIf) -> dict[str, object]:
     """Estimate what a changed or broken part does to the whole object."""
     if not ollama_model_ready():
-        raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
+        raise HTTPException(status_code=503, detail=AI_MISSING)
     try:
         return await asyncio.to_thread(whatif.answer, request.name, request.part, request.change, OLLAMA_MODEL, request.moving)
     except (OSError, ValueError) as error:
@@ -1230,7 +1231,7 @@ async def read_facts(request: FactsRequest) -> dict:
 async def start_lesson(request: LessonRequest) -> dict[str, object]:
     """Write a checked lesson about an object. Poll the returned id until its state changes."""
     if not request.saved and not ollama_model_ready():
-        raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
+        raise HTTPException(status_code=503, detail=AI_MISSING)
     return await asyncio.to_thread(teacher.start, request.name, [part.model_dump() for part in request.parts], OLLAMA_MODEL, request.complete, request.saved)
 
 
@@ -1245,7 +1246,7 @@ async def read_lesson(lesson_id: str) -> dict[str, object]:
 @app.post("/api/ask", response_model=ObjectAnswer)
 async def ask_about_part(request: ObjectQuestion) -> ObjectAnswer:
     if not ollama_model_ready():
-        raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
+        raise HTTPException(status_code=503, detail=AI_MISSING)
     cache_text = json.dumps(request.model_dump(), sort_keys=True, separators=(",", ":")).casefold()
     cache_key = hashlib.sha256((OLLAMA_MODEL + "\n" + cache_text).encode("utf-8")).hexdigest()
     cached = QUESTION_CACHE.get(cache_key)
