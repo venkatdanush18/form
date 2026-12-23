@@ -42,6 +42,7 @@ function tourQuestions(steps, step) {
 
 /** A part of any object: first what it is called, then what it does, in the words of an article. */
 function partQuestions(steps, step) {
+  if (step.bare) return []; // nothing to explain, so its name only serves as a wrong answer
   const others = steps.filter((other) => other.part && other !== step && !mentions(other.title, step.title)).map((other) => other.title), found = [];
   if (others.length < 2) return found;
   found.push({ kind: 'look', deep: false, ask: ['What is the lit-up part called?', step.title, ...others.slice(0, 7)], meant: Object.fromEntries(others.map((name) => [name, name])) });

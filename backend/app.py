@@ -1165,6 +1165,7 @@ class FactsRequest(BaseModel):
 
 class LessonRequest(BaseModel):
     name: str = Field(min_length=1, max_length=90)
+    saved: bool = False  # True to only read a finished lesson, without starting the AI
     complete: bool = False  # True when the model's parts are a full plan of the object, not what an artist chose to make
     parts: list[LessonPart] = Field(default_factory=list, max_length=60)
 
@@ -1254,9 +1255,9 @@ async def read_facts(request: FactsRequest) -> dict:
 @app.post("/api/lesson")
 async def start_lesson(request: LessonRequest) -> dict[str, object]:
     """Write a checked lesson about an object. Poll the returned id until its state changes."""
-    if not ollama_model_ready():
+    if not request.saved and not ollama_model_ready():
         raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
-    return await asyncio.to_thread(teacher.start, request.name, [part.model_dump() for part in request.parts], OLLAMA_MODEL, request.complete)
+    return await asyncio.to_thread(teacher.start, request.name, [part.model_dump() for part in request.parts], OLLAMA_MODEL, request.complete, request.saved)
 
 
 @app.get("/api/lesson/{lesson_id}")

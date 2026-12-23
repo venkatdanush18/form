@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+const { firstSentences, useful } = await import('../src/upgrades/story.js');
 const { hide, pickWrong, questionsFor } = await import('../src/teacher/questions.js');
 const { Coach } = await import('../src/teacher/coach.js');
 const { Progress, WAIT } = await import('../src/teacher/progress.js');
@@ -135,4 +136,16 @@ test('a tour only asks for a stop that the sentence names in full', () => {
   const [{ ask }] = questionsFor(steps, 2);
   assert.match(ask[0], /Four … flank/);
   assert.ok(ask[1] === 'Minaret' && !ask.some((text) => /^What is the/.test(text)));
+});
+
+test('a part with nothing to say about it is left out, and only serves as a wrong answer', () => {
+  const steps = ['Lid', 'Valve', 'Screw'].map((title) => ({ title, part: true, parts: [title], text: title === 'Valve' ? 'The valve lets steam out.' : '', facts: [], bare: title !== 'Valve' }));
+  const coach = new Coach({ object: 'Pot', steps, progress: new Progress(shelf(), () => 5) });
+  assert.deepEqual([...coach.asks.keys()], ['Valve']);
+  assert.deepEqual(coach.asks.get('Valve')[0].ask.slice(1), ['Valve', 'Lid', 'Screw']);
+  assert.equal(useful({ name: 'Lid', description: 'Part of the pressure cooker as modelled by GiyoP.' }), '');
+});
+
+test('a dot inside a sentence does not cut off its beginning', () => {
+  assert.equal(firstSentences('The rectum (pl.: rectums) is the last part of the gut. It is short.', 60), 'The rectum (pl.: rectums) is the last part of the gut.');
 });

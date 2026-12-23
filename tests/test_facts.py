@@ -1,6 +1,9 @@
 """What a student is tested on: article sentences that say what a part does, and nothing else."""
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from backend.assembly import teacher
 
@@ -25,6 +28,11 @@ class FactTests(unittest.TestCase):
             "The valve is opened by a person who works in the pump house every day.",
             "The impeller, valve and other pieces come in many sizes and colours for every need.",
         ), {})
+
+    def test_asking_for_a_saved_lesson_never_starts_the_ai(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(teacher, "STORE", Path(folder)), mock.patch.object(teacher, "write_lesson") as write:
+            self.assertEqual(teacher.start("Untold thing", [], "any-model", True, saved=True)["state"], "none")
+            write.assert_not_called()
 
 
 if __name__ == "__main__":

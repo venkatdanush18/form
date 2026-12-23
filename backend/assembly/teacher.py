@@ -244,7 +244,8 @@ def key_for(name: str, parts: list[dict], model: str, complete: bool = True) -> 
     return hashlib.sha256(json.dumps([REVISION, model, name.strip().casefold(), sorted(part["name"] for part in parts), complete]).encode()).hexdigest()[:20]
 
 
-def start(name: str, parts: list[dict], model: str, complete: bool = True) -> dict:
+def start(name: str, parts: list[dict], model: str, complete: bool = True, saved: bool = False) -> dict:
+    """saved: only give a lesson that is already finished, and never start the AI."""
     key = key_for(name, parts, model, complete)
     path = STORE / f"{key}.json"
     with _lock:
@@ -253,6 +254,8 @@ def start(name: str, parts: list[dict], model: str, complete: bool = True) -> di
         if path.is_file():
             _jobs[key] = {"id": key, "state": "done", "lesson": json.loads(path.read_text(encoding="utf-8"))}
             return _jobs[key]
+        if saved:
+            return {"id": key, "state": "none", "lesson": None}
         job = _jobs[key] = {"id": key, "state": "running", "lesson": None}
 
     def run() -> None:

@@ -189,21 +189,36 @@ export function installTeacher(app, mechanism) {
     if (written()) return written().steps.map(inLevel);
     return lesson?.steps?.length ? lesson.steps.map(inLevel) : null;
   }
+  const askLesson = (saved) => fetch('/api/lesson', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ saved, name: app.info().name.slice(0, 90), complete: !!app.info().assembly && app.info().assembly.kind === 'cad-assembly', parts: app.components.filter((part) => !isUnknown(part) && !isGuess(part)).slice(0, 60).map((part) => ({ name: part.name.slice(0, 90), role: String(part.description || '').slice(0, 300) })) }) });
+  const finished = (data) => {
+    const idOf = new Map(app.components.map((part) => [part.name, part.id]));
+    return { ...data, state: 'done', steps: data.steps.map((step) => ({ ...step, text: step.school, parts: step.parts.map((name) => idOf.get(name)).filter(Boolean) })) };
+  };
+  /** Opens the lesson that was written for this object before, if there is one. It never starts the AI. True when it was found. */
+  async function openSavedLesson() {
+    if (lesson || heart() || subject.touring || written() || !app.info()?.assembly) return false;
+    const model = app.components[0]?.id, name = app.info().name;
+    try {
+      const response = await askLesson(true), job = response.ok ? await response.json() : null;
+      if (job?.state !== 'done' || lesson || app.components[0]?.id !== model || app.info()?.name !== name) return false;
+      lesson = finished(job.lesson);
+      return true;
+    } catch { return false; }
+  }
   async function writeLesson() {
     // A failed lesson may be asked for again, for example after Ollama was started.
     if ((lesson && lesson.state !== 'failed') || heart() || subject.touring || written() || !app.info()?.assembly) return;
     const mine = lesson = { state: 'running' };
     const read = async (response) => { const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.detail || 'The teacher is not available.'); return data; };
     try {
-      let job = await read(await fetch('/api/lesson', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: app.info().name.slice(0, 90), complete: !!app.info().assembly && app.info().assembly.kind === 'cad-assembly', parts: app.components.filter((part) => !isUnknown(part) && !isGuess(part)).slice(0, 60).map((part) => ({ name: part.name.slice(0, 90), role: String(part.description || '').slice(0, 300) })) }) }));
+      let job = await read(await askLesson(false));
       while (job.state === 'running' && lesson === mine) {
         await new Promise((resolve) => { lessonTimer = setTimeout(resolve, 2500); });
         job = await read(await fetch(`/api/lesson/${job.id}`, { cache: 'no-store' }));
       }
       if (lesson !== mine) return;
       if (job.state !== 'done') throw new Error(job.error || 'The lesson could not be written.');
-      const idOf = new Map(app.components.map((part) => [part.name, part.id]));
-      Object.assign(mine, job.lesson, { state: 'done', steps: job.lesson.steps.map((step) => ({ ...step, text: step.school, parts: step.parts.map((name) => idOf.get(name)).filter(Boolean) })) });
+      Object.assign(mine, finished(job.lesson));
     } catch (error) {
       if (lesson !== mine) return;
       mine.state = 'failed';
@@ -402,7 +417,7 @@ export function installTeacher(app, mechanism) {
   });
 
   return {
-    look, labels, flow, steps, subject, setLevel, level: () => level, guideStep, guideClosed, showLevels, writeLesson, describe, startSound, setInside, fly,
+    look, labels, flow, steps, subject, setLevel, level: () => level, guideStep, guideClosed, showLevels, writeLesson, openSavedLesson, describe, startSound, setInside, fly,
     /** The lesson as written, for quizzes and other tools. */
     lesson: () => lesson,
     useAnyMachine() { return anyMachine = true; },
