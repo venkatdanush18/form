@@ -1,0 +1,131 @@
+# The pieces a new object is put together from. No piece belongs to one object: a spout is a spout on a teapot and on a watering can.
+# kind | other words for it | how it is fitted | way of drawing and axis | natural width,height,depth | outline (see templates.py)
+# Fitted: w, h or l and a number = its width, height or longest side as a share of the part it sits on. up = stays upright wherever it sits.
+# out = drawn pointing to the front, with its root at the back. roll = its axle goes from left to right. Everything else is drawn standing on its root.
+
+## Bodies
+round pot | belly, jug, kettle body, cauldron | w90 up | turned y | 100,82,100 | 50,0 80,12 98,35 100,52 88,76 62,93 50,100 top
+straight can | canister, drum, cylinder body, cup body | w80 up | turned y | 80,110,80 | 95,0 100,3 100,97 95,100
+barrel tube | barrel, tube body, motor housing, main tube | l70 | turned y | 40,110,40 | 80,0 92,8 100,40 98,80 86,100
+bottle | flask, cylinder tank | h80 up | turned y | 36,110,36 | 92,0 100,5 100,58 82,70 36,82 34,96 40,97 40,100
+gas cylinder | tank, pressure vessel, extinguisher body | h80 up | turned y | 34,100,34 | 88,0 100,4 100,78 92,90 66,97 30,100
+capsule tank | boiler, pod, hull tank | l80 | turned y | 40,110,40 | 12,0 60,3 88,10 100,20 100,80 88,90 60,97 12,100
+bowl | dish, basin, pan | w100 up | turned y | 110,46,110 | 34,0 52,5 84,42 100,96 100,100 top
+bucket | pail, tub, cup, hopper, basket | w80 up | turned y | 90,95,90 | 70,0 74,4 98,95 100,96 100,100 top
+ball | sphere, globe | w70 | sphere y | 80,80,80 |
+egg | bulb body, pear shape | w70 up | turned y | 70,95,70 | 6,0 60,8 92,25 100,42 84,68 50,88 6,100
+dome | half ball, cover, hood, helmet | w100 | turned y | 100,52,100 | 100,0 98,20 88,48 66,76 36,94 4,100
+cone | spike, tip | w80 | turned y | 60,100,60 | 100,0 4,100 sharp
+round housing | gearbox, hub, motor pod, pump casing | w80 | turned y | 90,50,90 | 84,0 96,6 100,20 100,80 96,94 84,100
+disc | plate, round plate, turntable, drum head | w100 | turned y | 100,8,100 | 96,0 100,25 100,75 96,100
+box housing | casing, case, housing, body shell, cabinet | w80 up | lofted y | 90,80,64 | 0,94,92 5,100,100 95,100,100 100,94,92 r14
+tall cabinet | tower case, locker, fridge body | w80 up | lofted y | 60,130,56 | 0,97,97 2,100,100 98,100,100 100,97,97 r8
+flat case | slab body, tablet, control box, remote | w80 up | lofted y | 100,16,70 | 0,96,94 14,100,100 84,100,100 100,96,94 r22
+wedge housing | sloping body, console, desk case | w90 up | flat x | 90,46,80 | 0,0 100,0 100,34 94,42 12,100 0,100
+open box | tray, crate, bin, drawer, cart basket | w100 up | lofted y | 100,52,70 | 0,90,90 100,100,100 r10 sharp top
+streamlined body | fuselage, bullet body, shell body | l90 up | lofted z | 36,34,120 | 0,24,24 14,62,66 45,100,100 78,86,84 94,50,48 100,18,18 r80
+car body | vehicle body, cab | l90 up | flat x | 70,50,150 | 0,18 3,56 24,62 36,98 64,100 80,62 97,50 100,18
+boat hull | hull, boat | l90 up | lofted z | 44,28,130 | 0,70,94 20,92,98 50,100,100 80,62,100 100,8,100 r60 top
+mouse shape | palm body, computer mouse, iron body, shoe | l80 up | lofted z | 60,36,100 | 0,46,30 12,82,74 40,100,100 75,88,62 94,62,34 100,36,22 r70
+
+## Stands and frames
+tabletop | board, deck, platform, shelf, seat board | w110 up | lofted y | 120,5,80 | 0,100,100 100,100,100 r14 sharp
+upright panel | screen body, sign, wall, backboard, sheet | w90 up | lofted y | 110,70,6 | 0,100,100 100,100,100 r14 sharp
+open frame | window frame, border, bracket frame | w100 up | frame z | 100,80,6 |
+pole | rod, stem, shaft, stick, mast, pipe, tube stand | l110 | cylinder y | 6,120,6 |
+thick post | column, pillar, neck, stand | h70 | turned y | 22,100,22 | 100,0 84,4 78,12 74,90 84,100
+curved neck | gooseneck, swan neck, arm | l80 out | bent z | 8,100,70 | 50,0,0 50,50,4 50,86,26 50,100,62 50,84,100 t11
+bent arm | elbow arm, crank, jointed arm | l70 out | bent z | 10,80,80 | 50,0,0 50,100,40 50,70,100 t12 sharp
+round base | base disc, foot disc, stand foot | w90 | turned y | 100,14,100 | 30,0 40,40 88,66 100,82 100,100
+flat base | base plate, foot plate, skid | w105 up | lofted y | 110,8,80 | 0,100,100 60,99,99 100,92,90 r18
+straight leg | leg, peg | h80 | turned y | 9,100,9 | 100,0 96,6 70,96 60,100
+curved leg | claw leg, bow leg, cabriole leg | h60 out | bent z | 12,90,34 | 50,100,0 50,90,40 50,45,36 50,12,60 50,0,100 t22
+tripod | three legs, tripod legs, trestle | h110 | bent y | 90,100,90 | 50,100,50 50,0,100 / 50,100,50 5,0,24 / 50,100,50 95,0,24 t7 sharp
+star base | five-star base, castor base, spider | w110 | bent y | 100,14,100 | 50,100,50 50,0,100 / 50,100,50 98,0,65 / 50,100,50 79,0,10 / 50,100,50 21,0,10 / 50,100,50 2,0,65 t50 sharp
+rocker | runner, sled runner, skid runner | l110 up | bent z | 6,18,130 | 50,100,0 50,24,18 50,0,50 50,24,82 50,100,100 t30
+foot | rubber foot, pad | w14 | turned y | 14,8,14 | 100,0 96,70 84,100
+roof | gable roof, canopy, awning | w112 up | flat z | 110,44,90 | 0,0 50,100 100,0 sharp
+umbrella | parasol, sun shade, canopy dome | w200 up | turned y | 120,30,120 | 100,0 84,34 56,70 26,92 3,100 bottom
+
+## Handles and controls
+loop handle | handle, ear, c-handle, mug handle | h72 out | bent z | 12,70,40 | 50,96,0 50,100,50 50,72,96 50,36,92 50,6,44 50,4,0 t24
+arch handle | carrying handle, top handle, bail, bag handle | w62 | bent y | 80,40,10 | 0,0,50 3,56,50 22,96,50 50,100,50 78,96,50 97,56,50 100,0,50 t22
+pistol grip | gun grip, trigger grip, drill handle | l70 | lofted y | 24,80,34 | 0,90,76 14,92,92 48,82,78 86,100,92 100,96,86 r70
+straight grip | grip, hand grip, tool handle, haft | l100 | lofted y | 18,100,20 | 0,80,80 7,96,96 28,78,80 64,90,94 92,100,100 100,72,72 r80
+long handle | broom stick, push handle, lever, pan handle | l130 | turned y | 7,120,7 | 100,0 78,5 74,80 96,90 100,97 70,100
+push bar | handlebar, u-handle, frame handle, trolley handle | w90 | bent y | 80,100,12 | 0,0,50 0,92,50 8,100,50 92,100,50 100,92,50 100,0,50 t14
+trigger | lever switch, brake lever | l22 out | bent z | 8,26,16 | 50,100,0 50,60,70 50,30,80 50,0,100 t44
+knob | button knob, dial, stopper, pommel | w22 | turned y | 24,24,24 | 50,0 42,25 88,52 100,74 86,92 40,100
+button | switch, key, push button | w12 | turned y | 14,6,14 | 100,0 100,60 82,100
+strap | belt, band handle, sling | l100 | bent y | 70,90,8 | 0,0,50 10,60,50 36,96,50 64,96,50 90,60,50 100,0,50 t26
+
+## Openings, pipes and cords
+curved spout | spout, beak, teapot spout | h70 out | bent z | 20,72,66 | 50,0,0 50,16,42 50,56,64 50,100,100 t28
+long spout | watering spout, thin spout, pouring neck | h100 out | bent z | 14,90,110 | 50,0,0 50,18,24 50,100,100 t14
+nozzle | tip nozzle, outlet, tapered end, muzzle | w70 | turned y | 50,46,50 | 100,0 98,14 74,55 54,90 58,100 top
+flat nozzle | slot nozzle, crevice tool, concentrator | w80 | lofted y | 80,46,60 | 0,56,100 34,62,80 100,100,24 r60 top
+flared horn | horn, bell, trumpet, megaphone cone, shower rose | w130 | turned y | 100,90,100 | 18,0 22,34 38,66 70,90 100,100 top
+funnel | hopper cone, filler | w80 | turned y | 90,80,90 | 16,0 18,36 90,84 100,100 top
+hose | tube, pipe hose, flexible hose, trunk | l110 out | bent z | 40,70,110 | 50,100,0 50,92,24 20,40,50 60,4,70 100,0,100 t13
+cable | wire, cord, power cable, rope | l80 out | bent z | 50,30,120 | 50,100,0 50,40,14 14,4,40 84,0,72 40,0,100 t7
+tap | faucet, valve, spigot | w40 out | bent z | 14,40,50 | 50,40,0 50,60,40 50,100,60 50,90,90 50,0,100 t34
+grille | vent, mesh, air inlet, guard, filter screen | w80 | cage y | 90,16,90 | n6
+smoke stack | chimney, exhaust pipe, funnel pipe | h60 up | turned y | 24,70,24 | 100,0 84,6 78,86 100,90 100,100 top
+
+## Covers, screens and lamps
+lid | cover, cap lid, top | w102 | turned y | 100,20,100 | 100,0 100,16 84,46 50,80 14,100
+screw cap | cap, bottle cap, stopper cap | w104 | turned y | 40,24,40 | 96,0 100,8 100,88 90,100
+collar | neck ring, rim, band, clamp ring | w104 | turned y | 100,12,100 | 96,0 100,20 100,80 96,100
+flat door | door, hatch, panel, flap, cover plate | w84 | lofted y | 90,4,90 | 0,100,100 100,97,97 r10
+display | screen, touchscreen, lcd, monitor | w76 | lofted y | 80,4,54 | 0,100,100 70,100,100 100,96,94 r10
+round dial | gauge, clock face, meter, watch face | w60 | turned y | 60,12,60 | 100,0 100,86 92,100 86,88 86,86
+lens | glass lens, camera lens, eyepiece, headlight | w46 | turned y | 50,30,50 | 100,0 100,80 92,100 84,92 60,84 20,80
+lamp bulb | bulb, light, globe light | w40 | turned y | 40,60,40 | 44,0 46,28 78,50 100,70 80,92 10,100
+lampshade | shade, light cover | w100 up | turned y | 100,66,100 | 100,0 62,100 both sharp
+label plate | badge, sign plate, nameplate, sticker | w50 | lofted y | 60,2,34 | 0,100,100 100,98,98 r16
+window | glass pane, visor, windscreen | w70 | lofted y | 80,3,60 | 0,100,100 100,98,98 r12
+
+## Turning and rolling
+wheel | road wheel, tyre, rolling wheel | h46 roll | wheel x | 14,60,60 | n8
+small wheel | caster, castor, roller wheel | h20 roll | turned x | 16,40,40 | 60,0 92,8 100,30 100,70 92,92 60,100
+roller | drum roller, rolling drum, brush roller, paint roller | w100 roll | turned x | 100,26,26 | 84,0 100,3 100,97 84,100
+propeller | fan blades, fan, impeller, rotor, blades | w120 | blades y | 100,12,100 | n4
+gear wheel | gear, cog, sprocket | w60 | gear y | 60,10,60 | n20
+pulley wheel | pulley, reel, spool, winch drum | w60 roll | turned x | 26,60,60 | 100,0 100,10 72,28 72,72 100,90 100,100
+crank handle | hand crank, winding handle | w50 out | bent z | 40,40,46 | 50,0,0 50,0,40 50,100,44 50,100,100 t16 sharp
+
+## Working ends
+flat blade | knife, blade, cutter, scraper | l110 | flat z | 24,120,3 | 0,0 70,0 100,12 100,70 60,100 0,60
+saw blade | round saw, cutting disc, circular blade | w90 | gear y | 80,2,80 | n24
+chain bar | long saw, saw bar, guide bar | l120 | flat z | 18,130,5 | 10,0 90,0 100,90 80,98 50,100 20,98 0,90
+shovel blade | scoop, blade plate, dustpan, spade | l60 out | lofted z | 70,14,80 | 0,60,100 20,96,60 80,100,36 100,70,20 r30 top
+fork prongs | fork, tines, rake head, comb teeth | w90 | bent y | 60,60,8 | 50,0,50 50,34,50 / 0,34,50 100,34,50 / 0,34,50 0,100,50 / 25,34,50 25,100,50 / 50,34,50 50,100,50 / 75,34,50 75,100,50 / 100,34,50 100,100,50 t70 sharp
+brush head | bristles, broom head, brush | w100 | lofted y | 60,40,24 | 0,82,70 20,86,76 100,100,100 r20
+whisk head | wire beater, beater, mixing head | l70 | cage y | 44,80,44 | n8
+drill bit | bit, screw tip, auger, needle | l70 | turned y | 10,90,10 | 70,0 70,7 100,8 62,14 100,20 62,26 100,32 62,38 100,44 62,50 100,56 62,62 100,68 62,74 100,80 62,86 4,100 sharp
+hammer head | mallet head, striking head | l55 roll | lofted x | 90,30,30 | 0,86,86 10,100,100 30,74,74 70,74,74 90,100,100 100,86,86 r60
+hook | hanging hook, claw hook | l40 | bent y | 36,60,8 | 50,0,50 50,46,50 92,62,50 90,92,50 50,100,50 10,86,50 8,70,50 t24
+jaw | claw, gripper, pincer, tongs, clamp | l50 | bent y | 60,70,12 | 40,0,50 0,40,50 10,80,50 44,100,50 t26
+suction pad | suction cup, foot cup, plunger cup | w90 | turned y | 80,44,80 | 22,0 28,30 72,54 96,80 100,100 top
+spike | needle tip, stake, pin, probe | l60 | turned y | 6,90,6 | 100,0 100,70 40,90 6,100
+pad | cushion, sponge, pillow, mattress, ear pad | w96 | lofted y | 90,18,70 | 0,86,84 22,100,100 78,100,100 100,86,84 r44
+
+## To sit, lie or wear
+seat | saddle, chair seat, cushion seat | w110 up | lofted y | 80,16,76 | 0,88,88 30,100,100 80,98,98 100,88,86 r36
+backrest | back, chair back, seat back, headrest | w96 up | lofted y | 76,84,14 | 0,88,80 20,96,100 80,100,90 100,80,60 r50
+armrest | arm rest, side rest | l70 out | bent z | 10,34,60 | 50,0,0 50,86,6 50,100,40 50,100,100 t26
+headband | head strap, arc band, bow | w100 | bent y | 100,80,10 | 0,0,50 4,50,50 26,92,50 50,100,50 74,92,50 96,50,50 100,0,50 t9
+
+## Wings and sails
+wing | aeroplane wing, side wing | l90 | lofted y | 7,110,44 | 0,100,100 55,70,74 100,34,44 r80
+tail fin | fin, rudder, stabiliser, tail | l40 | flat x | 3,60,50 | 0,0 100,0 40,100 4,100 sharp
+sail | flag, banner, kite sheet | l110 up | flat x | 2,120,80 | 0,4 100,0 96,60 90,100 40,50
+
+## Inside and on top
+motor | electric motor, engine, drive | w54 | windings y | 50,50,50 | n12
+battery | cell, power pack, batteries | w40 | turned y | 26,60,26 | 96,0 100,3 100,92 40,93 36,100
+circuit board | electronics, control board, chip | w70 | circuit y | 70,8,50 |
+spring | coil spring, spiral | w40 | coil y | 40,60,40 | n7
+heating coil | heater, element, heating wire | w60 | coil y | 50,30,50 | n5
+antenna | aerial, whip, rod antenna | l60 up | turned y | 3,90,3 | 100,0 60,8 40,92 100,94 100,100
+solar panel | solar cells, photovoltaic panel | w120 | lofted y | 100,4,60 | 0,100,100 100,100,100 r4 sharp

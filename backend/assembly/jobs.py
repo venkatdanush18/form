@@ -14,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import anatomy, blueprints, checker, gentle, kinds, layout, looks, machine_kit, planner, realmodels, starters, temple_kit
+from . import anatomy, blueprints, checker, gentle, kinds, layout, looks, machine_kit, pieces, planner, realmodels, starters, temple_kit
 from .research import collect, format_length, stem, terms
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,8 +28,11 @@ SURFACE = re.compile(r"plastic|metal|steel|chrome|iron|rubber|glass|wood|leather
 SPINS = re.compile(r"\bwind ?(?:turbine|mill|generator)|\bfan\b", re.I)
 BLADES = re.compile(r"blade|rotor|propell|impeller", re.I)
 NAMING_SECONDS = 75  # part names are helpful, but never worth a stalled build
+TRIES = 4  # the first one and up to three corrections
+GOOD = 0.0  # as likely to be this object as any other: good enough to stop correcting
+MACHINE = re.compile(r"\b(?:engine|motor|pump|compressor|turbine|gearbox|transmission|generator|alternator|differential|clutch|turbocharger|actuator|cylinder head|crankshaft|robot arm|reactor|heat exchanger)s?\b", re.I)
 REVISION = "assembly-v28"
-KITS = "kits-2"  # raise it when the kits draw better, and saved parts diagrams are drawn again from their plans
+KITS = "kits-3"  # raise it when the kits draw better, and saved parts diagrams are drawn again from their plans
 EARLIER_REVISIONS = ("assembly-v11", "assembly-v10")  # their plans are still good, and only the solids are drawn again
 KEEP = 40
 FILES = {"model.glb": "model/gltf-binary", "model.step": "application/step", "manifest.json": "application/json"}
@@ -395,15 +398,16 @@ def _with_memory(found: list[dict], memory: dict) -> list[dict]:
     return sorted(found, key=lambda item: 0 if item["uid"] == memory.get("picked") else 2 if item["uid"] in wrong else 1)
 
 
-def _likeness(job: Job, work: Path) -> bool | None:
-    """Whether the finished shape can be recognised. None when it could not be checked."""
+def _look(job: Job, work: Path, picture: Path | None = None) -> dict | None:
+    """How well the finished shape can be recognised, and which parts hang in the air. None when it could not be checked."""
     if not (CLIP / "tokenizer.json").is_file():
         return None
     names = list(dict.fromkeys([job.name, *(job.also_called or [realmodels.spelling(job.name)])]))
     try:
-        command, options = gentle.background([str(CAD_PYTHON), str(ROOT / "tools" / "likeness_check.py"), str(work / "model.glb"), str(CLIP), *names])
+        command, options = gentle.background([str(CAD_PYTHON), str(ROOT / "tools" / "likeness_check.py"), str(work / "model.glb"), str(CLIP), *(["--picture", str(picture)] if picture else []), *names])
         result = subprocess.run(command, **options, capture_output=True, text=True, timeout=60, check=True)
-        return bool(json.loads(result.stdout)["recognisable"])
+        found = json.loads(result.stdout)
+        return found if "recognisable" in found else None
     except (subprocess.SubprocessError, ValueError, KeyError, OSError):
         return None
 
@@ -425,9 +429,10 @@ def _pick(name: str, found: list[dict], work: Path, typed: list[str] = (), photo
 def _check_likeness(job: Job, manifest: dict, work: Path) -> dict:
     """Say plainly when a parts diagram does not look like the real object."""
     job.report(3, 96, "Checking that it looks like the real object")
-    about = manifest["object"]
-    about["assembly"]["recognisable"] = _likeness(job, work)
-    if about["assembly"]["recognisable"] is False:
+    about, found = manifest["object"], _look(job, work) or {}
+    about["assembly"]["recognisable"] = found.get("recognisable")
+    if found.get("recognisable") is False:
+        about["assembly"]["looks_like"] = found.get("others", [])[:3]
         about["accuracy_note"] = "This is a parts diagram. Its shape does not look like the real object. " + about["accuracy_note"]
     return manifest
 
@@ -751,9 +756,53 @@ def _plan_with_model(job: Job, research) -> dict:
     raise BuildStopped("The local model could not list enough real parts for this object. Add a description of its main parts and try again.")
 
 
+def _score(found: dict) -> float:
+    return found["margin"] - 1.5 * len(found["loose"])
+
+
+def _put_together(job: Job, research, work: Path) -> tuple[dict, int] | None:
+    """A new object from drawn pieces. The model looks at a picture of the result and corrects it, and the best try is kept."""
+    job.report(1, 14, "Choosing the pieces with the local model")
+    facts, notes = planner.context_for_planner(research, 1800), _describe_photos(job)
+    answer = pieces.ask(job.model, pieces.prompt(job.name, job.description, facts, notes and f"SEEN IN THE USER'S PHOTOS: {notes}"), job.cancelled.is_set)
+    best, folder = None, work / "try"
+    for tries in range(1, TRIES + 1):
+        plan = pieces.assemble(answer) if answer else None
+        if not plan or len(plan["parts"]) < 4:
+            break
+        folder.mkdir(exist_ok=True)
+        parts = planner.clean_plan(plan, job.name)
+        layout.solve(parts)
+        job.parts = [part["name"] for part in parts]
+        for part in parts:
+            part["evidence"] = []
+        _run_builder(job, "cad_builder.py", {"name": job.name, "parts": looks.dress(parts)}, folder, 16, 50)
+        job.report(2, 52, f"Try {tries}: checking that it looks like the real object")
+        found = _look(job, folder, folder / "look.jpg")
+        if found is None:  # the checker is not installed, so the first try is the answer
+            return plan, tries
+        if best is None or _score(found) > best[0]:
+            best = _score(found), plan, answer, found, (folder / "look.jpg").read_bytes()
+        if tries == TRIES or best[3]["margin"] >= GOOD and not best[3]["loose"]:
+            break
+        job.report(2, 53, f"Try {tries}: finding the parts to improve")
+        _, _, answer, found, picture = best
+        question = pieces.second_look(job.name, answer, [] if found["recognisable"] else found["others"], found["loose"])
+        better = pieces.changed(answer, pieces.review(job.model, question, base64.b64encode(picture).decode(), job.cancelled.is_set))
+        if better == answer:
+            break
+        answer = better
+    shutil.rmtree(folder, ignore_errors=True)
+    if job.cancelled.is_set():
+        raise BuildStopped("The build was cancelled.")
+    return (best[1], tries) if best else None
+
+
 def rebuild(job: Job, work: Path) -> dict | None:
     """Draw the solids again from a plan the local model already made, which saves several minutes."""
     try:
+        if blueprints.find_blueprint(job.name):  # a ready layout is newer than the saved plan, and better
+            return None
         recipe, manifest = (json.loads((job.earlier / file).read_text(encoding="utf-8")) for file in ("recipe.json", "manifest.json"))
         if recipe.get("kit"):  # a kit is quick to fill in again, and its pieces may have improved
             return None
@@ -763,6 +812,7 @@ def rebuild(job: Job, work: Path) -> dict | None:
     except (AttributeError, TypeError, OSError, ValueError, KeyError):
         return None
     parts = recipe["parts"] = looks.dress(machine_kit.detailed(parts))
+    pieces.upgrade(parts)
     job.parts = [part["name"] for part in parts]
     job.report(2, 58, "Using this computer's saved plan for the parts")
     report = _run_builder(job, "cad_builder.py", recipe, work, 60, 95)
@@ -781,13 +831,20 @@ def build_cad(job: Job, work: Path) -> dict:
     planned_by = "FORM blueprint" if raw else f"{job.model} (local)"
     if raw is None and temple_kit.suits(job.name, research):
         return build_temple(job, work, research)
+    tries = 0
     if raw:
         job.report(1, 28, "Using FORM's part layout for this kind of object")
     else:
         if _PLAN_LOCK.locked():
             job.report(1, 14, "Waiting for another object's plan to finish")
         with _PLAN_LOCK:
-            raw = _plan_with_model(job, research)
+            # Machines are studied from the inside, so they get a full plan with their working parts.
+            put = None if MACHINE.search(job.name) else _put_together(job, research, work)
+            if put:
+                raw, tries = put
+                by_hand = raw
+            else:
+                raw = _plan_with_model(job, research)
     parts = planner.clean_plan(raw, job.name)
     job.parts = [part["name"] for part in parts]
     job.report(2, 58, "Checking parts and sizes against the sources")
@@ -824,6 +881,7 @@ def build_cad(job: Job, work: Path) -> dict:
     size = body["size"] if body else layout.overall_size(parts)
     parts = looks.dress(machine_kit.detailed(parts))
     job.parts = [part["name"] for part in parts]
+    drawn = 0 if by_hand else pieces.upgrade(parts)
     report = _run_builder(job, "cad_builder.py", {"name": job.name, "parts": parts}, work, 60, 95)
     vectors = _explode(report, [part["name"] for part in parts])
     overall = ""
@@ -835,12 +893,15 @@ def build_cad(job: Job, work: Path) -> dict:
     evidence = {
         "kind": "cad-assembly", "total": len(parts), "named_in_sources": sum(bool(part["evidence"]) for part in parts), "sized_from_sources": sum(bool(part["sourced_dimensions"]) for part in parts),
         "estimated": sum(not part["sourced_dimensions"] for part in parts), "watertight": sum(bool(report[part["name"]]["watertight"]) for part in parts), "planned_by": planned_by,
-        "overall": overall, "warnings": research.warnings, "layout_check": layout_check,
+        "overall": overall, "warnings": research.warnings, "layout_check": layout_check, "drawn_outlines": drawn,
+        **({"concept": True, "tries": tries} if tries else {}),
     }
     note = (
         f"{evidence['named_in_sources']} of {len(parts)} parts are named in the cited sources and {evidence['sized_from_sources']} have at least one sourced size. "
         "All other sizes, and every part's shape and position, are estimates for teaching. Not for manufacture, repair or safety decisions."
     )
+    if tries:
+        note = "AI-built concept, not an exact model. " + note
     return _manifest(job.name, raw.get("summary") or f"Separate-part study of {job.name}.", "researched assembly", "build123d (OpenCascade)", note, sources, evidence, records,
                      sound_key="", asset_license="Generated locally · textures CC0 (ambientCG)", asset_credit="FORM, build123d, ambientCG")
 

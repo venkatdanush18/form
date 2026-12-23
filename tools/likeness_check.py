@@ -2,7 +2,8 @@
 """Does a finished model look like what it is called?
 
 Draws the model from three sides and asks CLIP (MIT licence) whether its name fits better than other object names.
-Usage: likeness_check.py model.glb clip-folder name [other name ...]
+It also finds parts that hang in the air, and can save the picture for the vision model to look at.
+Usage: likeness_check.py model.glb clip-folder [--picture file.jpg] name [other name ...]
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from scipy.spatial import cKDTree
 
 from model_builder import load, pieces_of
 from model_picker import Clip
@@ -67,14 +69,58 @@ def draw(path: Path, tile: int = 336) -> list[Image.Image]:
     return images
 
 
+def loose(path: Path) -> list[str]:
+    """Parts that touch neither the rest of the object nor the ground."""
+    scene, blob = load(path)
+    rng, clouds = np.random.default_rng(7), {}
+    for _, piece in pieces_of(scene, blob):
+        triangles = piece["points"][piece["faces"]]
+        area = np.linalg.norm(np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0]), axis=1)
+        if area.sum() > 0:
+            chosen = triangles[rng.choice(len(triangles), 2500, p=area / area.sum())]
+            share = rng.dirichlet((1, 1, 1), len(chosen))
+            clouds.setdefault(piece["label"] or str(piece["node"]), []).append((chosen * share[:, :, None]).sum(1))
+    clouds = {name: np.concatenate(points) for name, points in clouds.items()}
+    everything = np.concatenate(list(clouds.values()))
+    low, high = everything.min(0), everything.max(0)
+    near, names = max(high - low) * 0.012, list(clouds)
+    trees = [cKDTree(clouds[name]) for name in names]
+    lows, highs = np.array([clouds[name].min(0) for name in names]), np.array([clouds[name].max(0) for name in names])
+    group = list(range(len(names)))
+    for a in range(len(names)):
+        for b in range(a):
+            if group[a] == group[b] or (lows[a] > highs[b] + near).any() or (lows[b] > highs[a] + near).any():
+                continue
+            # Points on a large face lie far apart, so what counts is how dense the larger part's own points are.
+            apart = near + max(np.linalg.norm(highs[index] - lows[index]) for index in (a, b)) * 0.012
+            inside = ((lows[a] >= lows[b] - near) & (highs[a] <= highs[b] + near)).all() or ((lows[b] >= lows[a] - near) & (highs[b] <= highs[a] + near)).all()
+            if inside or trees[a].query(clouds[names[b]], distance_upper_bound=apart)[0].min() < apart:
+                old, new = group[a], group[b]
+                group = [new if item == old else item for item in group]
+    size = {item: sum(np.prod(highs[index] - lows[index]) for index in range(len(names)) if group[index] == item) for item in set(group)}
+    main_group = max(size, key=size.get)
+    grounded = {group[index] for index in range(len(names)) if lows[index][1] < low[1] + near}
+    return [name for index, name in enumerate(names) if group[index] != main_group and group[index] not in grounded]
+
+
 def main() -> int:
-    names = [name.casefold() for name in sys.argv[3:]]
+    given, picture = sys.argv[3:], None
+    if given[0] == "--picture":
+        picture, given = given[1], given[2:]
+    names = [name.casefold() for name in given]
     others = [other for other in OTHERS if not any(other in name or name in other for name in names)]
     clip = Clip(Path(sys.argv[2]))
-    pictures, words = clip.pictures(draw(Path(sys.argv[1]))), clip.words([f"a 3D model of a {name}" for name in [*names, *others]])
+    views = draw(Path(sys.argv[1]))
+    if picture:
+        sheet = Image.new("RGB", (sum(view.width for view in views), views[0].height), "white")
+        for index, view in enumerate(views):
+            sheet.paste(view, (index * view.width, 0))
+        sheet.save(picture, quality=88)
+    pictures, words = clip.pictures(views), clip.words([f"a 3D model of a {name}" for name in [*names, *others]])
     best = (pictures @ words.T).max(0) * 100
     margin = float(best[:len(names)].max() - best[len(names):].max())
-    print(json.dumps({"recognisable": margin > MARGIN, "margin": round(margin, 1), "closest": [*names, *others][int(best.argmax())]}))
+    print(json.dumps({"recognisable": margin > MARGIN, "margin": round(margin, 1), "closest": [*names, *others][int(best.argmax())],
+                      "others": [others[int(index)] for index in np.argsort(-best[len(names):])[:3]], "loose": loose(Path(sys.argv[1]))}))
     return 0
 
 
