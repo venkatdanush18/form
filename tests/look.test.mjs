@@ -3,7 +3,7 @@ import test from 'node:test';
 import { lines, spoken } from '../src/look/names.js';
 import { ringLayout } from '../src/look/ring.js';
 import { guideSteps } from '../src/look/guide.js';
-import { speck } from '../src/look/speck.js';
+import { Cloth, Shape, unknownShape } from '../src/look/cloth.js';
 import { surfaceKind } from '../src/look/surface.js';
 
 test('the big name keeps the capitals a person typed and stays readable', () => {
@@ -37,11 +37,6 @@ test('the guide starts with naming an object and stays short', () => {
   for (const step of steps) assert.ok(step.text.length < 130, step.title);
 });
 
-test('light gathers closer as an object gets nearer to ready', () => {
-  const spread = (near) => { let sum = 0; for (let i = 0; i < 200; i += 1) sum += Math.abs(speck(i / 200, 3, near).x); return sum / 200; };
-  assert.ok(spread(1) < spread(0.5) && spread(0.5) < spread(0));
-});
-
 test('every kind of material gets a surface, and ready-made detail is mostly left alone', () => {
   const standard = { isMeshStandardMaterial: true, metalness: 0 };
   assert.equal(surfaceKind({ ...standard, roughnessMap: {}, normalMap: {} }, true), 'detailed');
@@ -50,4 +45,37 @@ test('every kind of material gets a surface, and ready-made detail is mostly lef
   assert.equal(surfaceKind({ ...standard, metalness: 1 }), 'metal');
   assert.equal(surfaceKind(standard), 'plain');
   assert.equal(surfaceKind({ isMeshBasicMaterial: true }), null);
+});
+
+/** A map of heights, from a function of places between -1 and 1. */
+const heights = (height, count = 44) => Float32Array.from({ length: count * count }, (_, i) => height(((i % count) + 0.5) / count * 2 - 1, (Math.floor(i / count) + 0.5) / count * 2 - 1));
+
+test('a shape knows how far a point is from it', () => {
+  const box = new Shape(heights((x, z) => (Math.abs(x) < 0.5 && Math.abs(z) < 0.5 ? 1 : 0)), 44, 2), near = (value, wanted) => assert.ok(Math.abs(value - wanted) < box.cell * 1.6, `${value} is not ${wanted}`);
+  near(box.distance(0, 1.3, 0), 0.3);
+  near(box.distance(1.6, 0.4, 0), 0.4); // the edges are 0.19 rounder than the box
+  assert.ok(box.distance(0, 0.5, 0) < 0);
+});
+
+test('the cloth covers any shape, never goes through it, and comes off completely', () => {
+  const things = {
+    unknown: [unknownShape(), 2.7, 2.2],
+    tower: [new Shape(heights((x, z) => (Math.hypot(x, z) < 0.6 ? 3.4 - 3.9 * Math.hypot(x, z) : 0)), 44, 0.9), 1.1, 1.1],
+    table: [new Shape(heights((x, z) => (Math.abs(x) < 0.95 && Math.abs(z) < 0.5 ? 1.5 : 0)), 44, 1.75), 3.3, 1.8],
+    poles: [new Shape(heights((x, z) => (Math.hypot(Math.abs(x) - 0.6, z) < 0.06 ? 2.4 : Math.abs(z) < 0.3 ? 0.4 : 0)), 44, 1.75), 3.4, 1.1],
+  };
+  for (const [name, [shape, wide, deep]] of Object.entries(things)) {
+    const cloth = new Cloth(60);
+    cloth.size(...Cloth.fitting(shape, wide, deep));
+    cloth.above(shape);
+    for (let i = 0; i < 130; i += 1) cloth.step();
+    const points = Array.from({ length: 3600 }, (_, i) => cloth.at.subarray(i * 3, i * 3 + 3));
+    assert.ok(points.every(([x, y, z]) => shape.distance(x, y, z) > -shape.cell && y >= 0 && Number.isFinite(x + z)), `${name}: the cloth goes through`);
+    const top = Math.max(...points.map((point) => point[1]));
+    assert.ok(top > shape.high * 0.95 && top < shape.high + 0.5, `${name}: the cloth lies at ${top}, the shape is ${shape.high} high`);
+    cloth.grip = 0.015;
+    cloth.hold(1, 0);
+    for (let i = 1; i <= 114; i += 1) { const t = i / 60; cloth.carry(5.2 * t * t, shape.high * 0.55 * Math.sin(Math.min(1, t / 1.1) * Math.PI), 0); cloth.step(); }
+    assert.ok(points.every(([x]) => x > wide / 2), `${name}: some of the cloth is still on it`);
+  }
 });

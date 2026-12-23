@@ -12,7 +12,7 @@ export const PLACES = {
 };
 
 const SHOW = `
-varying vec2 at; uniform sampler2D picture; uniform int many; uniform mat4 back, turned; uniform vec3 eye, centre, tint; uniform vec3 air; uniform float night, rimmed, high, reach, turn, blue, soft, wide, ready, bright, film;
+varying vec2 at; uniform sampler2D picture; uniform int many; uniform mat4 back, turned; uniform vec3 eye, centre, tint; uniform vec3 air; uniform float lit, size, night, rimmed, high, reach, turn, blue, soft, wide, ready, bright, film;
 vec3 look(vec3 d, float blur) {
   float a = atan(d.z, d.x) / 6.2831853 + .5 + turn; vec2 uv = vec2(a, asin(clamp(d.y, -1., 1.)) / 3.14159265 + .5);
   return textureLod(picture, uv, blur).rgb;
@@ -46,6 +46,12 @@ void main() {
     vec2 edge = at - .5; colour *= mix(1., smoothstep(1.05, .25, length(edge * vec2(1., .85)) * 1.25), rimmed);
     colour += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) * .006;
   }
+  if (lit < 1.) {
+    // The lamps go on one row after another, from the object to the walls. Until then one lamp hangs over the object.
+    float away = min(length(hit.xz) / reach, .99) * 4., row = floor(away) + smoothstep(.55, 1., fract(away)), on = clamp(lit * 6.9 - 1.9 - row, 0., 1.), pool = exp(-dot(hit.xz, hit.xz) / (size * size * 1.1)) * step(d.y, 0.);
+    on *= mix(.75 + .25 * step(.5, fract(lit * 23. + floor(away) * .37)), 1., on * on);
+    colour *= mix(vec3(.045, .06, .095) + vec3(.46, .45, .43) * pool * (.35 + lit), vec3(1.), on);
+  }
   colour = pow(clamp(colour, 0., 1.), vec3(1. / 2.2));
   gl_FragColor = vec4(mix(vec3(.04, .16, .42), colour, ready), 1.);
 }`;
@@ -55,6 +61,7 @@ export class Place {
     this.base = PLACES[name];
     this.about = { ...this.base, ...this.base[mode] };
     this.quality = 0;
+    this.lit = 1; // how many lamps are on, from 0 to 1
     this.moved = -1e9;
     this.view = '';
     this.seen = '';
@@ -65,7 +72,7 @@ export class Place {
     this.scene = new THREE.Scene();
     this.flat = new THREE.Camera();
     const uniform = (value) => ({ value });
-    this.uniforms = { picture: uniform(null), back: uniform(new THREE.Matrix4()), turned: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), centre: uniform(new THREE.Vector3()), tint: uniform(new THREE.Vector3()), high: uniform(1), reach: uniform(10), turn: uniform(0), blue: uniform(0), soft: uniform(1), wide: uniform(4096), ready: uniform(0), bright: uniform(1), film: uniform(0), many: uniform(20), air: uniform(new THREE.Vector3()), night: uniform(0), rimmed: uniform(0) };
+    this.uniforms = { picture: uniform(null), back: uniform(new THREE.Matrix4()), turned: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), centre: uniform(new THREE.Vector3()), tint: uniform(new THREE.Vector3()), high: uniform(1), reach: uniform(10), turn: uniform(0), blue: uniform(0), soft: uniform(1), wide: uniform(4096), ready: uniform(0), bright: uniform(1), film: uniform(0), many: uniform(20), air: uniform(new THREE.Vector3()), lit: uniform(1), size: uniform(1), night: uniform(0), rimmed: uniform(0) };
     const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: SHOW, depthTest: false }));
     sheet.frustumCulled = false;
     this.scene.add(sheet);
@@ -126,13 +133,14 @@ export class Place {
     if (open) u.centre.value.set(centre.x, floor, centre.z); else u.centre.value.set(0, 0, 0);
     u.high.value = about.eye * scale; u.reach.value = about.reach * scale; u.turn.value = (open ? about.turn : about.homeTurn ?? about.turn) / 360;
     u.tint.value.fromArray(about.tint); u.blue.value = about.blue; u.soft.value = open ? about.soft : about.homeSoft ?? about.soft; u.bright.value = about.bright ?? 1; u.film.value = about.film ?? 1;
+    u.lit.value = this.lit; u.size.value = scale;
     u.air.value.fromArray(about.air); u.night.value = about.night; u.rimmed.value = about.edge;
     // From far away the walls move back, so that the camera never leaves the place.
     u.reach.value = Math.max(u.reach.value, u.eye.value.distanceTo(u.centre.value) * 1.15);
     const view = [u.high.value, ...u.back.value.elements, ...u.turned.value.elements, ...u.centre.value].map((n) => n.toFixed(4)).join();
     if (view !== this.view) { this.view = view; this.moved = now; }
     u.many.value = moving ? 9 : 20;
-    const seen = `${view},${this.canvas.width},${this.canvas.height},${u.ready.value},${moving}`;
+    const seen = `${view},${this.canvas.width},${this.canvas.height},${u.ready.value},${this.lit.toFixed(3)},${moving}`;
     if (seen === this.seen && !force) return;
     this.seen = seen;
     renderer.render(this.scene, this.flat);

@@ -28,13 +28,10 @@ void main() {
 const FRAGMENT = `
 #include <common>
 #include <clipping_planes_pars_fragment>
-uniform sampler2D picture; uniform float pictured, strength, lit, time; uniform vec2 rise;
+uniform sampler2D picture; uniform float pictured, strength, lit, time;
 varying vec3 vNormalView; varying vec3 vToEye; varying float vHeight; varying vec2 vAt;
 void main() {
   #include <clipping_planes_fragment>
-  // While an object forms, it fills up from the floor behind a bright edge.
-  if (vHeight > rise.x) discard;
-  float front = 1. - smoothstep(0., rise.y, rise.x - vHeight);
   // Some models carry no surface directions, so the shape itself gives one.
   vec3 n = dot(vNormalView, vNormalView) > .0001 ? normalize(vNormalView) : normalize(cross(dFdx(vToEye), dFdy(vToEye)));
   float edge = smoothstep(.25, .92, 1. - abs(dot(n, normalize(vToEye))));
@@ -45,7 +42,6 @@ void main() {
   colour = mix(colour, vec3(.94, .985, 1.), clamp(edge * 1.05 + pow(light, 4.) * .4 * (1. - up) + detail, 0., 1.));
   colour = mix(colour, vec3(.10, .36, .78), up * .72);
   colour = mix(colour, vec3(.8, .94, 1.), lit * .55);
-  colour = mix(colour, vec3(.86, .96, 1.), front);
   colour *= .84 + .16 * step(.35, fract(vHeight * 26. - time * .35));
   gl_FragColor = vec4(colour, (.62 + .38 * edge) * strength);
 }`;
@@ -59,7 +55,6 @@ export class Hologram {
     this.lines = new Map(); // mesh -> its white edge lines
     this.spent = 0;
     this.time = 0;
-    this.rise = new THREE.Vector2(1e9, 1); // height reached, and how deep the bright edge is
     this.edgeMaterial = new THREE.LineBasicMaterial({ color: 0xf2faff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     this.swapped = [];
   }
@@ -69,7 +64,7 @@ export class Hologram {
     if (!material) {
       material = new THREE.ShaderMaterial({
         vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, clipping: true, toneMapped: false, side: source.side,
-        uniforms: { picture: { value: null }, pictured: { value: 0 }, strength: { value: 1 }, lit: { value: 0 }, time: { value: 0 }, rise: { value: this.rise } },
+        uniforms: { picture: { value: null }, pictured: { value: 0 }, strength: { value: 1 }, lit: { value: 0 }, time: { value: 0 } },
       });
       this.twins.set(source, material);
       this.used.add(material);
@@ -116,7 +111,7 @@ export class Hologram {
       if (line) line.visible = !first.transparent || first.opacity > 0.5;
     }
     this.edgeMaterial.clippingPlanes = planes;
-    this.edgeMaterial.opacity = this.rise.x > 1e8 ? 0.8 : 0;
+    this.edgeMaterial.opacity = 0.8;
   }
 
   end() {

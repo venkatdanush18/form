@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Views } from './views.js';
 import { lines, spoken } from './names.js';
 import { ringLayout } from './ring.js';
+import { Cover } from './cover.js';
 import { installHome } from './home.js';
 import { installGuide } from './guide.js';
 import { installForge, playTitles } from './scenes.js';
@@ -70,7 +71,7 @@ export function installLook(app) {
     for (const [name, picture] of Object.entries(looks)) document.body.style.setProperty(`--real-${name}`, picture);
     document.body.classList.add('has-real');
   }
-  const worldView = () => ({ ...area, centre: views.centre, floor: views.floor.position.y, size: (views.radius || 6.5) / 1.9, open: open && views.radius > 0 });
+  const worldView = () => ({ ...area, centre: views.centre, floor: views.floor.position.y, size: (views.radius || 6.5) / 1.9, open: (open || views.cover.on) && views.radius > 0 });
   const giant = room.querySelector('.look-name'), ellipse = room.querySelector('ellipse');
 
   // ---- Top: menu, search and the switch
@@ -230,23 +231,23 @@ export function installLook(app) {
     opening.last.copy(camera.position);
     if (opening.time === 1) opening = null;
   }
-  for (const kind of ['pointerdown', 'wheel', 'keydown']) stage.addEventListener(kind, () => { opening = null; glide = null; views.hurry(); }, { capture: true, passive: true });
+  for (const kind of ['pointerdown', 'wheel', 'keydown']) stage.addEventListener(kind, () => { if (views.cover.showing) stage.style.removeProperty('--cover'); opening = null; glide = null; views.hurry(); }, { capture: true, passive: true });
 
   // When FORM points the camera somewhere new, it travels there in one smooth move.
   let glide = null;
   const lastEye = new THREE.Vector3(), lastTarget = new THREE.Vector3();
-  function startGlide() {
+  function startGlide(seconds = 0.95) {
     const { camera, controls } = app;
     if (slow.matches || fresh || !open || camera.position.distanceTo(lastEye) < 0.01) { glide = null; return; }
     const from = new THREE.Spherical().setFromVector3(lastEye.clone().sub(lastTarget)), to = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
     if (from.theta - to.theta > Math.PI) from.theta -= 2 * Math.PI;
     if (to.theta - from.theta > Math.PI) from.theta += 2 * Math.PI;
-    glide = { time: 0, from, to, start: lastTarget.clone(), end: controls.target.clone(), eye: camera.position.clone() };
+    glide = { time: 0, seconds, from, to, start: lastTarget.clone(), end: controls.target.clone(), eye: camera.position.clone() };
   }
   function moveGlide(delta) {
     const { camera, controls } = app;
     if (glide.last && camera.position.distanceTo(glide.last) > 0.002) { glide = null; return; }
-    glide.time = Math.min(1, glide.time + delta / 0.95);
+    glide.time = Math.min(1, glide.time + delta / glide.seconds);
     const k = glide.time * glide.time * (3 - 2 * glide.time), { from, to } = glide, mix = (a, b) => a + (b - a) * k;
     controls.target.lerpVectors(glide.start, glide.end, k);
     camera.position.setFromSpherical(new THREE.Spherical(mix(from.radius, to.radius), mix(from.phi, to.phi), mix(from.theta, to.theta))).add(controls.target);
@@ -264,16 +265,62 @@ export function installLook(app) {
   /** The object's name arrives like a film title. */
   function showTitle() { stage.classList.remove('is-revealed'); void giant.offsetWidth; stage.classList.add('is-revealed'); }
 
+  // While an object is made: the warehouse with its lights low, and something under a cloth.
+  let before = null;
+  function setCover(on, progress) {
+    const { camera, controls } = app, { cover } = views;
+    cover.progress = progress;
+    if (on === !!before) return;
+    if (on) {
+      before = { eye: camera.position.clone(), target: controls.target.clone(), enabled: controls.enabled };
+      opening = glide = null;
+      controls.enabled = false;
+      controls.target.set(0, -0.12, 0);
+      camera.position.setFromSpherical(new THREE.Spherical(9.6, 1.42, 0.698)).add(controls.target);
+      camera.lookAt(controls.target);
+      views.ground(Cover.room());
+      cover.wait();
+      return;
+    }
+    if (!fresh && cover.phase === 'waiting') { // nothing was made, so everything goes back to how it was
+      cover.end();
+      controls.target.copy(before.target);
+      camera.position.copy(before.eye);
+      controls.enabled = before.enabled;
+      if (open) views.ground(); else views.radius = 0;
+      aim();
+    }
+    before = null;
+  }
+
   let fresh = false;
   function follow(delta) {
     views.plain = app.centred();
     views.calm = !app.apart() && !app.inPart() && !app.studying();
     if (fresh) settle = 1;
-    if (settle > 0 && (settle -= 1) === 0) { if (!app.apart()) views.ground(); if (fresh && usePlace()) lower(); aim(); if (!fresh) startGlide(); if (fresh) { fresh = false; glide = null; startOpening(); views.reveal(); showTitle(); play('reveal'); } }
+    if (settle > 0 && (settle -= 1) === 0 && (fresh || !before)) {
+      if (!app.apart()) views.ground();
+      if (fresh && usePlace()) lower();
+      aim();
+      if (fresh) {
+        fresh = false; glide = opening = null;
+        const covered = views.cover.on && !slow.matches;
+        stage.style.setProperty('--cover', covered ? '2s' : '0s');
+        views.reveal();
+        if (covered) {
+          // The camera goes on from where it stood, measured from the floor under the object.
+          const unit = views.radius / 1.9 / 3.4, low = views.floor.position.y, shift = (at) => at.set(at.x * unit + views.centre.x, (at.y + 1.02) * unit + low, at.z * unit + views.centre.z);
+          shift(lastEye); shift(lastTarget);
+          startGlide(1.5);
+          play('cover');
+        } else { startOpening(); play('reveal'); }
+        showTitle();
+      } else startGlide();
+    }
     if (opening) moveOpening(delta); else if (glide) moveGlide(delta);
     lastEye.copy(app.camera.position);
     lastTarget.copy(app.controls.target);
-    const goal = app.centred() ? { x: 0, y: 0 } : wanted, speed = Math.min(1, delta * 7);
+    const goal = before ? { x: area.width >= 900 ? -190 : 0, y: -area.height * 0.03 } : app.centred() ? { x: 0, y: 0 } : wanted, speed = Math.min(1, delta * 7);
     shift = { x: shift.x + (goal.x - shift.x) * speed, y: shift.y + (goal.y - shift.y) * speed };
     const { camera } = app, x = -shift.x, y = -shift.y, now = camera.view;
     if (!now || now.fullWidth !== area.width || now.fullHeight !== area.height || Math.abs(now.offsetX - x) > 0.05 || Math.abs(now.offsetY - y) > 0.05) camera.setViewOffset(area.width, area.height, x, y, area.width, area.height);
@@ -313,7 +360,7 @@ export function installLook(app) {
   const tell = () => { $('filmSoundButton').lastElementChild.textContent = `Film sounds: ${soundOn() ? 'on' : 'off'}`; $('filmSoundButton').setAttribute('aria-pressed', soundOn()); };
   $('filmSoundButton').addEventListener('click', () => { setSound(!soundOn()); tell(); play('reveal'); });
   tell();
-  installForge(stage);
+  installForge(stage, setCover);
   requestAnimationFrame(() => { if (!open) playTitles(stage); });
 
   return {
@@ -329,6 +376,8 @@ export function installLook(app) {
     setQuality(level) { views.quality = level; if (world) world.quality = level; },
     /** True while the look itself moves something. */
     moving: () => fresh || settle > 0 || !!opening || !!glide || views.busy,
-    render(delta) { follow(delta); views.placed = usePlace(); document.body.classList.toggle('has-place', !!world && !document.body.classList.contains('has-space')); app.light?.(views.placed ? world : null); if (views.placed && views.split > 0) world.render(app.camera, worldView()); drawLine(views.render(delta)); },
+    /** True while a new object is being shown. Heavy work can wait for the end of it. */
+    showing: () => fresh || views.cover.showing,
+    render(delta) { follow(delta); views.placed = usePlace(); document.body.classList.toggle('has-place', !!world && !document.body.classList.contains('has-space')); app.light?.(views.placed ? world : null, views.cover.lit); if (world) world.lit = views.cover.lit; if (views.placed && views.split > 0) world.render(app.camera, worldView()); drawLine(views.render(delta)); },
   };
 }
