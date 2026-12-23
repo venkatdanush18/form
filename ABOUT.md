@@ -52,6 +52,7 @@ FORM was made by **Venkat Danush Akula** ([@venkatdanush18](https://github.com/v
 | Realistic models | [Objaverse 1.0](https://huggingface.co/datasets/allenai/objaverse) | List ODC-By 1.0. Each model has its own: CC BY, CC BY-SA or CC0 |
 | Human anatomy | [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html), © The Database Center for Life Science | CC BY 4.0 |
 | Voices | [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M), read through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) | Apache 2.0 and MIT |
+| Story films | [Mediabunny](https://mediabunny.dev) writes the MP4 files | MPL 2.0 |
 | Checking pictures of models | [CLIP](https://huggingface.co/Xenova/clip-vit-base-patch16) | MIT |
 | Surfaces, studio light and the warehouse behind the object | [ambientCG](https://ambientcg.com/license), [Poly Haven](https://polyhaven.com/license) | CC0 |
 | Facts and history | [Wikipedia](https://en.wikipedia.org), [Wikidata](https://www.wikidata.org) | CC BY-SA 4.0, CC0 |

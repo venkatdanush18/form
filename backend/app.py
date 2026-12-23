@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from dotenv import load_dotenv
 
 from backend.assembly import jobs as assembly_jobs
-from backend.assembly import compare, gentle, kinds, places, doubts, recognise, sounds, step_import, teacher, voices, whatif
+from backend.assembly import anatomy, compare, gentle, kinds, places, doubts, recognise, sounds, step_import, teacher, voices, whatif
 
 load_dotenv()
 
@@ -653,6 +653,15 @@ async def search_freesound(
             duration=max(0, float(item.get("duration", 0) or 0)),
         ))
     return SoundSearchResponse(results=results, count=int(payload.get("count", len(results)) or 0), query=query.strip())
+
+
+@app.get("/api/figure")
+def person_figure(name: str = Query("", max_length=90)) -> dict:
+    """The outline of a person, and where an organ sits in it."""
+    found = anatomy.figure(name)
+    if found is None:
+        raise HTTPException(404, "The human anatomy is not installed. Run setup again.")
+    return found
 
 
 @app.get("/api/voices")

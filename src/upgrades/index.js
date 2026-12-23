@@ -306,6 +306,7 @@ export function install(app) {
     /** These parts stay where they are while the others go on. */
     hold: (ids) => { mechanism.held = new Set(ids); },
     moves: () => !!mechanism.rigs?.length,
+    setClock: (time) => { mechanism.time = time; },
     teacher, learning: () => !panel.classList.contains('hidden'),
     teaching: () => !document.querySelector('#howPanel').classList.contains('hidden') && getStory().length > 0,
     motionNote: () => (isSpecial() || !app.components.length ? '' : mechanism.note()),

@@ -432,6 +432,12 @@ export function installTeacher(app, mechanism) {
     look, labels, flow, steps, subject, setLevel, level: () => level, guideStep, guideClosed, showLevels, writeLesson, openSavedLesson, describe, startSound, setInside, fly,
     /** The lesson as written, for quizzes and other tools. */
     lesson: () => lesson,
+    boxOf, isHeart: heart, measured: () => app.measured(),
+    /** The articles behind the steps that are shown now. */
+    sources() {
+      const list = heart() || !written() || subject.touring ? (steps() || []).map((step) => step.source) : [written().source];
+      return [...new Map(list.filter((source) => source?.title).map((source) => [source.title, source])).values()];
+    },
     useAnyMachine() { return anyMachine = true; },
     dropSound() { sound = null; writeMotion(); },
     motionChanged: () => writeMotion(),

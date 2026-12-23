@@ -8,7 +8,6 @@ try { chosen = localStorage.getItem(KEY) || ''; } catch (error) { /* the choice 
 
 export const voice = () => (known.voices.some((item) => item.id === chosen) ? chosen : known.voices[0]?.id || 'heart');
 export const ready = () => known.ready;
-
 export const voiceName = () => known.voices.find((item) => item.id === voice())?.name || 'The voice';
 /** Why nothing can be heard, in words for a person. */
 export const whySilent = () => (known.ready ? `${voiceName()} could not speak just now, so here are the words.` : 'FORM\'s voices are not on this computer yet, so here are the words. Run setup again to add them (206 MB).');

@@ -1,72 +1,75 @@
 [
- {
-  "id": "heart",
-  "name": "Heart",
-  "also": [
-   "human heart"
-  ],
-  "kind": "reference-anatomy",
-  "group": "Body",
-  "picture": "/brand/welcome/heart.webp",
-  "credit": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
-  "licence": "CC BY 4.0",
-  "bytes": 1990428,
-  "bundled": true
- },
- {
-  "id": "jet-engine",
-  "name": "Jet engine",
-  "also": [
-   "turbofan"
-  ],
-  "kind": "cad-assembly",
-  "group": "Machines",
-  "picture": "/brand/welcome/jet-engine.webp",
-  "credit": "FORM, build123d, ambientCG",
-  "licence": "Generated locally · textures CC0 (ambientCG)",
-  "bytes": 3097556,
-  "bundled": true
- },
- {
-  "id": "electric-motor",
-  "name": "Electric motor",
-  "also": [
-   "motor"
-  ],
-  "kind": "cad-assembly",
-  "group": "Machines",
-  "picture": "/brand/welcome/electric-motor.webp",
-  "credit": "FORM, build123d, ambientCG",
-  "licence": "Generated locally · textures CC0 (ambientCG)",
-  "bytes": 3275528,
-  "bundled": true
- },
- {
-  "id": "drone",
-  "name": "Drone",
-  "also": [
-   "quadcopter"
-  ],
-  "kind": "artist-model",
-  "group": "Machines",
-  "picture": "/brand/welcome/drone.webp",
-  "credit": "“Textured Drone” by ibellinc, CC BY 4.0, via Sketchfab and Objaverse 1.0. Split into parts and rescaled by FORM.",
-  "licence": "CC BY 4.0",
-  "bytes": 4519136,
-  "bundled": true
- },
- {
-  "id": "scissor-lift",
-  "name": "Scissor lift",
-  "also": [
-   "scissor lift platform"
-  ],
-  "kind": "artist-model",
-  "group": "Machines",
-  "picture": "/brand/welcome/scissor-lift.webp",
-  "credit": "“Scissor Lift” by chwashere123, CC BY 4.0, via Sketchfab and Objaverse 1.0. Split into parts and rescaled by FORM.",
-  "licence": "CC BY 4.0",
-  "bytes": 6199404,
-  "bundled": true
- }
+  {
+    "id": "heart",
+    "name": "Heart",
+    "also": [
+      "human heart"
+    ],
+    "kind": "reference-anatomy",
+    "group": "Body",
+    "picture": "/brand/welcome/heart.webp",
+    "credit": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+    "licence": "CC BY 4.0",
+    "bytes": 1990428,
+    "bundled": true,
+    "lesson": true
+  },
+  {
+    "id": "jet-engine",
+    "name": "Jet engine",
+    "also": [
+      "turbofan"
+    ],
+    "kind": "cad-assembly",
+    "group": "Machines",
+    "picture": "/brand/welcome/jet-engine.webp",
+    "credit": "FORM, build123d, ambientCG",
+    "licence": "Generated locally · textures CC0 (ambientCG)",
+    "bytes": 3097556,
+    "bundled": true,
+    "lesson": true
+  },
+  {
+    "id": "electric-motor",
+    "name": "Electric motor",
+    "also": [
+      "motor"
+    ],
+    "kind": "cad-assembly",
+    "group": "Machines",
+    "picture": "/brand/welcome/electric-motor.webp",
+    "credit": "FORM, build123d, ambientCG",
+    "licence": "Generated locally · textures CC0 (ambientCG)",
+    "bytes": 3275528,
+    "bundled": true,
+    "lesson": true
+  },
+  {
+    "id": "drone",
+    "name": "Drone",
+    "also": [
+      "quadcopter"
+    ],
+    "kind": "artist-model",
+    "group": "Machines",
+    "picture": "/brand/welcome/drone.webp",
+    "credit": "“Textured Drone” by ibellinc, CC BY 4.0, via Sketchfab and Objaverse 1.0. Split into parts and rescaled by FORM.",
+    "licence": "CC BY 4.0",
+    "bytes": 4519136,
+    "bundled": true
+  },
+  {
+    "id": "scissor-lift",
+    "name": "Scissor lift",
+    "also": [
+      "scissor lift platform"
+    ],
+    "kind": "artist-model",
+    "group": "Machines",
+    "picture": "/brand/welcome/scissor-lift.webp",
+    "credit": "“Scissor Lift” by chwashere123, CC BY 4.0, via Sketchfab and Objaverse 1.0. Split into parts and rescaled by FORM.",
+    "licence": "CC BY 4.0",
+    "bytes": 6199404,
+    "bundled": true
+  }
 ]

@@ -114,7 +114,6 @@ export function installLook(app) {
   stage.append(extras);
   extras.append($('explainerVideoButton'), document.querySelector('.control-more'));
   // Buttons that do not help yet stay out of sight. Remove a line here when its feature works.
-  $('explainerVideoButton').hidden = true; // the narration it needs times out; the new video maker replaces it
   $('generateReferenceImageButton').hidden = true; // uses a paid image service, and FORM should cost nothing
   $('localFallbackButton').hidden = document.querySelector('.local-preview-note').hidden = true; // a rougher copy of Parts diagram
   $('xrayButton').hidden = true; // does the same as See-through under Inside; the X key still works
