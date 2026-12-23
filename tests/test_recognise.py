@@ -16,6 +16,10 @@ class TidyTests(unittest.TestCase):
     def test_no_markup_gets_through(self):
         self.assertNotIn("<", recognise.tidy({"name": "<b>lamp</b>", "certain": "no"})["names"][0])
 
+    def test_a_repeated_question_is_not_shown(self):
+        repeated = "one sentence on the shape, parts, material and any words or logo on the main thing"
+        self.assertEqual(recognise.tidy({"name": "anchor", "seen": repeated})["seen"], "")
+
 
 if __name__ == "__main__":
     unittest.main()

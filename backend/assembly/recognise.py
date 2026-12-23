@@ -35,7 +35,10 @@ def tidy(raw: dict) -> dict:
         text = re.sub(r"^(?:an?|the)\s+", "", clean(text), flags=re.I)
         if text:
             names.setdefault(text.casefold(), text[:1].upper() + text[1:])
-    return {"kind": "thing", "names": list(names.values())[:4], "sure": raw.get("certain") == "yes", "seen": re.sub(r"\s+", " ", str(raw.get("seen") or "")).strip()[:260]}
+    seen = re.sub(r"\s+", " ", str(raw.get("seen") or "")).strip()[:260]
+    if seen[:40].casefold() in PROMPT.casefold() and len(seen) > 40:  # a small model sometimes repeats the question
+        seen = ""
+    return {"kind": "thing", "names": list(names.values())[:4], "sure": raw.get("certain") == "yes", "seen": seen}
 
 
 def look(photo: bytes, model: str, stopped=lambda: False) -> dict:
