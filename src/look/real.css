@@ -50,3 +50,9 @@
 .look.has-real #anotherModelButton { border: 0 solid transparent !important; border-image: var(--real-long) 116 120 fill / 15px !important; background: none !important; color: var(--link) !important; box-shadow: var(--drop); text-shadow: var(--print); }
 .look.has-real #anotherModelButton * { color: inherit !important; }
 @media (max-width: 700px) { .look.has-real .look-hello-actions { margin-top: 14px; } }
+/* The window for a new object has its own strong rules, so its buttons are named here. */
+.look.has-real #projectOverlay .project-dialog :is(button, .image-pick-button):not([aria-label^='Close'], .create-workspace-button, .image-generate-button, [hidden]) { border: 0 solid transparent !important; border-image: var(--real-long) 116 120 fill / 17px !important; background: none !important; color: var(--link) !important; box-shadow: 0 3px 7px #04153a40; text-shadow: var(--print); }
+.look.has-real :is(.sound-item.is-playing, .parts-list button.active, .more-controls .control-button.active, .gesture-tile.is-active), .look.has-real .sound-item.is-playing * { color: #fff !important; }
+.look.has-real #projectOverlay .project-dialog .model-link-button { min-height: 34px; padding: 0 14px; text-decoration: none; }
+.look.has-real .how-actions .listen-button { border: 0 solid transparent !important; border-image: var(--real-long) 116 120 fill / 15px !important; background: none !important; text-shadow: var(--print); }
+.look.has-real .how-actions button:not(.listen-button) { border: 0 !important; background: var(--real-round) center / 100% 100% no-repeat !important; }
