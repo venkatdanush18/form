@@ -28,7 +28,7 @@ SURFACE = re.compile(r"plastic|metal|steel|chrome|iron|rubber|glass|wood|leather
 SPINS = re.compile(r"\bwind ?(?:turbine|mill|generator)|\bfan\b", re.I)
 BLADES = re.compile(r"blade|rotor|propell|impeller", re.I)
 NAMING_SECONDS = 75  # part names are helpful, but never worth a stalled build
-REVISION = "assembly-v27"
+REVISION = "assembly-v28"
 EARLIER_REVISIONS = ("assembly-v11", "assembly-v10")  # their plans are still good, and only the solids are drawn again
 KEEP = 40
 FILES = {"model.glb": "model/gltf-binary", "model.step": "application/step", "manifest.json": "application/json"}
@@ -209,6 +209,15 @@ def _real_size(job: Job, research, size: list[float], typical: list[float], gues
     if guess_cm:
         return guess_cm / 100 / max(size), "estimated", "typical size, estimated by the local AI"
     return 1 / max(size), "unknown", "real size not known"
+
+
+def _without_tag(labels: list[str]) -> list[str]:
+    """ "Lid lr", "Valve lr" and "Handles lr" are a lid, a valve and handles. What nearly every name ends with is the artist's own note."""
+    ends = [label.split()[-1] for label in labels if len(label.split()) > 1]
+    tag = max(set(ends), key=ends.count) if ends else ""
+    if not re.fullmatch(r"[A-Za-z]{1,3}", tag) or ends.count(tag) < 4 or ends.count(tag) < 0.7 * len(labels):
+        return labels
+    return [label[: -len(tag)].strip() if label.split()[-1:] == [tag] and len(label.split()) > 1 else label for label in labels]
 
 
 def _unique_names(labels: list[str]) -> list[str]:
@@ -511,6 +520,8 @@ def build_real(job: Job, work: Path) -> dict | None:
     if job.cancelled.is_set():
         raise BuildStopped("The build was cancelled.")
     given = [index for index, where in enumerate(origin) if where in {"creator", "material"}]
+    for index, label in zip(given, _without_tag([labels[index] for index in given])):
+        labels[index] = label
     if given:
         with _PLAN_LOCK:
             english = realmodels.in_english(job.model, job.name, sorted({labels[index] for index in given}), job.cancelled.is_set)

@@ -154,6 +154,14 @@ class BlindTestFindings(unittest.TestCase):
         self.assertEqual(kinds.kind_of("Continuous movement of water", "The water cycle is a cycle.", False), "process")
 
 
+class TagTests(unittest.TestCase):
+    def test_a_note_on_every_name_is_dropped(self):
+        from backend.assembly.jobs import _without_tag
+        self.assertEqual(_without_tag(["Lid lr", "Valve lr", "Body lr", "Lock lr", "Screw handle lr"]), ["Lid", "Valve", "Body", "Lock", "Screw handle"])
+        for names in (["Gear box", "Tool box", "Fuse box", "Seat"], ["Front leg", "Rear leg"], ["Lid", "Valve"], []):
+            self.assertEqual(_without_tag(names), names)
+
+
 class SizeTests(unittest.TestCase):
     def test_a_guess_must_agree_with_itself(self):
         self.assertEqual(realmodels.agreed_size({"fact": "A typical helicopter is about 15 meters long.", "metres": 15}), 1500)
