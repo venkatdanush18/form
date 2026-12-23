@@ -36,7 +36,20 @@ export class Views {
         gl_FragColor = vec4(.45, .75, 1., (line * .42 + .05) * smoothstep(1., .25, length(at))); }`,
     }));
     this.grid.rotation.x = -Math.PI / 2;
-    for (const item of [this.floor, this.grid]) { item.userData.formHelper = true; item.raycast = () => {}; item.visible = false; scene.add(item); }
+    // A shiny floor shows the object upside down. The picture of that is drawn first, at half size.
+    this.mirror = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 2 });
+    this.gloss = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      uniforms: { picture: { value: this.mirror.texture }, screen: { value: new THREE.Vector2() }, strength: { value: 0.5 }, spread: { value: 0.004 } },
+      vertexShader: 'varying vec3 seen; varying vec2 at; void main(){ at = position.xy; vec4 v = modelViewMatrix * vec4(position, 1.); seen = v.xyz; gl_Position = projectionMatrix * v; }',
+      fragmentShader: `uniform sampler2D picture; uniform vec2 screen; uniform float strength, spread; varying vec3 seen; varying vec2 at;
+        void main(){ vec2 p = gl_FragCoord.xy / screen; vec4 sum = vec4(0.); float turn = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) * 6.28;
+          for (int i = 0; i < 14; i++) { float k = sqrt((float(i) + .5) / 14.), a = float(i) * 2.39996 + turn; sum += texture2D(picture, p + vec2(cos(a) * .6, sin(a) * 1.7) * k * spread); }
+          gl_FragColor = sum / 14. * strength * smoothstep(.95, .3, length(at)); }`,
+    }));
+    this.gloss.rotation.x = -Math.PI / 2;
+    this.gloss.renderOrder = -2;
+    for (const item of [this.floor, this.grid, this.gloss]) { item.userData.formHelper = true; item.raycast = () => {}; item.visible = false; scene.add(item); }
   }
 
   /** Put the floor under the object. */
@@ -49,7 +62,7 @@ export class Views {
     this.deep = size.length() / 2;
     this.low = box.min.y - size.y * 0.01;
     this.high = box.max.y + size.y * 0.02;
-    for (const item of [this.floor, this.grid]) {
+    for (const item of [this.floor, this.grid, this.gloss]) {
       item.position.set(centre.x, box.min.y - size.y * 0.004, centre.z);
       item.scale.setScalar(this.radius);
     }
@@ -88,12 +101,15 @@ export class Views {
       floor.visible = shown;
       this.blur += ((this.calm && !still.matches ? 1 : 0) - this.blur) * Math.min(1, delta * 3);
       this.surfaces.tick();
+      const place = this.world?.around ? this.world : null;
+      if (place) this.stand(place, shown);
       // Close up, shade reaches less far and everything stays sharp, or it turns black and grainy.
       const far = THREE.MathUtils.smoothstep(this.centre.distanceTo(camera.position) / (this.deep || 1), 1.3, 2.9);
       const level = this.quality;
       if (this.film && shown && level < 2) this.cinema.render(scene, camera, { part: split, radius: this.deep * (0.2 + 0.8 * far), blur: level > 0 ? 0 : this.blur * far, shade: true, focus: { at: this.centre.distanceTo(camera.position) - this.deep * 0.25, deep: this.deep * 0.62 } });
       else renderer.render(scene, camera);
       floor.visible = false;
+      this.gloss.visible = false;
     }
     if (line < width) {
       if (both) renderer.setScissor(line, 0, width - line, height);
@@ -105,6 +121,26 @@ export class Views {
     }
     if (both) renderer.setScissorTest(false);
     return split;
+  }
+
+  /** The place lights the object, and its floor may shine. */
+  stand(place, shown) {
+    const { scene, renderer, root, floor, gloss, camera } = this, lights = scene.getObjectByName('Realistic studio lights');
+    scene.environment = place.around;
+    scene.environmentIntensity = place.about.light;
+    if (lights) { lights.children[0].color.setHex(place.about.sun[0]); lights.children[0].intensity = place.about.sun[1]; if (place.about.from) lights.children[0].position.fromArray(place.about.from); }
+    floor.material.opacity = place.about.shadow ?? 0.5;
+    if (!shown || !place.about.gloss || this.quality > 1) return;
+    const { x, y } = renderer.getDrawingBufferSize(new THREE.Vector2()), wide = Math.round(x / 2), high = Math.round(y / 2);
+    if (this.mirror.width !== wide || this.mirror.height !== high) this.mirror.setSize(wide, high);
+    const low = floor.position.y, shadows = renderer.shadowMap.autoUpdate, seen = floor.visible, tone = renderer.toneMapping;
+    root.scale.y *= -1; root.position.y = 2 * low - root.position.y;
+    floor.visible = false; renderer.shadowMap.autoUpdate = false;
+    renderer.setRenderTarget(this.mirror); renderer.render(scene, camera); renderer.setRenderTarget(null);
+    root.scale.y *= -1; root.position.y = 2 * low - root.position.y;
+    root.updateMatrixWorld(true);
+    floor.visible = seen; renderer.shadowMap.autoUpdate = shadows;
+    gloss.material.uniforms.screen.value.set(x, y); gloss.material.uniforms.strength.value = place.about.gloss; gloss.visible = true;
   }
 
   /** The room behind the object, for pictures and videos, which are made from the canvas alone. */

@@ -68,3 +68,23 @@
 @media (prefers-reduced-motion: reduce) { .look-room::after { display: none; } }
 .look .project-dialog.is-building #stopBuildButton:not(.hidden) { position: sticky; z-index: 2; bottom: -6px; background: #e3edfc; box-shadow: 0 -8px 16px #e9f1fd; }
 .is-forging :is(.how-panel, .lesson-panel, .part-panel, .parts-drawer, .doubt-board, .sound-board, .inside-bar) { visibility: hidden; }
+
+/* A real place behind the object */
+.look-place { display: block; width: 100%; height: 100%; }
+.has-place .look-day { background: #1a4a94; }
+.has-place .look-sun { display: none; }
+.has-place .look-name { color: #fff; text-shadow: 0 10px 50px #04153a59; }
+.has-place .look-hello h2 { color: #fff; text-shadow: 0 2px 22px #04153acc, 0 1px 3px #04153a99; }
+.has-place .look-hello p, .has-place .look-credit { color: #fff; text-shadow: 0 1px 8px #04153a; }
+/* Things stand on the ground of the place. Only what can fly is in the air. */
+.has-place .look-float:not([data-name='Drone']) { animation: none; }
+.has-place .look-float img { grid-area: 1 / 1; position: relative; filter: contrast(1.06) saturate(.94) drop-shadow(0 3px 3px #04153a66); }
+.has-place .look-float::before { content: ''; grid-area: 1 / 1; align-self: end; width: 112%; height: 13%; margin-bottom: -4%; border-radius: 50%; background: radial-gradient(#020b24e6, #020b2470 45%, #020b2400 70%); filter: blur(5px); }
+.has-place .look-float[data-name='Drone']::before { opacity: 0; }
+.has-place .look-float span { grid-area: 2 / 1; margin-top: 4px; }
+.has-place .look-credit { bottom: 4px; }
+.has-place .look-float[data-name='Jet engine'] { --x: 14% !important; --y: 61% !important; --size: 25vw !important; }
+.has-place .look-float[data-name='Heart'] { --x: 32% !important; --y: 85.5% !important; --size: 4.7vw !important; }
+.has-place .look-float[data-name='Electric motor'] { --x: 69% !important; --y: 85.5% !important; --size: 8.6vw !important; }
+.has-place .look-float[data-name='Scissor lift'] { --x: 88% !important; --y: 58% !important; --size: 14.5vw !important; }
+.has-place .look-float[data-name='Drone'] { --x: 70% !important; --y: 20% !important; --size: 17vw !important; }

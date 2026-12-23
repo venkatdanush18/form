@@ -8,6 +8,7 @@ import { ringLayout } from './ring.js';
 import { installHome } from './home.js';
 import { installGuide } from './guide.js';
 import { installForge, playTitles } from './scenes.js';
+import { Place, PLACES } from './place.js';
 import { play, setSound, soundOn } from './score.js';
 
 const make = (html) => { const holder = document.createElement('template'); holder.innerHTML = html.trim(); return holder.content.firstElementChild; };
@@ -25,6 +26,9 @@ export function installLook(app) {
   const line = make('<div class="look-line" role="slider" tabindex="0" aria-label="Where Real ends and Hologram begins" aria-valuemin="10" aria-valuemax="90" hidden><i></i></div>');
   stage.prepend(room);
   stage.append(line, make('<div class="look-film" aria-hidden="true"></div>'));
+  const wantedPlace = new URLSearchParams(location.search).get('place');
+  const world = PLACES[wantedPlace] ? new Place(wantedPlace, { renderer: app.renderer }) : null;
+  if (world) { room.querySelector('.look-day').append(world.canvas); document.body.classList.add('has-place', `place-${wantedPlace}`); views.world = world; window.formPlace = world; }
   const giant = room.querySelector('.look-name'), ellipse = room.querySelector('ellipse');
 
   // ---- Top: menu, search and the switch
@@ -207,6 +211,13 @@ export function installLook(app) {
     glide.last = camera.position.clone();
     if (glide.time === 1) glide = null;
   }
+  /** A place is seen from a person's height, so that its horizon is in the picture. */
+  function lower() {
+    const { camera, controls } = app, seen = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+    seen.phi = Math.max(seen.phi, world.about.phi ?? 1.43);
+    camera.position.setFromSpherical(seen).add(controls.target);
+    camera.lookAt(controls.target);
+  }
   /** The object's name arrives like a film title. */
   function showTitle() { stage.classList.remove('is-revealed'); void giant.offsetWidth; stage.classList.add('is-revealed'); }
 
@@ -215,7 +226,7 @@ export function installLook(app) {
     views.plain = app.centred();
     views.calm = !app.apart() && !app.inPart() && !app.studying();
     if (fresh) settle = 1;
-    if (settle > 0 && (settle -= 1) === 0) { if (!app.apart()) views.ground(); aim(); if (!fresh) startGlide(); if (fresh) { fresh = false; glide = null; startOpening(); views.reveal(); showTitle(); play('reveal'); } }
+    if (settle > 0 && (settle -= 1) === 0) { if (!app.apart()) views.ground(); if (fresh && world) lower(); aim(); if (!fresh) startGlide(); if (fresh) { fresh = false; glide = null; startOpening(); views.reveal(); showTitle(); play('reveal'); } }
     if (opening) moveOpening(delta); else if (glide) moveGlide(delta);
     lastEye.copy(app.camera.position);
     lastTarget.copy(app.controls.target);
@@ -275,6 +286,6 @@ export function installLook(app) {
     setQuality(level) { views.quality = level; },
     /** True while the look itself moves something. */
     moving: () => fresh || settle > 0 || !!opening || !!glide || views.busy,
-    render(delta) { follow(delta); drawLine(views.render(delta)); },
+    render(delta) { follow(delta); if (world && views.split > 0) world.render(app.camera, { ...area, centre: views.centre, floor: views.floor.position.y, size: (views.radius || 6.5) / 1.9, open: open && views.radius > 0 }); drawLine(views.render(delta)); },
   };
 }
