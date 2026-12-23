@@ -32,6 +32,7 @@
 @keyframes fade-up { from { opacity: 0; translate: 0 18px; } }
 
 /* A new object: its name comes out of the dark as the lights go up. */
+.is-starting :is(.look-name, .look-ring, .look-ellipse, .scene-heading) { opacity: 0; }
 .is-revealed .look-name span { animation: film-title 1.9s calc(1.1s + var(--cover, 0s)) cubic-bezier(.16, .8, .24, 1) both; }
 @keyframes film-title { from { opacity: 0; letter-spacing: .12em; filter: blur(16px); } }
 .is-revealed :is(.look-ring, .look-ellipse, .scene-heading) { animation: fade-in .9s calc(1.7s + var(--cover, 0s)) both; }

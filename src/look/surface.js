@@ -32,9 +32,10 @@ export class Surfaces {
   constructor(root) { this.root = root; this.done = new WeakSet(); this.living = false; this.count = 0; }
 
   /** Copies of a material are made while teaching, so new ones are looked for all the time. */
-  tick() {
-    if ((this.count += 1) % 6) return;
-    this.root.traverseVisible((mesh) => {
+  tick() { if (!((this.count += 1) % 6)) this.all(); }
+
+  all(root = this.root) {
+    root.traverseVisible((mesh) => {
       if (!mesh.isMesh || mesh.userData.formHelper || mesh.userData.isHologramShell) return;
       if (Array.isArray(mesh.material)) mesh.material.forEach((item) => this.dress(item)); else this.dress(mesh.material);
     });

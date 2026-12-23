@@ -1,20 +1,33 @@
 // Quiet film sound for the big moments: the titles, a cloth that slides off a new object, and the lights coming up.
 // It is made here from plain tones, so there is no file to download and no licence to follow. One switch in the menu turns it off.
-const KEY = 'form-film-sound';
-let on = true, context = null;
+const KEY = 'form-film-sound', RUSH = 1.9; // seconds
+let on = true, context = null, noise = null;
 try { on = localStorage.getItem(KEY) !== 'off'; } catch (error) { /* stays on */ }
 
 export const soundOn = () => on;
 export function setSound(value) {
   on = value;
   try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (error) { /* only for this visit then */ }
-  if (!on) { context?.close(); context = null; }
+  if (!on) { context?.close(); context = noise = null; }
+}
+
+/** Opens the sound and makes the rush of cloth. It takes a tenth of a second, so it is done while the picture stands still. */
+export function ready() {
+  if (!on || !navigator.userActivation?.hasBeenActive) return;
+  try {
+    context ||= new AudioContext();
+    if (context.state === 'suspended') context.resume();
+    if (noise) return;
+    noise = context.createBuffer(1, context.sampleRate * RUSH, context.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
+  } catch (error) { console.warn('The film sound could not start.', error); }
 }
 
 /** The rush of cloth that is pulled away, and the click of each row of lamps. */
 function unveil() {
-  const now = context.currentTime, long = 1.9, noise = context.createBuffer(1, context.sampleRate * long, context.sampleRate), data = noise.getChannelData(0);
-  for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
+  ready();
+  const now = context.currentTime, long = RUSH;
   const rush = context.createBufferSource(), band = context.createBiquadFilter(), level = context.createGain();
   rush.buffer = noise;
   Object.assign(band, { type: 'bandpass' });
