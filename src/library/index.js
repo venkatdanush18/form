@@ -30,6 +30,7 @@ export async function installLibrary({ openModel, sample, toast }) {
     opening = true;
     try {
       const [blob, manifest] = await Promise.all([model(item), fetch(`/library/${item.id}/manifest.json`).then((response) => { if (!response.ok) throw new Error(`${item.name} is not complete.`); return response.json(); })]);
+      if (item.lesson && manifest.object?.assembly) manifest.object.assembly.lesson = item.id; // the teacher reads it from there
       return !!await openModel(new File([blob], `${item.id}.glb`, { type: 'model/gltf-binary' }), manifest);
     } catch (error) {
       toast(error instanceof TypeError ? `${item.name} could not be downloaded. Check the internet connection.` : error.message, true);

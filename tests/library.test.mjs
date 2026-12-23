@@ -19,6 +19,11 @@ test('every ready object has all it needs', () => {
     assert.equal(schema, 'voir.object-manifest/v1');
     assert.equal(object.assembly.kind, item.kind);
     assert.ok(parts.length > 1 && object.asset_credit && object.asset_license);
+    assert.equal(existsSync(new URL(`library/${item.id}/lesson.json`, here)), !!item.lesson, `${item.id}: "lesson" does not match the folder`);
+    if (item.lesson) {
+      const known = new Set(parts.map((part) => part.given_name || part.mesh_name));
+      for (const step of JSON.parse(readFileSync(new URL(`library/${item.id}/lesson.json`, here), 'utf8')).steps) for (const name of step.parts) assert.ok(known.has(name), `${item.id}: the model has no part called ${name}`);
+    }
     if (item.bundled) { bundled += item.bytes; assert.equal(statSync(new URL(`library/${item.id}/model.glb`, here)).size, item.bytes); } else assert.match(address(item), /^https:/);
   }
   assert.ok(bundled < 30e6, 'the installer would become too big');

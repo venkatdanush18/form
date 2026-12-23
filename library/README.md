@@ -13,3 +13,4 @@
 | `bytes` | Size of `model.glb` |
 | `bundled` | `true`: the model is in this folder. `false`: it is downloaded from `url` on the first tap, then kept |
 | `url` | An `https` address of the `.glb`, on a host that lets web pages read it (CORS) |
+| `lesson` | `true` when `library/<id>/lesson.json` exists. "How it works" and "Learn" then use it without an AI. A step without a `source` is shown as not checked |
