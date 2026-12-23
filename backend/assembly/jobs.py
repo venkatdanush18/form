@@ -14,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import anatomy, blueprints, checker, gentle, kinds, layout, planner, realmodels, starters
+from . import anatomy, blueprints, checker, gentle, kinds, layout, machine_kit, planner, realmodels, starters, temple_kit
 from .research import collect, format_length, stem, terms
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,6 +29,7 @@ SPINS = re.compile(r"\bwind ?(?:turbine|mill|generator)|\bfan\b", re.I)
 BLADES = re.compile(r"blade|rotor|propell|impeller", re.I)
 NAMING_SECONDS = 75  # part names are helpful, but never worth a stalled build
 REVISION = "assembly-v28"
+KITS = "kits-1"  # raise it when the kits draw better, and saved parts diagrams are drawn again from their plans
 EARLIER_REVISIONS = ("assembly-v11", "assembly-v10")  # their plans are still good, and only the solids are drawn again
 KEEP = 40
 FILES = {"model.glb": "model/gltf-binary", "model.step": "application/step", "manifest.json": "application/json"}
@@ -80,7 +81,7 @@ def start(name: str, description: str, images: list[bytes], model: str, style: s
         pick = approved(name)
     request = [name.strip().casefold(), description.strip(), [hashlib.sha256(item).hexdigest() for item in images]]
     label = lambda *start: hashlib.sha256(json.dumps([*start, *request]).encode()).hexdigest()[:20]
-    digest = label(REVISION + anatomy.revision(name), model, style, choice, *([pick + realmodels.checked_mark(pick)] if pick else []))
+    digest = label(REVISION + anatomy.revision(name), model, style, choice, *([pick + realmodels.checked_mark(pick)] if pick else []), *([KITS] if style == "schematic" else []))
     with _JOBS_LOCK:
         job = JOBS.get(digest)
         if job and job.state in {"queued", "running", "done"} and not job.cancelled.is_set() and (job.state != "done" or (job.folder / "manifest.json").is_file()):
@@ -96,7 +97,8 @@ def start(name: str, description: str, images: list[bytes], model: str, style: s
         except (OSError, ValueError, KeyError):
             pass
         # Older versions kept their plans under names without a style or choice.
-        job.earlier = next((folder for folder in (STORE / label(old + anatomy.revision(name), model) for old in EARLIER_REVISIONS) if (folder / "recipe.json").is_file()), None)
+        before = [label(REVISION + anatomy.revision(name), model, style, choice), *(label(old + anatomy.revision(name), model) for old in EARLIER_REVISIONS)]
+        job.earlier = next((folder for folder in (STORE / key for key in before) if (folder / "recipe.json").is_file()), None)
         threading.Thread(target=run, args=(job,), daemon=True, name=f"assembly-{digest[:6]}").start()
         return job
 
@@ -375,7 +377,7 @@ def _offer(job: Job, work: Path) -> dict:
         return "data:image/jpeg;base64," + base64.b64encode(path.read_bytes()).decode() if path and path.is_file() else ""
 
     return {
-        "skip": False, "closest": closest, "place": job.place, "similar_only": not found or bool(closest), "none": not found, "own_layout": blueprints.find_blueprint(job.name) is not None,
+        "skip": False, "closest": closest, "place": job.place, "similar_only": not found or bool(closest), "none": not found, "kit": temple_kit.suits(job.name, research), "own_layout": blueprints.find_blueprint(job.name) is not None,
         "sure": bool(found) and not closest and (found[0]["uid"] == memory.get("picked") or realmodels.certain(found[0])),
         "options": [{"uid": item["uid"], "name": item["name"][:80], "author": item["author"], "picture": picture(item), "wrong": item["uid"] in memory.get("wrong", [])} for item in shown],
     }
@@ -462,7 +464,7 @@ def build_real(job: Job, work: Path) -> dict | None:
     if job.cancelled.is_set():
         raise BuildStopped("The build was cancelled.")
     if not found:
-        if job.place and blueprints.find_blueprint(job.name) is None:  # a made-up building would teach a wrong shape
+        if job.place and blueprints.find_blueprint(job.name) is None and not temple_kit.suits(job.name, research):  # a made-up building would teach a wrong shape
             raise BuildStopped(f"FORM found no free 3D model of {job.name}, so it did not build a wrong one.")
         return None
     guess = 0.0
@@ -753,16 +755,21 @@ def rebuild(job: Job, work: Path) -> dict | None:
     """Draw the solids again from a plan the local model already made, which saves several minutes."""
     try:
         recipe, manifest = (json.loads((job.earlier / file).read_text(encoding="utf-8")) for file in ("recipe.json", "manifest.json"))
+        if recipe.get("kit"):  # a kit is quick to fill in again, and its pieces may have improved
+            return None
         parts, evidence = recipe["parts"], manifest["object"]["assembly"]
         if evidence["kind"] != "cad-assembly" or evidence["planned_by"] == "FORM blueprint" or len(parts) != len(manifest["parts"]):
             return None
     except (AttributeError, TypeError, OSError, ValueError, KeyError):
         return None
+    parts = recipe["parts"] = machine_kit.detailed(parts)
     job.parts = [part["name"] for part in parts]
     job.report(2, 58, "Using this computer's saved plan for the parts")
     report = _run_builder(job, "cad_builder.py", recipe, work, 60, 95)
     vectors = _explode(report, job.parts)
     evidence["watertight"] = sum(bool(report[name]["watertight"]) for name in job.parts)
+    evidence["estimated"] += len(parts) - evidence["total"]
+    evidence["total"] = len(parts)
     manifest["parts"] = [_cad_part(index, part, report[part["name"]], vectors[part["name"]]) for index, part in enumerate(parts)]
     return manifest
 
@@ -772,6 +779,8 @@ def build_cad(job: Job, work: Path) -> dict:
     research = collect(job.name, job.description)
     raw = by_hand = blueprints.find_blueprint(job.name)
     planned_by = "FORM blueprint" if raw else f"{job.model} (local)"
+    if raw is None and temple_kit.suits(job.name, research):
+        return build_temple(job, work, research)
     if raw:
         job.report(1, 28, "Using FORM's part layout for this kind of object")
     else:
@@ -783,6 +792,8 @@ def build_cad(job: Job, work: Path) -> dict:
     job.parts = [part["name"] for part in parts]
     job.report(2, 58, "Checking parts and sizes against the sources")
 
+    if not by_hand:
+        machine_kit.point_along(parts)
     corrected = [] if by_hand else checker.prepare(parts)
     checker.remember(parts)
     measurement, body = _whole_size(job, research, parts)
@@ -808,9 +819,13 @@ def build_cad(job: Job, work: Path) -> dict:
         layout_check["corrected"] = corrected
         job.report(2, 59, f"Checked the layout: {layout_check['found']} problems found, {layout_check['fixed']} fixed")
 
+    if not by_hand:
+        machine_kit.line_up(parts)
+    size = body["size"] if body else layout.overall_size(parts)
+    parts = machine_kit.detailed(parts)
+    job.parts = [part["name"] for part in parts]
     report = _run_builder(job, "cad_builder.py", {"name": job.name, "parts": parts}, work, 60, 95)
     vectors = _explode(report, [part["name"] for part in parts])
-    size = body["size"] if body else layout.overall_size(parts)
     overall = ""
     if measurement:
         index = {"height": 1, "vertical depth": 1, "width": 0, "depth": 2}.get(measurement.dimension, size.index(max(size)))
@@ -828,6 +843,49 @@ def build_cad(job: Job, work: Path) -> dict:
     )
     return _manifest(job.name, raw.get("summary") or f"Separate-part study of {job.name}.", "researched assembly", "build123d (OpenCascade)", note, sources, evidence, records,
                      sound_key="", asset_license="Generated locally · textures CC0 (ambientCG)", asset_credit="FORM, build123d, ambientCG")
+
+
+def build_temple(job: Job, work: Path, research) -> dict:
+    """Create a temple from FORM's own pieces. The local model only reads the sizes and halls out of the article."""
+    known = temple_kit.facts(job.name, research)
+    job.report(1, 16, "Reading the halls, floors and sizes from the article")
+    with _PLAN_LOCK:
+        try:
+            form = temple_kit.ask(job.model, job.name, known, job.cancelled.is_set)
+        except (OSError, ValueError, RuntimeError) as error:
+            if job.cancelled.is_set():
+                raise BuildStopped("The build was cancelled.") from error
+            raise BuildStopped(f"The local model did not answer. Make sure Ollama is running and {job.model} is installed. ({type(error).__name__})") from error
+    if job.cancelled.is_set():
+        raise BuildStopped("The build was cancelled.")
+    plan = temple_kit.fit(form, known)
+    recipe = temple_kit.recipe(job.name, plan)
+    parts = recipe["parts"]
+    temple_kit.described(parts, plan, research)
+    job.parts = [part["name"] for part in parts]
+    job.report(2, 58, "Building the temple piece by piece")
+    report = _run_builder(job, "temple_builder.py", recipe, work, 60, 95)
+    vectors = _explode(report, job.parts)
+    records = []
+    for index, part in enumerate(parts):
+        record = _cad_part(index, {**part, "size": report[part["name"]]["measured_mm"], "sourced_dimensions": []}, report[part["name"]], vectors[part["name"]])
+        if part["basis"]:
+            record["specs"]["accuracy"] = f"{part['basis'].capitalize()} · {record['specs']['accuracy'].replace('Sizes', 'other sizes')}"
+            record["provenance"] = "sourced size"
+        records.append(record)
+    sized = sum(bool(part["basis"]) for part in parts)
+    evidence = {
+        "kind": "cad-assembly", "total": len(parts), "named_in_sources": sum(bool(part["evidence"]) for part in parts), "sized_from_sources": sized, "estimated": len(parts) - sized,
+        "watertight": sum(bool(item["watertight"]) for item in report.values()), "planned_by": f"FORM temple kit, filled in by {job.model} (local)", "overall": temple_kit.overall(plan), "warnings": [*research.warnings, *plan["notes"]], "layout_check": None,
+    }
+    note = (
+        "FORM created this temple itself from general pieces of the North Indian (Nagara) style. "
+        f"{temple_kit.overall(plan) or 'No overall size was found in the sources'}. The number and order of the halls were read from the article by the local AI. "
+        "Shapes, carving and all other sizes are estimates for teaching, not a survey of the real building."
+    )
+    sources = [{"title": document.title, "url": document.url} for document in research.documents if document.url]
+    return _manifest(job.name, f"{job.name}, created by FORM with its halls, floors and tower as separate parts.", "researched assembly", "FORM temple kit", note, sources, evidence, records,
+                     sound_key="", asset_license="Generated locally · textures CC0 (ambientCG)", asset_credit="FORM, ambientCG")
 
 
 def _cad_part(index: int, part: dict, built: dict, vector: list[float]) -> dict:
