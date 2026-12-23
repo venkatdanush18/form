@@ -50,10 +50,8 @@ image_calls = 0
 BUILD_CACHE: OrderedDict[str, "ObjectBuildResponse"] = OrderedDict()
 IMAGE_CACHE: OrderedDict[str, str] = OrderedDict()
 QUESTION_CACHE: OrderedDict[str, "ObjectAnswer"] = OrderedDict()
-SPEECH_CACHE: OrderedDict[str, bytes] = OrderedDict()
 CACHE_LIMIT = 32
 IMAGE_CACHE_LIMIT = 8
-SPEECH_CACHE_LIMIT = 32
 HUNYUAN_GATE = asyncio.Semaphore(1)
 HUNYUAN_WORKER_PROCESS: asyncio.subprocess.Process | None = None
 HUNYUAN_START_LOCK = asyncio.Lock()
@@ -664,76 +662,15 @@ def list_voices() -> dict:
 
 @app.post("/api/speech")
 async def synthesize_speech(request: SpeechRequest) -> Response:
-    """Generate a short natural voice response, with browser speech as client fallback."""
-    if voices.ready():
-        try:
-            return Response(content=await asyncio.to_thread(voices.speak, request.text, request.voice), media_type="audio/wav")
-        except ValueError as error:
-            raise HTTPException(status_code=422, detail=str(error)) from error
-        except Exception as error:
-            # Another service would answer in another voice, so the browser voice takes over instead.
-            raise HTTPException(status_code=503, detail="FORM's voice could not start. Use the browser voice for this response.") from error
-    if not os.getenv("GEMINI_API_KEY"):
-        raise HTTPException(status_code=503, detail="Natural voice is not configured.")
-    model = os.getenv("GEMINI_TTS_MODEL", "gemini-3.8-flash-lite-tts")
-    voice = os.getenv("GEMINI_TTS_VOICE", "Kore")
-    cache_key = hashlib.sha256(f"{model}\n{voice}\n{request.text}".encode("utf-8")).hexdigest()
-    cached_audio = SPEECH_CACHE.get(cache_key)
-    if cached_audio is not None:
-        SPEECH_CACHE.move_to_end(cache_key)
-        return Response(content=cached_audio, media_type="audio/wav")
-
-    def call_gemini() -> bytes:
-        from google import genai
-        from google.genai import types
-
-        client = genai.Client(
-            api_key=os.environ["GEMINI_API_KEY"],
-            http_options=types.HttpOptions(
-                api_version="v1beta",
-                timeout=12_000,
-                retry_options=types.HttpRetryOptions(attempts=1),
-            ),
-        )
-        interaction = client.interactions.create(
-            model=model,
-            input=[{
-                "type": "user_input",
-                "content": [{
-                    "type": "text",
-                    "text": request.text,
-                    "annotations": [{
-                        "type": "speech_metadata",
-                        "style": "Warm, clear, friendly and conversational. Speak naturally, with a relaxed pace and small pauses between sentences. Sound like a helpful human guide, not an announcer.",
-                    }],
-                }],
-            }],
-            response_format={"type": "audio"},
-            generation_config={"speech_config": [{"voice": voice}]},
-            store=False,
-        )
-        audio = _value(interaction, "output_audio")
-        encoded = _value(audio, "data")
-        if not isinstance(encoded, str) or not encoded:
-            raise ValueError("Gemini returned no speech audio.")
-        return base64.b64decode(encoded)
-
+    """One sentence in the chosen voice. FORM never answers in a voice that the person did not choose."""
+    if not voices.ready():
+        raise HTTPException(status_code=503, detail="FORM's voices are not on this computer yet. Run setup again to add them.")
     try:
-        async with asyncio.timeout(14):
-            audio_bytes = await asyncio.to_thread(call_gemini)
-    except TimeoutError as error:
-        raise HTTPException(status_code=504, detail="Natural voice timed out. Use the browser voice for this response.") from error
+        return Response(content=await asyncio.to_thread(voices.speak, request.text, request.voice), media_type="audio/wav")
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
     except Exception as error:
-        status = getattr(error, "status_code", None) or getattr(error, "code", None)
-        if status == 429:
-            raise HTTPException(status_code=429, detail="Natural voice is rate limited. Use the browser voice for this response.") from error
-        raise HTTPException(status_code=503, detail="Natural voice is unavailable. Use the browser voice for this response.") from error
-
-    SPEECH_CACHE[cache_key] = audio_bytes
-    SPEECH_CACHE.move_to_end(cache_key)
-    while len(SPEECH_CACHE) > SPEECH_CACHE_LIMIT:
-        SPEECH_CACHE.popitem(last=False)
-    return Response(content=audio_bytes, media_type="audio/wav")
+        raise HTTPException(status_code=503, detail="FORM's voice could not start.") from error
 
 
 @app.post("/api/hunyuan3d/generate")

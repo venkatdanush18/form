@@ -14,3 +14,6 @@ export function sentences(text, longest = 220) {
   }
   return pieces;
 }
+
+/** A title and its text as one thing to say. */
+export const titled = (title, text) => `${title}${/[.!?]$/.test(title) ? '' : '.'} ${text}`;

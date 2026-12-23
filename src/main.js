@@ -15,7 +15,7 @@ import { installWhatIf } from './whatif/index.js';
 import { installCamera } from './camera/index.js';
 import { installWorkshop } from './workshop/index.js';
 import { installDoubts } from './doubts/index.js';
-import { installVoices, pieces, ready as voicesReady } from './voices/index.js';
+import { Captions, installVoices, pieces, titled } from './voices/index.js';
 
 const $ = (selector) => document.querySelector(selector);
 const experience = $('#experience');
@@ -2763,7 +2763,7 @@ function updateGuide(index) {
       : importedFile
         ? 'Imported file metadata · explanations and physical behavior are not verified.'
         : 'Illustrative V8 cycle · timing and firing order are not engine-specific.';
-  $('#narrateStepButton span').textContent = (voiceAudio || window.speechSynthesis?.speaking) ? 'Stop voice' : 'Listen';
+  $('#narrateStepButton span').textContent = voiceSpeaking ? 'Stop voice' : 'Listen';
   upgrades?.guideStep(step);
 }
 
@@ -2781,7 +2781,7 @@ function showHowPanel(force) {
 }
 
 function speakGuideStep() {
-  if (voiceAudio || window.speechSynthesis?.speaking) {
+  if (voiceSpeaking) {
     stopVoicePlayback();
     $('#narrateStepButton span').textContent = 'Listen';
     return;
@@ -2789,7 +2789,7 @@ function speakGuideStep() {
   const steps = guideStepsForCurrentModel();
   const step = steps[guideStep];
   if (!step) return;
-  speakVoice(step.title + '. ' + step.text);
+  speakVoice(titled(step.title, step.text));
   $('#narrateStepButton span').textContent = 'Stop voice';
 }
 
@@ -5233,7 +5233,7 @@ function stopPartQuestion() {
   }
   activeQuestionController?.abort();
   activeQuestionController = null;
-  window.speechSynthesis?.cancel();
+  stopVoicePlayback();
   const button = $('#askPartButton');
   if (button) {
     button.disabled = false;
@@ -5250,19 +5250,7 @@ function scheduleVoiceRestart() {
     try { recognizer.start(); } catch (error) { /* The browser may still be closing the prior capture. */ }
   }, 420);
 }
-function chooseNaturalBrowserVoice() {
-  const voices = window.speechSynthesis?.getVoices?.() || [];
-  const language = (navigator.language || 'en-US').toLowerCase();
-  const localScore = (voice) => voice.lang?.toLowerCase().startsWith(language.split('-')[0]) ? 30 : 0;
-  const qualityScore = (voice) => /natural|neural|samantha|ava|alloy|google|microsoft|aria|jenny|serena/i.test(voice.name) ? 25 : 0;
-  const onlineScore = (voice) => voice.localService === false ? 8 : 0;
-  return voices
-    .filter((voice) => voice.lang?.toLowerCase().startsWith(language.split('-')[0]))
-    .sort((a, b) => (localScore(b) + qualityScore(b) + onlineScore(b)) - (localScore(a) + qualityScore(a) + onlineScore(a)))[0]
-    || voices.find((voice) => voice.default)
-    || null;
-}
-
+const voiceWords = new Captions(); // shown instead of a voice, when there is none
 function finishVoicePlayback(requestId) {
   if (requestId !== voiceSpeechRequestId) return;
   voiceSpeaking = false;
@@ -5275,6 +5263,7 @@ function finishVoicePlayback(requestId) {
     URL.revokeObjectURL(voiceAudioUrl);
     voiceAudioUrl = null;
   }
+  $('#narrateStepButton span').textContent = 'Listen';
   scheduleVoiceRestart();
   upgrades?.voiceEnded();
 }
@@ -5291,62 +5280,46 @@ function stopVoicePlayback() {
   }
   if (voiceAudioUrl) URL.revokeObjectURL(voiceAudioUrl);
   voiceAudioUrl = null;
-  window.speechSynthesis?.cancel();
+  voiceWords.stop();
   voiceSpeaking = false;
 }
 
-function playBrowserVoice(message, requestId) {
-  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
-    showToast(message);
-    finishVoicePlayback(requestId);
-    return;
-  }
-  const utterance = new SpeechSynthesisUtterance(message);
-  utterance.voice = chooseNaturalBrowserVoice();
-  utterance.rate = 0.96 * voicePace;
-  utterance.pitch = 1.02;
-  utterance.volume = 1;
-  utterance.onend = () => finishVoicePlayback(requestId);
-  utterance.onerror = () => finishVoicePlayback(requestId);
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(utterance);
-}
-
 async function speakVoice(text) {
-  const message = String(text || '').trim().slice(0, voicesReady() ? 2400 : 520);
+  const message = String(text || '').trim().slice(0, 2400);
   if (!message) return;
   stopVoicePlayback();
   const requestId = voiceSpeechRequestId;
+  voiceSpeaking = true;
   if (voiceModeActive && voiceRecognizer) {
-    voiceSpeaking = true;
     try { voiceRecognizer.stop(); } catch (error) { /* Already stopped between recognition turns. */ }
   }
   const controller = new AbortController();
   voiceSpeechController = controller;
   let rest = message;
-  // The first words may take a moment, because the voice has to be loaded.
-  let timeout = setTimeout(() => controller.abort(), 15000);
+  // The first words may take a moment, because the voice has to be loaded. Then they can be read already.
+  const slow = setTimeout(() => voiceWords.waiting(message), 5000);
   try {
     for await (const piece of pieces(message, controller.signal)) {
-      clearTimeout(timeout);
+      clearTimeout(slow);
       if (requestId !== voiceSpeechRequestId) return;
       rest = piece.rest;
-      if (!piece.file) throw new Error('Natural voice unavailable.');
+      if (!piece.file) throw new Error('The voice could not be made.');
+      voiceWords.stop();
       if (voiceAudioUrl) URL.revokeObjectURL(voiceAudioUrl);
       voiceAudioUrl = URL.createObjectURL(piece.file);
       const audio = voiceAudio = new Audio(voiceAudioUrl);
       audio.playbackRate = voicePace;
       await new Promise((done, fail) => { audio.onended = done; audio.onerror = fail; audio.play().catch(fail); });
       if (requestId !== voiceSpeechRequestId) return;
-      timeout = setTimeout(() => controller.abort(), 15000);
     }
     finishVoicePlayback(requestId);
   } catch (error) {
     if (requestId !== voiceSpeechRequestId) return;
     voiceAudio = null;
-    playBrowserVoice(rest, requestId);
+    // Never another voice: the person chose this one.
+    voiceWords.show(rest, { pace: voicePace, again: () => speakVoice(rest), done: () => finishVoicePlayback(requestId) });
   } finally {
-    clearTimeout(timeout);
+    clearTimeout(slow);
     if (voiceSpeechController === controller) voiceSpeechController = null;
   }
 }
@@ -5887,7 +5860,7 @@ document.addEventListener('visibilitychange', () => {
   if (handTracking) stopHandTracking(false);
   if (voiceModeActive) stopVoiceMode();
   if (engineMotion) setMotion(false);
-  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  stopVoicePlayback();
 });
 
 upgrades = installUpgrades({
@@ -5895,15 +5868,11 @@ upgrades = installUpgrades({
   openPart: (id) => openPartView(id),
   busy: () => partDetailMode || projectAwaitingModel || pepperGhostEnabled || !$('#projectOverlay').classList.contains('hidden'),
   apart: () => explosionAmount, inPart: () => partDetailMode,
-  talking: () => !!(voiceAudio && !voiceAudio.paused) || !!(window.speechSynthesis?.speaking && !window.speechSynthesis.paused),
+  talking: () => voiceSpeaking && !voiceAudio?.paused && !voiceWords.paused,
   /** Pause or carry on. Returns true when the voice is now paused. */
   pauseSpeaking() {
     if (voiceAudio) { if (voiceAudio.paused) { voiceAudio.play().catch(() => {}); return false; } voiceAudio.pause(); return true; }
-    const speech = window.speechSynthesis;
-    if (!speech?.speaking) return false;
-    if (speech.paused) { speech.resume(); return false; }
-    speech.pause();
-    return true;
+    return voiceWords.on ? voiceWords.pause() : false;
   },
   setVoicePace(value) { voicePace = value; if (voiceAudio) voiceAudio.playbackRate = value; },
   components, geometryById, artistMoves, restArtistClips, info: () => projectInfo, selected: () => selectedId, xray: () => xrayEnabled,

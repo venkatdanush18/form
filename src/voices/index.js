@@ -1,5 +1,6 @@
 // FORM's own voices. They run on this computer, so every listener hears the same voice, with no account and no internet.
 import { sentences } from './sentences.js';
+export { titled } from './sentences.js';
 const KEY = 'form-voice';
 let known = { ready: false, voices: [] };
 let chosen = '';
@@ -8,18 +9,38 @@ try { chosen = localStorage.getItem(KEY) || ''; } catch (error) { /* the choice 
 export const voice = () => (known.voices.some((item) => item.id === chosen) ? chosen : known.voices[0]?.id || 'heart');
 export const ready = () => known.ready;
 
-/** One piece of speech as a WAV file. */
-export async function wav(text, signal) {
-  const response = await fetch('/api/speech', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice: voice() }), signal });
-  if (!response.ok) throw new Error('Natural voice unavailable.');
-  const file = await response.blob();
-  if (!file.size) throw new Error('Natural voice unavailable.');
-  return file;
+export const voiceName = () => known.voices.find((item) => item.id === voice())?.name || 'The voice';
+/** Why nothing can be heard, in words for a person. */
+export const whySilent = () => (known.ready ? `${voiceName()} could not speak just now, so here are the words.` : 'FORM\'s voices are not on this computer yet, so here are the words. Run setup again to add them (206 MB).');
+
+const PATIENCE = 60000, TRIES = 3; // a busy computer may need long for the first sentence
+const rest = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function read() { const answer = await fetch('/api/voices'); if (answer.ok) known = await answer.json(); }
+
+/** One piece of speech as a WAV file, always in the chosen voice. It is asked for again when that fails, and never replaced by another voice. */
+export async function wav(text, signal, pause = 1200) {
+  for (let turn = 1; ; turn += 1) {
+    const mine = new AbortController(), stop = () => mine.abort(), clock = setTimeout(stop, PATIENCE);
+    signal?.addEventListener('abort', stop);
+    try {
+      const response = await fetch('/api/speech', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice: voice() }), signal: mine.signal });
+      if (!response.ok) throw new Error('The voice could not be made.');
+      const file = await response.blob();
+      if (!file.size) throw new Error('The voice could not be made.');
+      return file;
+    } catch (error) {
+      if (signal?.aborted || turn >= TRIES) throw error;
+    } finally { clearTimeout(clock); signal?.removeEventListener('abort', stop); }
+    await rest(pause * turn);
+    if (signal?.aborted) throw new Error('Stopped.');
+  }
 }
 
 /** The text as one WAV file per piece, each made while the one before it plays. A piece that fails gives null. */
 export async function* pieces(text, signal) {
-  const list = known.ready ? sentences(text) : [text];
+  if (!known.ready) await read().catch(() => {}); // the voices may have been added since FORM was opened
+  if (!known.ready) { yield { file: null, text, rest: text }; return; }
+  const list = sentences(text);
   const make = (at) => (at < list.length ? wav(list[at], signal).catch(() => null) : null);
   let next = make(0);
   for (let at = 0; at < list.length; at++) {
@@ -29,6 +50,41 @@ export async function* pieces(text, signal) {
     if (!file) return;
   }
 }
+
+/** The words on screen while the voice is not there. It takes as long as reading them does, so a lesson can go on. */
+export class Captions {
+  constructor() { this.left = 0; }
+  get on() { return this.left > 0; }
+  get paused() { return this.on && !this.timer; }
+  draw(text, why, again) {
+    document.querySelector('.voice-words')?.remove();
+    this.box = make('<div class="voice-words" role="status"><p class="voice-words-why"></p><p class="voice-words-text"></p><button type="button">Try the voice again</button></div>');
+    this.box.querySelector('.voice-words-why').textContent = why;
+    this.box.querySelector('.voice-words-text').textContent = text;
+    const button = this.box.querySelector('button');
+    button.hidden = !again;
+    button.addEventListener('click', () => { this.stop(); again(); });
+    document.querySelector('#experience').append(this.box);
+  }
+  /** Said while the first sentence takes long. */
+  waiting(text) { this.draw(text, `${voiceName()} is getting ready…`); }
+  show(text, { again, done, pace = 1 }) {
+    this.stop();
+    this.draw(text, whySilent(), again);
+    this.done = done;
+    this.left = readingTime(text) / pace;
+    this.go();
+  }
+  go() { this.since = performance.now(); this.timer = setTimeout(() => { const { done } = this; this.stop(); done(); }, this.left); }
+  /** Pause or carry on. Returns true when it is now paused. */
+  pause() {
+    if (this.timer) { clearTimeout(this.timer); this.timer = 0; this.left = Math.max(1, this.left - (performance.now() - this.since)); return true; }
+    this.go();
+    return false;
+  }
+  stop() { clearTimeout(this.timer); this.timer = 0; this.left = 0; this.box?.remove(); this.box = null; }
+}
+export const readingTime = (text) => 2500 + text.split(/\s+/).filter(Boolean).length * 380;
 
 const make = (html) => { const holder = document.createElement('template'); holder.innerHTML = html.trim(); return holder.content.firstElementChild; };
 /** The switch in the menu. `say` reads one line aloud in the new voice. */
@@ -44,7 +100,7 @@ export async function installVoices({ before, say }) {
     say(`Hello, I am ${known.voices.find((item) => item.id === id).name}. I will explain things to you.`);
   };
   async function load() {
-    try { const answer = await fetch('/api/voices'); if (!answer.ok) return; known = await answer.json(); } catch (error) { return; }
+    try { await read(); } catch (error) { return; }
     list.replaceChildren(...known.voices.map((item) => {
       const button = make('<button type="button" role="radio"><b></b><small></small></button>');
       button.dataset.voice = item.id;
@@ -54,7 +110,7 @@ export async function installVoices({ before, say }) {
       return button;
     }));
     note.hidden = known.ready;
-    note.textContent = 'Run setup again to add these voices (206 MB). Until then, FORM uses the voice of your computer or browser.';
+    note.textContent = 'Run setup again to add these voices (206 MB). Until then, FORM shows the words instead.';
     box.hidden = !known.voices.length;
     show();
   }
