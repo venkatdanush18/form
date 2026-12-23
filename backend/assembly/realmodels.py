@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import difflib
 import base64
+import hashlib
 import json
 import math
 import re
@@ -52,11 +53,17 @@ SCANNED = re.compile(r"photogrammetr|photoscan|3d-?scan|realitycapture|metashape
 
 
 # "T-Rex Dinosaur Skull Relief" is one piece or a picture of a t rex, not the animal.
-PIECE = {"skull", "relief", "bust", "tooth", "claw", "footprint", "bone", "fossil", "emblem", "badge", "sign", "mask", "costume", "keychain", "keyring", "sticker", "poster", "stamp", "coin", "medal", "ornament", "holder", "stand", "case", "charger", "replica"}
+PIECE = {"skull", "head", "skeleton", "statue", "sculpture", "figurine", "relief", "bust", "tooth", "claw", "footprint", "bone", "fossil", "emblem", "badge", "sign", "mask", "costume", "keychain", "keyring", "sticker", "poster", "stamp", "coin", "medal", "ornament", "holder", "stand", "case", "charger", "replica"}
+
+
+IMAGE_OF = re.compile(r"\b(statues?|sculptures?|sculpted by|scul?ptor|figurines?|bas-relief|bronze by|skeleton|skulptur|escultura|statua|скульптура)\b", re.IGNORECASE)
 
 
 # Too general to stand in for a named object: a "device" is not a pacemaker.
 VAGUE = {"vehicle", "machine", "device", "equipment", "appliance", "transport", "tool", "object", "instrument", "structure", "implant", "system", "probe", "spacecraft", "product", "thing", "item", "facility", "building", "organ", "cooker", "vessel", "container", "unit", "apparatus", "gadget", "utensil", "cookware", "kitchenware", "article", "body", "case", "kit"}
+
+
+CHECKED = Path(__file__).with_name("checked")
 
 
 def ready() -> bool:
@@ -119,7 +126,7 @@ def _search(name: str, limit: int, fewest: int, most: int) -> list[dict]:
     query = words(name)
     if not query or not ready():
         return []
-    fields = "models.uid, models.shard, models.name, models.tags, models.lvis, models.license, models.author, models.url, models.faces, models.likes, models.animations, models.thumb, models.picked"
+    fields = "models.uid, models.shard, models.name, models.tags, models.lvis, models.license, models.author, models.url, models.faces, models.likes, models.animations, models.thumb, models.picked, substr(models.description, 1, 200) AS about"
     database = sqlite3.connect(f"{INDEX.as_uri()}?mode=ro", uri=True)
     database.row_factory = sqlite3.Row
     try:
@@ -135,6 +142,8 @@ def _search(name: str, limit: int, fewest: int, most: int) -> list[dict]:
         item["name"] = re.sub(r"\s*\(?\?{2,}\)?", "", item["name"]).strip() or name
     for item in unique:
         item["score"] = relevance(query, item["name"], item["tags"], item["lvis"]) + 0.32 * math.log1p(item["likes"]) + (0.5 if item["picked"] else 0) + min(0.8, item["faces"] / 150_000)
+    for item in unique:  # "Lion", with a text about its sculptor, is a statue
+        item["score"] -= 2 if IMAGE_OF.search(item["about"] or "") and not IMAGE_OF.search(name) else 0
     if sum(item["lvis"].split("_(")[0].replace("_", " ") == " ".join(map(singular, query)) for item in unique) >= 12:
         for item in unique:
             item["score"] -= 0 if item["lvis"] or len(words(item["name"])) == len(query) else 1.5
@@ -525,6 +534,23 @@ def name_parts(model: str, name: str, sheet: Path, count: int, stopped: Callable
         if text and 1 <= entry.get("part", 0) <= count and text.casefold() not in {"unknown", "part", name.casefold()}:
             names[entry["part"] - 1] = text[0].upper() + text[1:].lower()
     return names
+
+
+def checked_names(uid: str, count: int) -> list[str]:
+    """The names of all parts of a library model, written down by looking at each part. Empty when there are none that fit."""
+    try:
+        names = json.loads((CHECKED / f"{uid}.json").read_text(encoding="utf-8"))["names"]
+    except (OSError, ValueError, KeyError):
+        return []
+    return [str(label) for label in names] if len(names) == count else []
+
+
+def checked_mark(uid: str) -> str:
+    """Changes when the checked names change, so that an older build with guessed names is not reused."""
+    try:
+        return "-" + hashlib.sha256((CHECKED / f"{uid}.json").read_bytes()).hexdigest()[:8]
+    except OSError:
+        return ""
 
 
 def without_shared_prefix(labels: list[str]) -> list[str]:

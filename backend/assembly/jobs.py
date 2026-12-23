@@ -14,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import anatomy, blueprints, checker, gentle, kinds, layout, planner, realmodels
+from . import anatomy, blueprints, checker, gentle, kinds, layout, planner, realmodels, starters
 from .research import collect, format_length, stem, terms
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -76,9 +76,11 @@ def ready() -> tuple[bool, str]:
 
 def start(name: str, description: str, images: list[bytes], model: str, style: str = "schematic", choice: int = 0, pick: str = "") -> Job:
     """`style` is "real" for an artist-made model, or "schematic" for CAD parts with internals."""
+    if style == "real" and not (choice or pick):
+        pick = approved(name)
     request = [name.strip().casefold(), description.strip(), [hashlib.sha256(item).hexdigest() for item in images]]
     label = lambda *start: hashlib.sha256(json.dumps([*start, *request]).encode()).hexdigest()[:20]
-    digest = label(REVISION + anatomy.revision(name), model, style, choice, *([pick] if pick else []))
+    digest = label(REVISION + anatomy.revision(name), model, style, choice, *([pick + realmodels.checked_mark(pick)] if pick else []))
     with _JOBS_LOCK:
         job = JOBS.get(digest)
         if job and job.state in {"queued", "running", "done"} and not job.cancelled.is_set() and (job.state != "done" or (job.folder / "manifest.json").is_file()):
@@ -356,10 +358,12 @@ def _offer(job: Job, work: Path) -> dict:
     """The best matches with their pictures, for the person to tap the right one."""
     if anatomy.select(job.name) or not realmodels.ready():
         return {"skip": True, "options": []}
+    memory = remembered(job.name)
+    if ready_made := approved(job.name):
+        return {"skip": True, "pick": ready_made, "options": []}
     job.report(1, 4, "Searching 723,000 open 3D models")
     research = collect(job.name, job.description)
     found, closest = _find(job, work, *next(((document.title, document.text) for document in research.documents if document.url), ("", "")))
-    memory = remembered(job.name)
     found = _with_memory(found, memory)
     likeness = lambda item: -((item.get("looks") or {}).get("alike") or (item.get("looks") or {}).get("typed") or 0)
     shown = found[:6] or sorted({item["uid"]: item for item in job.near}.values(), key=likeness)[:4]
@@ -375,6 +379,12 @@ def _offer(job: Job, work: Path) -> dict:
         "sure": bool(found) and not closest and (found[0]["uid"] == memory.get("picked") or realmodels.certain(found[0])),
         "options": [{"uid": item["uid"], "name": item["name"][:80], "author": item["author"], "picture": picture(item), "wrong": item["uid"] in memory.get("wrong", [])} for item in shown],
     }
+
+
+def approved(name: str) -> str:
+    """The model a person approved for this name, unless the student chose another one or called it wrong."""
+    model, memory = starters.approved(name), remembered(name)
+    return model if model not in memory.get("wrong", []) and memory.get("picked", "") in ("", model) else ""
 
 
 def _with_memory(found: list[dict], memory: dict) -> list[dict]:
@@ -489,8 +499,11 @@ def build_real(job: Job, work: Path) -> dict | None:
         shared = found_parts["materials"].count(material) > max(3, 0.7 * len(labels)) or material.casefold() in whole
         if not labels[index] and material and not shared and not SURFACE.search(material):
             labels[index], origin[index] = material, "material"
+    checked = realmodels.checked_names(item["uid"], len(labels))
+    if checked:  # somebody looked at every part, so nothing is guessed, and what they could not tell stays without a name
+        labels, origin = checked, ["checked" if label else "" for label in checked]
     # The pieces of a scan are only where its file was cut, so they have no names to find.
-    pictures = [] if realmodels.is_scan(item) and len(set(found_parts["materials"])) <= 2 else [picture for picture in found_parts["pictures"] if not all(labels[index] for index in picture["parts"])]
+    pictures = [] if checked or realmodels.is_scan(item) and len(set(found_parts["materials"])) <= 2 else [picture for picture in found_parts["pictures"] if not all(labels[index] for index in picture["parts"])]
     deadline = time.monotonic() + NAMING_SECONDS
     with _PLAN_LOCK:
         for number, picture in enumerate(pictures):
@@ -560,7 +573,7 @@ def build_real(job: Job, work: Path) -> dict | None:
             role = f"FORM could not tell what this part is. {role}"
         measured = planner.describe_size(report[name]["measured_mm"])
         size_note = {"sourced": "scaled to a sourced overall size", "estimated": "scaled to an estimated overall size", "unknown": "real size not known"}[certainty]
-        naming = {"creator": "part name from the model's creator", "material": "named after the creator's material", "vision": "part name suggested by the local vision model, please check", "translated": "creator's part name, translated by the local AI, please check", "": "part not identified"}[origin[index]]
+        naming = {"checked": "part name checked by looking at the part", "creator": "part name from the model's creator", "material": "named after the creator's material", "vision": "part name suggested by the local vision model, please check", "translated": "creator's part name, translated by the local AI, please check", "": "part not identified"}[origin[index]]
         records.append({
             "id": f"part-{index}", "mesh_name": name, "system": match["system"] if match else "Parts", "parent": job.name, "summary": role, "role": role,
             "evidence": [f"“{entry['quote'][:300]}” ({entry['title']})" for entry in quotes], "anchor_local": [value / 1000 for value in report[name]["center_mm"]], "explode_vector": vectors[name],
@@ -568,7 +581,7 @@ def build_real(job: Job, work: Path) -> dict | None:
             "sound_key": "ambient", "sources": [source, *({"title": entry["title"], "url": entry["url"]} for entry in quotes[:1] if entry.get("url"))], "provenance": "artist model",
         })
     evidence = {
-        "kind": "artist-model", "total": len(names), "named_by_creator": origin.count("creator") + origin.count("material"), "named_by_model": origin.count("vision") + origin.count("translated"), "named_in_sources": sum(bool(part["evidence"]) for part in records),
+        "kind": "artist-model", "total": len(names), "named_by_creator": origin.count("creator") + origin.count("material"), "named_by_checking": origin.count("checked"), "named_by_model": origin.count("vision") + origin.count("translated"), "named_in_sources": sum(bool(part["evidence"]) for part in records),
         "sized_from_sources": len(names) if certainty == "sourced" else 0, "estimated": 0 if certainty == "sourced" else len(names), "overall": basis, "warnings": research.warnings,
         "closest": closest, "uid": item["uid"], "chosen_by_person": bool(job.pick) and remembered(job.name).get("picked") == job.pick, "interior": realmodels.has_interior(item), "title": item["name"], "author": item["author"], "license": license_name, "url": item["url"], "choice": (job.choice + step) % len(found), "choices": len(found), "split_by_body": found_parts["split_by_body"],
     }
