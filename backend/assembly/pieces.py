@@ -190,6 +190,8 @@ def place(choice: dict, parts: list[dict]) -> dict | None:
 
     centre, reach = np.array(home["pos"], float), np.array(home["size"]) / 2
     spot = centre.copy()
+    if kind == "slot":  # an opening shows as a dark line
+        choice = {**choice, "material": "rubber", "colour": "black"}
     where, spots = choice.get("where"), []
     if kind == "handlebar":
         where = "front"

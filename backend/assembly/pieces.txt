@@ -54,9 +54,10 @@ loop handle | handle, ear, c-handle, mug handle | h72 out | bent z | 12,70,40 | 
 arch handle | carrying handle, top handle, bail, bag handle | w62 | bent y | 80,40,10 | 0,0,50 3,56,50 22,96,50 50,100,50 78,96,50 97,56,50 100,0,50 t22
 pistol grip | gun grip, trigger grip, drill handle | l70 | lofted y | 24,80,34 | 0,90,76 14,92,92 48,82,78 86,100,92 100,96,86 r70
 straight grip | grip, hand grip, tool handle, haft | l100 | lofted y | 18,100,20 | 0,80,80 7,96,96 28,78,80 64,90,94 92,100,100 100,72,72 r80
-long handle | broom stick, push handle, lever, pan handle | l130 | turned y | 7,120,7 | 100,0 78,5 74,80 96,90 100,97 70,100
+long handle | broom stick, push handle, pan handle, long lever | l130 | turned y | 7,120,7 | 100,0 78,5 74,80 96,90 100,97 70,100
 push bar | u-handle, frame handle, trolley handle | w90 | bent y | 80,100,12 | 0,0,50 0,92,50 8,100,50 92,100,50 100,92,50 100,0,50 t14
 trigger | lever switch, brake lever | l22 out | bent z | 8,26,16 | 50,100,0 50,60,70 50,30,80 50,0,100 t44
+lever | push lever, lift lever, slide lever, control lever, lever arm, crank arm | l24 out | lofted z | 16,7,26 | 0,34,60 60,34,60 74,100,100 100,96,90 r60
 knob | button knob, dial, stopper, pommel | w22 | turned y | 24,24,24 | 50,0 42,25 88,52 100,74 86,92 40,100
 button | switch, key, push button | w12 | turned y | 14,6,14 | 100,0 100,60 82,100
 strap | belt, band handle, sling | l100 | bent y | 70,90,8 | 0,0,50 10,60,50 36,96,50 64,96,50 90,60,50 100,0,50 t26
@@ -74,6 +75,7 @@ tap | faucet, valve, spigot | w40 out | bent z | 14,40,50 | 50,40,0 50,60,40 50,
 smoke stack | chimney, exhaust pipe, funnel pipe | h60 up | turned y | 24,70,24 | 100,0 84,6 78,86 100,90 100,100 top
 
 ## Covers, screens and lamps
+slot | bread slot, card slot, coin slot, paper slot, opening, vent | l72 | lofted y | 80,2,12 | 0,100,100 100,98,90 r70
 lid | cover, cap lid, top | w102 | turned y | 100,20,100 | 100,0 100,16 84,46 50,80 14,100
 screw cap | cap, bottle cap, stopper cap | w104 | turned y | 40,24,40 | 96,0 100,8 100,88 90,100
 collar | neck ring, rim, band, clamp ring | w104 | turned y | 100,12,100 | 96,0 100,20 100,80 96,100

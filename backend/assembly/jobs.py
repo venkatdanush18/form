@@ -30,7 +30,8 @@ BLADES = re.compile(r"blade|rotor|propell|impeller", re.I)
 NAMING_SECONDS = 75  # part names are helpful, but never worth a stalled build
 TRIES = 3  # the first one, one with corrections, and a fresh one
 SEARCH_SECONDS = 40  # for trying other sides, sizes and colours of the chosen pieces
-GOOD = 0.0  # as likely to be this object as any other: good enough to stop correcting
+GOOD = 2.0  # clearly more like this object than like any other: good enough to stop correcting
+LIKE = 1.0  # an object put together here must look at least this much like its name, or FORM says that it doesn't
 MACHINE = re.compile(r"\b(?:engine|motor|pump|compressor|turbine|gearbox|transmission|generator|alternator|differential|clutch|turbocharger|actuator|cylinder head|crankshaft|robot arm|reactor|heat exchanger)s?\b", re.I)
 REVISION = "assembly-v28"
 KITS = "kits-3"  # raise it when the kits draw better, and saved parts diagrams are drawn again from their plans
@@ -431,6 +432,8 @@ def _check_likeness(job: Job, manifest: dict, work: Path) -> dict:
     """Say plainly when a parts diagram does not look like the real object."""
     job.report(3, 96, "Checking that it looks like the real object")
     about, found = manifest["object"], _look(job, work) or {}
+    if about["assembly"].get("concept") and found.get("margin", LIKE) < LIKE:  # its parts were moved to please this check, so ask more of it
+        found["recognisable"] = False
     about["assembly"]["recognisable"] = found.get("recognisable")
     if found.get("recognisable") is False:
         about["assembly"]["looks_like"] = found.get("others", [])[:3]
