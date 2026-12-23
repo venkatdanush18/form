@@ -92,7 +92,8 @@ async function handleRequest(incoming, response) {
       return;
     }
     const proxyTimeout = pathname === '/api/hunyuan3d/generate' ? 1860000 : pathname === '/api/build' || pathname === '/api/analyze' ? 240000 : pathname === '/api/ask' ? 150000 : 100000;
-    const proxy = httpRequest({ hostname: '127.0.0.1', port: backendPort, path: `${requestUrl.pathname}${requestUrl.search}`, method: incoming.method, headers: { ...incoming.headers, host: `127.0.0.1:${backendPort}` }, timeout: proxyTimeout }, (upstream) => {
+    // A new connection each time: the backend closes idle ones, and reusing one at that moment fails the request.
+    const proxy = httpRequest({ agent: false, hostname: '127.0.0.1', port: backendPort, path: `${requestUrl.pathname}${requestUrl.search}`, method: incoming.method, headers: { ...incoming.headers, host: `127.0.0.1:${backendPort}`, connection: 'close' }, timeout: proxyTimeout }, (upstream) => {
       response.writeHead(upstream.statusCode || 502, upstream.headers);
       upstream.pipe(response);
     });
