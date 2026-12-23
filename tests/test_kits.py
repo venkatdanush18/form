@@ -87,6 +87,9 @@ class Temples(unittest.TestCase):
         self.assertTrue(all(plan["sourced"][key] for key in ("height", "length", "width", "plinth", "steps")))
         self.assertAlmostEqual(plan["length"], 40, delta=4)
 
+    def test_sandstone_is_not_drawn_white(self):
+        self.assertEqual(self.plan({**FORM, "stone": "white"}, ARTICLE.replace("are pink sandstone", "of the temple and all of its halls are made of sandstone blocks"))["stone"], "yellow")
+
     def test_the_pieces_stand_on_each_other_and_reach_the_stated_height(self):
         plan = self.plan()
         parts = temple_kit.recipe("Example Temple", plan)["parts"]

@@ -57,7 +57,7 @@ def article(name: str, research: Research) -> str:
 
 # Halls that have a fixed place in northern temples, from the entrance to the sanctum. The number is how near they are to it.
 PLACED = [
-    (r"bhoga?[- ]?(?:mandapa?|mandira?)", "Bhoga mandapa", 0), (r"n[aā]ta?[- ]?(?:mandapa?|mandira?)", "Nata mandira", 1), (r"ardha[- ]?mandapa?", "Ardha mandapa", 1), (r"mukha[- ]?mandapa?", "Mukha mandapa", 1),
+    (r"bhoga?[- ]?(?:mandapa?|mandira?)", "Bhoga mandapa", 0), (r"n[aā]ta?[- ]?(?:mandapa?|mandira?)", "Nata mandira", 1), (r"ardha?[- ]?mandapa?", "Ardha mandapa", 1), (r"mukha[- ]?mandapa?", "Mukha mandapa", 1),
     (r"sabh[aā][- ]?mandapa?", "Sabha mandapa", 2), (r"mah[aā][- ]?mandapa?", "Maha mandapa", 4), (r"g[uū][dḍ]ha[- ]?mandapa?", "Gudha mandapa", 4), (r"(?:jaga(?:n)?mohana?|mukhashala)", "Jagamohana", 5), (r"antar[aā]la", "Antarala", 6),
 ]
 NAMED = re.compile(r"\b([A-Z][^\W\d_]{2,})[ -](?:[Mm]andapa?m?s?|[Hh]all)\b")
@@ -73,6 +73,8 @@ def named_halls(text: str) -> list[str]:
         listed = found if len(found) > max(1, len(listed)) else listed
     if listed:
         return [f"{name} mandapa" for name in listed[:5]]
+    if placed and re.search(r"(?<![\w-])mandapa\b(?=\s*(?:,|and\b|\())", text, re.I):
+        placed.append((3, "Mandapa"))
     return [label for _, label in sorted(placed)][:4]
 
 
@@ -111,22 +113,55 @@ def _number(value: object, low: float, high: float) -> float:
     return value if math.isfinite(value) and low <= value <= high else 0.0
 
 
-def _stated(value: float, text: str) -> bool:
-    """Whether the sources hold this length, in metres or in feet."""
-    if not value:
-        return False
-    for match in re.finditer(r"(\d[\d,]*(?:\.\d+)?)\s*-?\s*(m|metres?|meters?|ft|feet|foot)\b", text, re.I):
-        length = float(match.group(1).replace(",", "")) * (0.3048 if match.group(2)[0].casefold() == "f" else 1)
-        if abs(length - value) <= max(0.02 * value, 0.06):
-            return True
-    return False
+LENGTH = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*-?\s*(m|metres?|meters?|ft|feet|foot)\b", re.I)
+ABOUT = {"height": r"\b(?:tall|high|height|rises?|soars?)\b", "length": r"\b(?:long|length)\b", "width": r"\b(?:wide|width|breadth|broad)\b", "plinth": r"\b(?:plinth|platform|base|terrace|jagati)\b", "storey": r"\b(?:storeys?|stor(?:y|ies)|floors?)\b"}
+WHOLE = re.compile(r"\b(?:temple|tower|shikhara|spire|structure|deula|vimana|building|mandir)\b", re.I)
+OTHERS = re.compile(r"\b(?:wall|gate|gateway|idol|statue|lamp|flag|pillar|column|hall|roof|plinth|platform|hill|sea level|each floor|door)\b", re.I)
+
+
+def _lengths(text: str) -> list[float]:
+    return [float(number.replace(",", "")) * (0.3048 if unit[0].casefold() == "f" else 1) for number, unit in LENGTH.findall(text)]
+
+
+def _stated(kind: str, value: float, known: list[str]) -> bool:
+    """Whether a sentence about this kind of size holds this length, in metres or in feet."""
+    return any(abs(length - value) <= max(0.02 * value, 0.06) for fact in known if re.search(ABOUT[kind], fact, re.I) for length in _lengths(fact)) if value else False
+
+
+def _height_in(known: list[str]) -> float:
+    """The first height that a sentence gives for the temple or its tower, not for a wall or a statue."""
+    for fact in known:
+        for match in LENGTH.finditer(fact):
+            before, after = fact[:match.start()], fact[match.end():match.end() + 45]
+            subject = list(WHOLE.finditer(before[-90:] + " " + after))
+            if subject and not OTHERS.search(before[-60:]) and (re.match(r"[\s()\d.,a-z]{0,18}\b(?:tall|high|in height)\b", after, re.I) or re.search(r"\bheight (?:of|is)\s+(?:about |around |approximately )?$", before, re.I)):
+                return _lengths(match.group(0))[0]
+    return 0.0
+
+
+def _size_in(label: str, known: list[str]) -> float:
+    """The outside width that a sentence gives for one hall, or for the sanctum."""
+    word = re.escape(label.split()[0])
+    for fact in known:
+        opening = re.search(r"\bmeasur\w*", fact)
+        if opening and re.search(word, fact[:opening.start()], re.I) and re.search(r"[×x]|\bby\b", fact[opening.end():]):
+            part = fact[opening.end():]
+            if "outside" in part:
+                part = part[:part.index("outside")].split("inside")[-1]
+            sizes = _lengths(part)[:4]
+            if sizes:
+                return max(sizes)
+    return 0.0
 
 
 def fit(form: dict, known: list[str]) -> dict:
     """Keep what the sources say and make the rest fit together. `notes` lists what was changed."""
     text, notes = " ".join(known), []
     height = _number(form.get("height_m"), 4, 150)
+    if not _stated("height", height, known):
+        height = _number(_height_in(known), 4, 150) or height
     length, width = _number(form.get("length_m"), 5, 300), _number(form.get("width_m"), 4, 250)
+    stated = {"height": _stated("height", height, known), "length": _stated("length", length, known), "width": _stated("width", width, known)}
     if not height and not length:
         height = 30.0
         notes.append("No size was found, so a usual height of 30 m is used.")
@@ -138,14 +173,14 @@ def fit(form: dict, known: list[str]) -> dict:
     width = min(width or length * 0.6, length)
     if width < length * 0.35:
         width = length * 0.5
-    sourced = {key: _stated(value, text) for key, value in (("height", height), ("length", length), ("width", width))}
+    sourced = {key: stated[key] and abs(value - _number(form.get(f"{key}_m"), 0.1, 999)) < 0.01 or (key == "height" and stated[key]) for key, value in (("height", height), ("length", length), ("width", width))}
 
     plinth = _number(form.get("plinth_height_m"), 0.3, height * 0.3)
-    sourced["plinth"] = _stated(plinth, text)
+    sourced["plinth"] = _stated("plinth", plinth, known)
     plinth = plinth or min(height * 0.1, 3.0)
     floors = max(1, min(4, int(_number(form.get("sanctum_storeys"), 1, 9) or 1)))
     storey = _number(form.get("storey_height_m"), 2.4, height * 0.3)
-    sourced["storey"] = _stated(storey, text)
+    sourced["storey"] = _stated("storey", storey, known)
     storey = storey or max(2.8, min(6.0, height * 0.11))
     while floors > 1 and height - plinth - floors * storey < height * 0.42:
         floors -= 1
@@ -179,6 +214,10 @@ def fit(form: dict, known: list[str]) -> dict:
             front = [{**hall, "width_m": 0} for hall in front]
     front = front[:4] or [{"name": "Mandapa"}]
 
+    for hall in [*front, *sides]:
+        size = _size_in(str(hall.get("name") or "Hall"), known)
+        if size:
+            hall["width_m"], hall["sized"] = size, True
     # Widths grow towards the sanctum, and everything stands in one row behind the stairs.
     steps = int(_number(form.get("entrance_steps"), 3, 120))
     sourced["steps"] = bool(steps and re.search(rf"\b{steps}\s+(?:stone\s+)?(?:steps|stairs)", text, re.I))
@@ -189,11 +228,19 @@ def fit(form: dict, known: list[str]) -> dict:
     tower = height - plinth - floors * storey
     sanctum = max(min(tower / 1.05, width * 0.62, length * 0.42), 3.0)
     sanctum = max(tower / 2.1, min(sanctum, length * 0.30))
+    measured = _size_in("sanctum", [fact for fact in known if not re.search(r"mandapa|mohana", fact, re.I)])
+    if tower / 3.4 <= measured <= tower:
+        sanctum = measured
     given = sorted(_number(hall.get("width_m"), 2, width) or sanctum * 0.7 for hall in front)
     # One wide hall and three tiny ones is a guess gone wrong; sizes step up gently instead.
-    given = [max(value, given[-1] * (0.62 + 0.38 * index / max(1, len(given) - 1))) for index, value in enumerate(given)]
+    if all(hall.get("sized") for hall in front):
+        given = [hall["width_m"] for hall in front]  # every hall has its own size, so nothing is guessed
+        if not sourced["length"]:
+            length = (run + sum(given) + sanctum) / 0.95
+            width = max(width, max(*given, sanctum) * 1.25)
+    given = given if all(hall.get("sized") for hall in front) else [max(value, given[-1] * (0.62 + 0.38 * index / max(1, len(given) - 1))) for index, value in enumerate(given)]
     room = length - run - sanctum - length * 0.05
-    widths = [min(value * room / sum(given), sanctum * 1.12, width * 0.5) for value in given]
+    widths = [min(value * room / sum(given), sanctum * 1.12, max(width * 0.5, sanctum)) for value in given]
     row = run + sum(widths) + sanctum + length * 0.05
     placed, edge = [], -row / 2 + length * 0.025 + sanctum
     for index in reversed(range(len(front))):
@@ -214,6 +261,8 @@ def fit(form: dict, known: list[str]) -> dict:
             for sign, label in zip((1, -1), names):
                 wings.append({"name": label, "x": sign * (host["breadth"] / 2 + size / 2 + (width - host["breadth"] - 2 * size) * 0.2), "z": host["z"], "width": size, "breadth": size, "storeys": 1, "roof": size * 0.6})
     stone = form.get("stone") if form.get("stone") in STONES else "yellow"
+    if not re.search({"white": r"marble|white", "grey": r"granite|gr[ae]y|basalt|laterite|chlorite|khondalite"}.get(stone, stone), text, re.I):
+        stone = "yellow"  # a colour that no source supports is a guess, and buff sandstone is the usual stone of this style
     for colour, words in (("pink", r"pink"), ("red", r"red (?:sand)?stone"), ("white", r"marble"), ("yellow", r"(?:yellow|buff|golden|honey)[- ]?(?:coloured )?(?:sand)?stone")):
         if re.search(words, text, re.I):
             stone = colour
