@@ -104,6 +104,7 @@ GLB mesh extents are reported in source model units when a manifest does not pro
 ## Learn, share, and view in your space
 
 - **How it works** — press **How it works**, then **Play all**. FORM narrates the main steps, highlights the part that is acting, and moves it: wheels, shafts, gears, and blades turn, pistons slide, heaters glow, and hearts beat. The movement shows the idea. It is not a physics simulation, and speeds and gear ratios are illustrative.
+  - **Voices** — choose **Heart**, **Michael**, or **George** in the menu. They run on your computer, with no account and no internet. Setup downloads them once (206 MB).
   - **Three levels** — **Simple**, **School**, and **Expert** change how each step is explained. **Pause**, **Repeat**, and **Slower** control the voice, and the camera moves to the parts being explained.
   - **Any object** — the first time you open it, the local model writes a lesson for that object from the articles FORM read, which takes a minute or two. Each step shows the closest sentence FORM found. When there is none, the step says **Not sure**, so check it before relying on it.
   - **The heart** — a lesson written by hand and checked against the linked articles. Blue beads show blood that is low in oxygen and red beads show blood that is rich in it. They stop at each valve while it is closed. It is a teaching animation, not a simulation or medical advice.
@@ -195,6 +196,7 @@ python3 tools/validate_asset_contract.py object.glb object.manifest.json
 | Component | Use | License |
 | --- | --- | --- |
 | [Objaverse 1.0](https://huggingface.co/datasets/allenai/objaverse) | Realistic models | List ODC-By 1.0, each model CC BY, CC BY-SA, or CC0 |
+| [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) | FORM's voices | Apache-2.0 model, MIT code; it uses phonemizer and eSpeak NG, GPL-3.0-or-later |
 | [CLIP ViT-B/16](https://huggingface.co/Xenova/clip-vit-base-patch16) | Checks preview pictures | MIT |
 | [Poly Haven studio_small_09](https://polyhaven.com/a/studio_small_09) | Studio lighting | CC0 1.0 |
 | [build123d](https://github.com/gumyr/build123d) | CAD solids, STEP and GLB | Apache-2.0 |

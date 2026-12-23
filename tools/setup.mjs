@@ -29,6 +29,14 @@ const CLIP = {
     'tokenizer.json': '72ed5c96db5729294468543e4bc75fce14ca63f58e37300290189ba1c1e52b85',
   },
 };
+// FORM's voices: Kokoro (Apache-2.0).
+const VOICES = {
+  url: 'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0',
+  files: {
+    'kokoro-v1.0.fp16.onnx': 'c1610a859f3bdea01107e73e50100685af38fff88f5cd8e5c56df109ec880204',
+    'voices-v1.0.bin': 'bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d',
+  },
+};
 const OLLAMA = 'http://127.0.0.1:11434';
 const thirdParty = join(root, '.third_party');
 
@@ -44,7 +52,8 @@ const STEPS = [
   { id: 'cad', label: '3D part builder', required: true, ready: () => environmentReady(environments.cad), install: (say) => installEnvironment(environments.cad, say) },
   { id: 'anatomy', label: 'Human anatomy (BodyParts3D)', ready: () => existsSync(join(thirdParty, 'human-atlas', 'public', 'models', 'atlas.json')), install: installAnatomy },
   { id: 'textures', label: 'Surface textures (ambientCG)', ready: () => existsSync(join(thirdParty, 'textures', 'steel', 'color.jpg')), install: (say) => run(pythonIn(environments.cad.folder), [join(root, 'tools', 'fetch_textures.py'), join(thirdParty, 'textures')], say) },
-  { id: 'clip', label: 'Picture checker (CLIP)', ready: () => Object.keys(CLIP.files).every((name) => existsSync(clipFile(name))), install: installClip },
+  { id: 'clip', label: 'Picture checker (CLIP)', ready: () => Object.keys(CLIP.files).every((name) => existsSync(clipFile(name))), install: (say) => installFiles('clip', CLIP, say) },
+  { id: 'voices', label: 'Voices (Kokoro)', ready: () => Object.keys(VOICES.files).every((name) => existsSync(join(thirdParty, 'voices', name))), install: (say) => installFiles('voices', VOICES, say) },
   { id: 'objaverse', label: 'Search list of realistic models (Objaverse)', ready: () => existsSync(join(thirdParty, 'objaverse', 'index.sqlite')), install: (say) => run(pythonIn(environments.cad.folder), [join(root, 'tools', 'build_model_index.py'), join(thirdParty, 'objaverse', 'index.sqlite')], say) },
 ];
 if (flags.has('--models')) {
@@ -121,12 +130,13 @@ async function installAnatomy(say) {
 }
 
 function clipFile(name) { return join(thirdParty, 'clip', name.split('/').pop()); }
-async function installClip(say) {
-  mkdirSync(join(thirdParty, 'clip'), { recursive: true });
-  for (const [name, sum] of Object.entries(CLIP.files)) {
-    const target = clipFile(name);
+/** Downloads the listed files into one folder, and keeps only those that match their checksum. */
+async function installFiles(folder, { url, files }, say) {
+  mkdirSync(join(thirdParty, folder), { recursive: true });
+  for (const [name, sum] of Object.entries(files)) {
+    const target = join(thirdParty, folder, name.split('/').pop());
     if (existsSync(target)) continue;
-    await download(`${CLIP.url}/${name}`, `${target}.part`, say);
+    await download(`${url}/${name}`, `${target}.part`, say);
     if (createHash('sha256').update(readFileSync(`${target}.part`)).digest('hex') !== sum) {
       rmSync(`${target}.part`);
       throw new Error(`${name} did not match its checksum.`);
