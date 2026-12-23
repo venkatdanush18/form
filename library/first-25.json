@@ -179,11 +179,12 @@
   "shows": "A satellite with a large round dish antenna and solar panels, no named mission"
  },
  {
-  "id": "taj-mahal",
-  "name": "Taj Mahal",
+  "id": "ram-mandir",
+  "name": "Ram Mandir",
   "group": "Places",
   "kind": "place",
-  "model": "c8eb2e89098746898b94f0b556ecdefe"
+  "model": "859b0f4395eb415ca4437e7166d32fd3 (Sketchfab, not in Objaverse, waits for a download)",
+  "shows": "The temple in Ayodhya from outside: the tall tower at the back and a row of halls with stepped roofs. Compared with a photo from its preview picture. Plain colour, no textures"
  },
  {
   "id": "great-pyramid-of-giza",
