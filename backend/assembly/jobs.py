@@ -785,7 +785,7 @@ def _put_together(job: Job, research, work: Path) -> tuple[dict, int] | None:
     job.report(1, 14, "Choosing the pieces with the local model")
     facts, notes = planner.context_for_planner(research, 1800), _describe_photos(job)
     question = pieces.prompt(job.name, job.description, facts, notes and f"SEEN IN THE USER'S PHOTOS: {notes}")
-    answer, best, folder = pieces.ask(job.model, question, job.cancelled.is_set), None, work / "try"
+    answer, best, folder = pieces.meant(pieces.ask(job.model, question, job.cancelled.is_set), job.name), None, work / "try"
     folder.mkdir(exist_ok=True)
     for tries in range(1, TRIES + 1):
         plan = pieces.assemble(answer) if answer else None
@@ -816,7 +816,7 @@ def _put_together(job: Job, research, work: Path) -> tuple[dict, int] | None:
             answer = pieces.changed(answer, pieces.review(job.model, look, base64.b64encode(picture).decode(), job.cancelled.is_set))
         else:
             job.report(1, 48, "Starting again with other pieces")
-            answer = pieces.ask(job.model, question, job.cancelled.is_set, 0.8)
+            answer = pieces.meant(pieces.ask(job.model, question, job.cancelled.is_set, 0.8), job.name)
     shutil.rmtree(folder, ignore_errors=True)
     if job.cancelled.is_set():
         raise BuildStopped("The build was cancelled.")

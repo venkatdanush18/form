@@ -39,6 +39,7 @@ class Library(unittest.TestCase):
         self.assertEqual(pieces.fitting(choice("Control dial", "dome")), "round dial" if pieces.kind_of("Control dial") == "round dial" else "knob")
         self.assertEqual(pieces.fitting(choice("Handle", "lens", side="bottom")), "pistol grip")
         self.assertEqual(pieces.fitting(choice("Handle", "straight grip", side="bottom")), "straight grip")
+        self.assertEqual(pieces.fitting(choice("Handlebars", "bent arm", side="front")), "handlebar")
         self.assertEqual(pieces.fitting(choice("Zorble", "cone")), "cone")
 
 
@@ -151,6 +152,12 @@ class Sense(unittest.TestCase):
         self.assertGreater(plan["Front wheel"]["pos"][2], plan["Rear wheel"]["pos"][2])
         for name in ("Front wheel", "Rear wheel"):
             self.assertLess(plan[name]["pos"][1] - plan[name]["h"] / 2, plan["Body"]["pos"][1] - plan["Body"]["h"] / 2)
+
+    def test_the_name_of_the_object_says_which_frame_it_has(self):
+        answer = {"body": {"name": "Frame", "kind": "open frame"}}
+        self.assertEqual(pieces.meant(answer, "Tricycle")["body"]["kind"], "bike frame")
+        self.assertEqual(pieces.meant(answer, "Picture")["body"]["kind"], "open frame")
+        self.assertEqual(pieces.meant({}, "Tricycle"), {})
 
     def test_a_cord_leaves_at_the_back(self):
         plan = put("rounded box", choice("Power cord", "cable", side="bottom"))

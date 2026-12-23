@@ -69,7 +69,7 @@ def fitting(choice: dict) -> str:
     same = [kind for kind, piece in library().items() if any(re.search(rf"\b{re.escape(re.sub('s$', '', last))}s?\b", word) for word in piece["words"])]
     if chosen in same:
         return chosen
-    if "handle" in last or "grip" in last:  # which handle it is follows from where it sits
+    if re.search(r"(handle|grip)s?$", last):  # which handle it is follows from where it sits
         return {"bottom": "pistol grip", "top": "arch handle"}.get(str(choice.get("side")), "loop handle")
     return said
 
@@ -191,6 +191,8 @@ def place(choice: dict, parts: list[dict]) -> dict | None:
     centre, reach = np.array(home["pos"], float), np.array(home["size"]) / 2
     spot = centre.copy()
     where, spots = choice.get("where"), []
+    if kind == "handlebar":
+        where = "front"
     if kind in WHEELS:  # its name says which wheel it is, and it stands on the ground
         told = re.search(r"\b(front|rear|back)\b", str(choice.get("name", "")), re.I)
         where = {"front": "front", "rear": "back", "back": "back"}[told[1].lower()] if told else side if side in {"front", "back"} else where
@@ -277,6 +279,17 @@ def _in_order(choices: list) -> list:
             choices.insert(choices.index(foot), post)
             break
     return choices
+
+
+def meant(answer: dict, name: str) -> dict:
+    """The object's own name can say which piece its body is: the "Frame" of a "Tricycle" is a tricycle frame."""
+    body = answer.get("body") if isinstance(answer, dict) else None
+    if isinstance(body, dict):
+        said = f"{name} {body.get('name', '')}".casefold()
+        kind = next((kind for kind, piece in library().items() if any(" " in word and said.endswith(word) for word in [kind, *piece["words"]])), "")
+        if kind and not str(body.get("name", "")).casefold().endswith(kind):
+            return {**answer, "body": {**body, "kind": kind}}
+    return answer
 
 
 def assemble(answer: dict) -> dict | None:
