@@ -99,7 +99,7 @@ Press the camera button in the search bar, hold one thing in the frame, and take
 
 FORM can use up to six uploaded reference photos when planning parts, but Hunyuan3D reconstructs from the first image only. Use a clear, centered image with one visible object for a stronger shape. Generated concept images are not verified source photos.
 
-Imported GLBs stay on the device and are not uploaded. One-part files load normally; **Take apart** is disabled with an explanation because a single part cannot be separated.
+Imported GLBs stay on the device and are not uploaded. One-part files load normally; **Explode** is disabled with an explanation because a single part cannot be separated.
 
 ### Source-backed assemblies
 
@@ -115,7 +115,7 @@ GLB mesh extents are reported in source model units when a manifest does not pro
   - **Any object** — the first time you open it, the local model writes a lesson for that object from the articles FORM read, which takes a minute or two. Each step shows the closest sentence FORM found. When there is none, the step says **Not sure**, so check it before relying on it.
   - **The heart** — a lesson written by hand and checked against the linked articles. Blue beads show blood that is low in oxygen and red beads show blood that is rich in it. They stop at each valve while it is closed. It is a teaching animation, not a simulation or medical advice.
 - **Labels** — point at a part to see its name. Press **Labels** or `N` to show the names of up to six main parts beside the object. Names stay hidden during a quiz.
-- **Inside** — press **Inside** under **More** or `I` for a see-through or cut-open view. Slide **Depth** to move the cut and use **Turn cut** to change its direction.
+- **Inside** — press **Inside** or `I` for a see-through or cut-open view. Slide **Depth** to move the cut and use **Turn cut** to change its direction.
 - **Start learning** (inside **Learn**) — a short session that follows you. FORM explains an idea, asks about it, and picks what comes next from your answers: missed ideas come back soon, known ones wait, words get simpler after mistakes and deeper after success. A finished lesson by the local AI is read first, with its source or a warning, and is never tested. It works for any object with certain part names. Questions come only from hand-written lessons, article sentences and part names, never from the wording of the local AI. Your record stays in your browser.
 - **Learn** (or **L**) — a guided tour of the main parts, then a quiz that asks you to point at the right part or pick the right answer. Missed parts are listed at the end for review.
 - **More → Share and AR** — makes a link and QR code for phones and computers on the same Wi-Fi. Nothing is shared until you press the button. Only that one model is reachable, its address is unguessable, and **Stop sharing** or closing FORM ends it. **Save shareable file** makes one HTML file that opens in any modern browser without FORM.
@@ -133,7 +133,7 @@ Created and imported models are saved automatically to **Saved models** in this 
 
 ### Gesture guide
 
-Open **More** and click **Hands** to start local hand tracking. Choose **Full** for the camera behind the full-screen model or **Side** for a small camera picture-in-picture while the model stays on a dark canvas. The tracker is capped at 30 FPS and requests a 640 × 480 camera stream. A live cue highlights the gesture being recognized. Tracking stops when the page is hidden.
+Click **Hands** to start local hand tracking. Choose **Full** for the camera behind the full-screen model or **Side** for a small camera picture-in-picture while the model stays on a dark canvas. The tracker is capped at 30 FPS and requests a 640 × 480 camera stream. A live cue highlights the gesture being recognized. Tracking stops when the page is hidden.
 
 - Pinch and move one hand to rotate; point or open a hand over a part and pinch to inspect it.
 - Pinch with both hands to move and scale the view.
@@ -171,7 +171,7 @@ Human anatomy comes from BodyParts3D reference meshes, so its organs, bones, and
 
 ## Parts, Q&A, and exports
 
-Open **More** and use **Parts** to search the model inventory and focus a component. X-ray and explode views help inspect the assembly. In a part card, **Ask about this part** listens for a spoken question, sends its text and current study notes to the local Ollama model, shows source links, and reads the answer aloud with Gemini natural speech. If that service is unavailable, the app uses the best matching voice installed in the browser.
+Use **Parts** to search the model inventory and focus a component. X-ray and explode views help inspect the assembly. In a part card, **Ask about this part** listens for a spoken question, sends its text and current study notes to the local Ollama model, shows source links, and reads the answer aloud with Gemini natural speech. If that service is unavailable, the app uses the best matching voice installed in the browser.
 
 Open **More** for:
 
