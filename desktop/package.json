@@ -27,6 +27,7 @@
     "artifactName": "FORM-${version}-${os}-${arch}.${ext}",
     "directories": { "output": "dist" },
     "files": ["main.mjs", "preload.cjs", "setup.html"],
+    "electronLanguages": ["en", "en-US"],
     "extraResources": [{ "from": "staged", "to": "." }],
     "mac": {
       "target": ["dmg"],
