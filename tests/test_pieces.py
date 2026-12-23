@@ -1,6 +1,7 @@
 """New objects put together from drawn pieces. The model's choices are given here, so no model and no network."""
 import copy
 import json
+import re
 import subprocess
 import tempfile
 import unittest
@@ -11,7 +12,8 @@ import numpy as np
 
 from backend.assembly import jobs, layout, looks, pieces, planner
 
-DRILL = json.loads(pieces.EXAMPLE[pieces.EXAMPLE.index("{"):])
+SHOWN = [json.JSONDecoder().raw_decode(pieces.EXAMPLES, at)[0] for at in (found.start() for found in re.finditer(r'^{"summary', pieces.EXAMPLES, re.M))]
+DRILL = SHOWN[0]
 
 
 def choice(name, kind, on="Body", side="top", where="middle", size="normal", count=1):
@@ -106,14 +108,14 @@ class Correcting(unittest.TestCase):
             picture.write_bytes(b"jpg")
             return next(looks_like)
         answers = iter({"changes": [{"do": "change", **choice("Grip", "straight grip", "Motor housing", "bottom", size=size)}]} for size in ("tiny", "small", "large", "huge"))
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(pieces, "ask", return_value=copy.deepcopy(DRILL)), mock.patch.object(pieces, "review", side_effect=lambda *_: next(answers)), mock.patch.object(jobs, "_run_builder"), mock.patch.object(jobs, "_look", side_effect=look):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(pieces, "ask", side_effect=lambda *_: copy.deepcopy(DRILL)), mock.patch.object(jobs, "_refined", side_effect=lambda job, answer, *_: answer), mock.patch.object(pieces, "review", side_effect=lambda *_: next(answers)), mock.patch.object(jobs, "_run_builder"), mock.patch.object(jobs, "_look", side_effect=look):
             return jobs._put_together(jobs.Job("t", "drill", "", [], "m"), jobs_research(), Path(folder))
 
     def test_it_stops_when_the_shape_is_good(self):
         self.assertEqual(self.rounds([3.0])[1], 1)
 
     def test_it_gives_up_after_a_few_rounds_and_keeps_the_best(self):
-        plan, tries = self.rounds([-6, -3, -5, -7])
+        plan, tries = self.rounds([-6, -3, -5])
         self.assertEqual(tries, jobs.TRIES)
         grip = next(part for part in plan["parts"] if part["name"] == "Grip")
         usual = next(part for part in pieces.assemble(DRILL)["parts"] if part["name"] == "Grip")
@@ -123,6 +125,36 @@ class Correcting(unittest.TestCase):
 def jobs_research():
     from backend.assembly.research import Research
     return Research([], [], [])
+
+
+class Sense(unittest.TestCase):
+    """Rules that put right what a small model says wrongly, for any object."""
+
+    def test_many_blades_make_one_rotor(self):
+        plan = put("round housing", choice("Fan blades", "flat blade", side="front", count=4), stands="lies pointing to the front")
+        rotors = [part for part in plan.values() if part["shape"] == "blades"]
+        self.assertEqual([part["detail"] for part in rotors], [4])
+
+    def test_a_pole_stands_between_the_object_and_its_foot(self):
+        for side in ("top", "bottom"):
+            plan = put("round housing", choice("Base", "flat base", side="bottom"), choice("Pole", "pole", on="Base", side=side))
+            self.assertGreater(plan["Body"]["pos"][1], plan["Pole"]["pos"][1])
+            self.assertGreater(plan["Pole"]["pos"][1], plan["Base"]["pos"][1])
+
+    def test_a_foot_never_sits_on_top_and_a_seat_never_below(self):
+        plan = put("rounded box", choice("Base", "flat base", side="front"), choice("Seat", "seat", side="bottom"))
+        self.assertLess(plan["Base"]["pos"][1], plan["Body"]["pos"][1])
+        self.assertGreater(plan["Seat"]["pos"][1], plan["Body"]["pos"][1])
+
+    def test_wheels_reach_the_ground_at_the_end_their_name_says(self):
+        plan = put("rounded box", choice("Front wheel", "wheel", side="front"), choice("Rear wheel", "wheel", side="top"), size=(200, 200, 600))
+        self.assertGreater(plan["Front wheel"]["pos"][2], plan["Rear wheel"]["pos"][2])
+        for name in ("Front wheel", "Rear wheel"):
+            self.assertLess(plan[name]["pos"][1] - plan[name]["h"] / 2, plan["Body"]["pos"][1] - plan["Body"]["h"] / 2)
+
+    def test_a_cord_leaves_at_the_back(self):
+        plan = put("rounded box", choice("Power cord", "cable", side="bottom"))
+        self.assertLess(plan["Power cord"]["pos"][2], plan["Body"]["pos"][2])
 
 
 @unittest.skipUnless(jobs.CAD_PYTHON.is_file(), "the building tools are not installed")
@@ -142,6 +174,20 @@ class Built(unittest.TestCase):
             code = "import sys; sys.path.insert(0, 'tools'); from pathlib import Path; from likeness_check import loose; print(loose(Path(sys.argv[1])))"
             found = subprocess.run([str(jobs.CAD_PYTHON), "-c", code, str(Path(folder) / "model.glb")], capture_output=True, text=True, cwd=jobs.ROOT)
             self.assertEqual(found.stdout.strip(), "[]", found.stderr[-500:])
+
+    def test_the_search_only_makes_changes_that_still_fit_together(self):
+        code = """import sys, json; sys.path[:0] = ['tools', '.']
+import shape_search as search
+answer = json.loads(sys.argv[1])
+scenes = [search.scene(answer, 'drill')]
+for index in [None, *range(len(answer['parts']))]:
+    ways = [search.body_kinds(answer), search.body_colours(answer), search.body_sizes(answer)] if index is None else [way(answer, index) for way in (search.part_places, search.part_kinds, search.part_sizes)]
+    scenes += [search.scene(other, 'drill') for way in ways for other in way]
+print(len(scenes), all(made is not None and len(made[0]) == len(made[1]) > 100 for made in scenes))"""
+        found = subprocess.run([str(jobs.CAD_PYTHON), "-c", code, json.dumps(DRILL)], capture_output=True, text=True, cwd=jobs.ROOT, timeout=170)
+        count, sound = (found.stdout.split() or ["0", found.stderr[-500:]])[:2]
+        self.assertGreater(int(count), 10, sound)
+        self.assertEqual(sound, "True")
 
 
 if __name__ == "__main__":

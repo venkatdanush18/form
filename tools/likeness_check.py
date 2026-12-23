@@ -41,12 +41,16 @@ def draw(path: Path, tile: int = 336) -> list[Image.Image]:
             colour = np.clip(surface.get("baseColorFactor", [0.8, 0.8, 0.8, 1])[:3], 0, 1) ** (1 / 2.2)
         corners.append(triangles)
         colours.append(np.tile(colour, (len(triangles), 1)))
-    triangles, colours = np.concatenate(corners), np.concatenate(colours)
+    return picture_of(np.concatenate(corners), np.concatenate(colours), tile)
+
+
+def picture_of(triangles: np.ndarray, colours: np.ndarray, tile: int = 336, dots: int = 900_000) -> list[Image.Image]:
+    """The object as a cloud of shaded dots, from the front left, the front and the right."""
     middle = (triangles.reshape(-1, 3).min(0) + triangles.reshape(-1, 3).max(0)) / 2
     normal = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
     area = np.linalg.norm(normal, axis=1)
     rng = np.random.default_rng(7)
-    pick = rng.choice(len(triangles), 900_000, p=area / area.sum())
+    pick = rng.choice(len(triangles), dots, p=area / area.sum())
     a, b = rng.random((2, len(pick)))
     flip = a + b > 1
     a[flip], b[flip] = 1 - a[flip], 1 - b[flip]

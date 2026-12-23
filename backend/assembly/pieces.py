@@ -22,6 +22,13 @@ FILE = Path(__file__).with_name("pieces.txt")
 SIDES = {"top": (1, 1), "bottom": (1, -1), "front": (2, 1), "back": (2, -1), "right": (0, 1), "left": (0, -1)}  # axis and direction
 SIZES = {"tiny": 0.35, "small": 0.65, "normal": 1.0, "large": 1.45, "huge": 2.1}
 SINK = 0.05  # how far a piece enters the part it sits on, as a share of its own reach
+WHEELS = {"wheel", "small wheel"}
+UNDER = {"round base", "flat base", "star base", "tripod", "straight leg", "curved leg", "rocker", "foot", "wheel", "small wheel"}
+OVER = {"lid", "roof", "umbrella", "seat", "handlebar", "tabletop"}
+FEET, POSTS = {"round base", "flat base", "star base", "tripod"}, {"pole", "thick post", "straight leg", "long handle"}
+LONG = {"streamlined body", "car body", "boat hull", "mouse shape", "bike frame"}  # drawn from back to front
+BROAD = {"Bodies", "Stands and frames", "To sit, lie or wear", "Turning and rolling", "Shades and guards"}
+SEAMED = {"barrel tube", "box housing", "flat case", "wedge housing", "round housing", "mouse shape", "streamlined body", "egg"}  # housings are made of two halves
 GROUND = {"wheel", "small wheel", "straight leg", "curved leg", "foot"}  # copies of these go to the lower corners
 
 
@@ -60,7 +67,7 @@ def fitting(choice: dict) -> str:
         return chosen if chosen in library() else said
     last = max((match.end(), len(match[0]), match[0].casefold()) for pattern, _ in _words() for match in pattern.finditer(name))[2]
     same = [kind for kind, piece in library().items() if any(re.search(rf"\b{re.escape(re.sub('s$', '', last))}s?\b", word) for word in piece["words"])]
-    if chosen in same or library()[chosen]["group"] == library()[said]["group"] and said != "loop handle":
+    if chosen in same:
         return chosen
     if "handle" in last or "grip" in last:  # which handle it is follows from where it sits
         return {"bottom": "pistol grip", "top": "arch handle"}.get(str(choice.get("side")), "loop handle")
@@ -147,7 +154,15 @@ def place(choice: dict, parts: list[dict]) -> dict | None:
     piece, by_name = known[kind], {part["name"].casefold(): part for part in parts}
     home = by_name.get(str(choice.get("on", "")).strip().casefold()) or parts[0]
     side = choice.get("side") if choice.get("side") in {*SIDES, "inside", "around", "corners"} else "top"
+    if kind in UNDER and side not in {"bottom", "corners", "both sides", "left", "right"} and not (kind in WHEELS and side in {"front", "back"}):
+        side = "bottom"  # nothing stands on a foot that is on top of it
+    elif kind == "cable" and side == "bottom":  # a cord leaves at the back, the object stands on its foot
+        side = "back"
+    elif kind in OVER and side != "inside":
+        side = "top"
     count = max(1, min(int(choice.get("count") or 1), 12))
+    if piece.get("shape") == "blades" and count > 1:  # one rotor with that many blades
+        piece, count = {**piece, "detail": count}, 1
     corners = side == "corners" or (count == 4 and kind in GROUND)
     axis, sign = (1, -1) if corners else SIDES.get(side, (1, 1))
     if side == "around":
@@ -165,6 +180,9 @@ def place(choice: dict, parts: list[dict]) -> dict | None:
     else:
         flat = [value for index, value in enumerate(mouth) if index != axis]
         across = [value for index, value in enumerate(part["size"]) if index != axis]
+        if piece["group"] in BROAD and max(flat) < 0.25 * max(home["size"]):
+            # A foot, a seat or a shade on a thin pole is as wide as the object needs, not as the pole.
+            flat = [max(value, 0.3 * max(home["size"]), 0.75 * min(parts[0]["size"][0], parts[0]["size"][2])) for value in flat]
         factor = share * (min(a / b for a, b in zip(flat, across)))
     if side == "inside":
         factor = min(factor, 0.86 * min(room / need for room, need in zip(home["size"], part["size"])))
@@ -173,14 +191,19 @@ def place(choice: dict, parts: list[dict]) -> dict | None:
     centre, reach = np.array(home["pos"], float), np.array(home["size"]) / 2
     spot = centre.copy()
     where, spots = choice.get("where"), []
+    if kind in WHEELS:  # its name says which wheel it is, and it stands on the ground
+        told = re.search(r"\b(front|rear|back)\b", str(choice.get("name", "")), re.I)
+        where = {"front": "front", "rear": "back", "back": "back"}[told[1].lower()] if told else side if side in {"front", "back"} else where
     if side != "inside":
         drawn = home.get("drawing") or {}
         hole = drawn.get("open") in {"both", "top" if sign > 0 else "bottom"} and "xyz".index(home["axis"]) == axis and part.get("shape") and size[axis] > max(mouth[index] for index in range(3) if index != axis) * 0.5
         spot[axis] += sign * (reach[axis] * (0.4 if hole and max(size[index] / mouth[index] for index in range(3) if index != axis) < 0.8 else 1) + size[axis] / 2 * (1 - 2 * SINK))
-        if piece["stays"] == "roll" and axis == 0:
+        if piece["stays"] == "roll" and (axis == 0 or kind in WHEELS):
             spot[1] = home["pos"][1] - reach[1] + size[1] * 0.12
+        if kind in WHEELS and axis != 0:
+            spot[2] = centre[2]
     shift = {"high": (1, 1), "low": (1, -1), "front": (2, 1), "back": (2, -1), "left": (0, -1), "right": (0, 1)}.get(where)
-    if shift and shift[0] != axis and not (piece["stays"] == "roll" and shift[0] == 1):
+    if shift and (shift[0] != axis or kind in WHEELS) and not (piece["stays"] == "roll" and shift[0] == 1):
         spot[shift[0]] = centre[shift[0]] + shift[1] * max(0.0, reach[shift[0]] - size[shift[0]] / 2 - reach[shift[0]] * 0.06)
     if corners:
         out = [max(0.0, reach[index] * (1.0 if piece["stays"] == "roll" and index == 0 else 0.94) - size[index] / 2) for index in (0, 2)]
@@ -216,6 +239,9 @@ def _body(choice: dict) -> dict:
         lies = (longest, 1)
     part = turned(piece, _turn(*lies, "root") if piece["stays"] == "root" or piece["size"][1] > 1.6 * max(piece["size"][0], piece["size"][2]) else np.eye(3, dtype=int))
     wanted = [max(1.0, float(value)) for value in (choice.get("size_mm") or part["size"])]
+    if choice.get("kind") in LONG and wanted[2] < max(wanted[:2]):
+        rest = sorted(wanted)
+        wanted = [rest[0], rest[1], rest[2]]
     # The model knows the real size, and the piece knows its proportions, so neither may pull the other far off.
     scale = max(wanted) / max(part["size"])
     size = [own * scale * min(2.4, max(0.42, want / (own * scale))) for own, want in zip(part["size"], wanted)]
@@ -224,7 +250,8 @@ def _body(choice: dict) -> dict:
         even = float(np.mean([size[index] for index in across]))
         size = [even if index in across else value for index, value in enumerate(size)]
     return {"name": str(choice.get("name") or "Main body").strip()[:48], "system": "Body", "role": str(choice.get("role", "")).strip(), "kind": "", "shape": part["shape"], "axis": part["axis"], "size": size, "pos": [0.0, size[1] / 2, 0.0],
-            "material": choice.get("material", "plastic"), "colour": choice.get("colour", "natural"), "detail": part.get("detail", 0), "count": 1, "pattern": "single", "drawing": part.get("drawing"), "inside": False, "home": "", "mount": ""}
+            "material": choice.get("material", "plastic"), "colour": choice.get("colour", "natural"), "detail": part.get("detail", 0), "count": 1, "pattern": "single", "drawing": part.get("drawing"), "inside": False, "home": "", "mount": "",
+            "seam": ("x" if lies != (1, 1) or piece["stays"] != "root" and max(size) == size[2] else "y") if choice.get("kind") in SEAMED and choice.get("material") in {"plastic", "painted-metal"} else ""}
 
 
 def _each(choice: dict) -> list[dict]:
@@ -238,14 +265,28 @@ def _each(choice: dict) -> list[dict]:
     return [choice]
 
 
+def _in_order(choices: list) -> list:
+    """A pole goes under the object and its foot under the pole, also when the model said it the other way round."""
+    choices = [dict(choice) for choice in choices if isinstance(choice, dict)]
+    for post in choices:
+        foot = next((other for other in choices if str(other.get("name", "")).casefold() == str(post.get("on", "")).casefold()), None)
+        if foot and post is not foot and fitting(post) in POSTS and fitting(foot) in FEET and post.get("side") in {"top", "bottom"}:
+            post["on"], foot["on"] = foot.get("on"), post.get("name")
+            post["side"] = foot["side"] = "bottom"
+            choices.remove(post)
+            choices.insert(choices.index(foot), post)
+            break
+    return choices
+
+
 def assemble(answer: dict) -> dict | None:
     """The plan of an object, in the form of a ready template, from what the model chose."""
     try:
         parts = [_body(answer["body"])]
     except (KeyError, TypeError, ValueError):
         return None
-    for given in answer.get("parts", []):
-        if not isinstance(given, dict) or not str(given.get("name", "")).strip():
+    for given in _in_order(answer.get("parts", [])):
+        if not str(given.get("name", "")).strip():
             continue
         for choice in _each(given):
             try:
@@ -260,7 +301,7 @@ def assemble(answer: dict) -> dict | None:
         (w, h, d), drawn = part["size"], part["drawing"]
         if part["name"] in holes and drawn and drawn.get("open", "closed") == "closed" and drawn["make"] in {"turned", "lofted"}:
             drawn = {**drawn, "open": "shell"}  # something sits in it, so it is hollow
-        entry = {key: part[key] for key in ("name", "system", "role", "shape", "axis", "pos", "material", "colour", "detail", "count", "pattern", "ring", "spots", "mount", "home") if key in part}
+        entry = {key: part[key] for key in ("name", "system", "role", "shape", "axis", "pos", "material", "colour", "detail", "count", "pattern", "ring", "spots", "mount", "home", "seam") if key in part}
         plan.append({**entry, "w": w, "h": h, "d": d, "place": "at", "target": "", **({"drawing": drawn} if drawn else {})})
     low = min(spot[1] - part["h"] / 2 for part in plan for spot in part.get("spots", [part["pos"]]))
     for part in plan:
@@ -325,18 +366,33 @@ on = the exact name of the body or of an earlier part. side = the side of that p
 where = where on that side. size = against what is usual for this piece. count = how many of them, side by side.
 A stand goes at the bottom: the pole on the bottom of the body, and the base on the bottom of the pole.
 colour = its usual colour. natural = bare metal, wood or clear glass."""
-EXAMPLE = """EXAMPLE, an electric drill. It shows the method only.
+EXAMPLES = """EXAMPLES, to show the method. Never copy their parts or sizes.
+AN ELECTRIC DRILL
 {"summary":"A hand tool that turns a bit to make holes.","looks":"A short thick barrel points to the front. A pistol grip hangs from its back half with a battery under it. The chuck and the bit stick out at the front.","body":{"name":"Motor housing","role":"Holds the motor.","kind":"barrel tube","stands":"lies pointing to the front","size_mm":[70,75,170],"material":"plastic","colour":"yellow"},"parts":[
 {"name":"Grip","role":"Fits the hand.","kind":"pistol grip","on":"Motor housing","side":"bottom","where":"back","size":"normal","count":1,"material":"rubber","colour":"black"},
 {"name":"Battery pack","role":"Stores the energy.","kind":"box housing","on":"Grip","side":"bottom","where":"middle","size":"huge","count":1,"material":"plastic","colour":"black"},
 {"name":"Trigger","role":"Sets the speed.","kind":"trigger","on":"Grip","side":"front","where":"high","size":"normal","count":1,"material":"plastic","colour":"red"},
 {"name":"Chuck","role":"Grips the bit.","kind":"nozzle","on":"Motor housing","side":"front","where":"middle","size":"small","count":1,"material":"dark-metal","colour":"natural"},
 {"name":"Bit","role":"Cuts the hole.","kind":"drill bit","on":"Chuck","side":"front","where":"middle","size":"normal","count":1,"material":"steel","colour":"natural"},
-{"name":"Motor","role":"Turns the chuck.","kind":"motor","on":"Motor housing","side":"inside","where":"middle","size":"normal","count":1,"material":"copper","colour":"natural"}]}"""
+{"name":"Motor","role":"Turns the chuck.","kind":"motor","on":"Motor housing","side":"inside","where":"middle","size":"normal","count":1,"material":"copper","colour":"natural"}]}
+AN OFFICE CHAIR
+{"summary":"A chair that turns, rolls and changes height.","looks":"A flat padded seat with a tall back behind it and an armrest on each side. One pole under the seat stands on a base with five arms and small wheels.","body":{"name":"Seat","role":"Carries the person.","kind":"seat","stands":"stands upright","size_mm":[500,90,480],"material":"fabric","colour":"black"},"parts":[
+{"name":"Backrest","role":"Supports the back.","kind":"backrest","on":"Seat","side":"top","where":"back","size":"normal","count":1,"material":"fabric","colour":"black"},
+{"name":"Armrests","role":"Carry the arms.","kind":"armrest","on":"Seat","side":"both sides","where":"middle","size":"normal","count":1,"material":"plastic","colour":"black"},
+{"name":"Gas lift","role":"Changes the height.","kind":"thick post","on":"Seat","side":"bottom","where":"middle","size":"normal","count":1,"material":"steel","colour":"natural"},
+{"name":"Star base","role":"Keeps the chair from tipping.","kind":"star base","on":"Gas lift","side":"bottom","where":"middle","size":"normal","count":1,"material":"plastic","colour":"black"}]}
+AN ELECTRIC KETTLE
+{"summary":"A jug that boils water and switches itself off.","looks":"A tall round jug that is a little wider at the bottom. A short spout is high on the front, a big handle runs down the back, a lid with a knob is on top, and it stands on a flat round base.","body":{"name":"Jug","role":"Holds the water.","kind":"straight can","stands":"stands upright","size_mm":[160,200,160],"material":"steel","colour":"natural"},"parts":[
+{"name":"Lid","role":"Keeps the steam in.","kind":"lid","on":"Jug","side":"top","where":"middle","size":"normal","count":1,"material":"plastic","colour":"black"},
+{"name":"Lid knob","role":"Lifts the lid.","kind":"knob","on":"Lid","side":"top","where":"middle","size":"normal","count":1,"material":"plastic","colour":"black"},
+{"name":"Spout","role":"Pours the water.","kind":"curved spout","on":"Jug","side":"front","where":"high","size":"small","count":1,"material":"steel","colour":"natural"},
+{"name":"Handle","role":"Stays cool in the hand.","kind":"loop handle","on":"Jug","side":"back","where":"middle","size":"normal","count":1,"material":"plastic","colour":"black"},
+{"name":"Power base","role":"Brings the current.","kind":"round base","on":"Jug","side":"bottom","where":"middle","size":"large","count":1,"material":"plastic","colour":"black"},
+{"name":"Heating element","role":"Heats the water.","kind":"heating coil","on":"Jug","side":"inside","where":"low","size":"normal","count":1,"material":"steel","colour":"natural"}]}"""
 
 
 def prompt(name: str, description: str = "", facts: str = "", notes: str = "") -> str:
-    return "\n\n".join(filter(None, [RULES, _listed(), EXAMPLE, facts and f"REFERENCE TEXT\n{facts}", f"OBJECT: {name}", description and f"REQUEST: {description}", notes]))
+    return "\n\n".join(filter(None, [RULES, _listed(), EXAMPLES, facts and f"REFERENCE TEXT\n{facts}", f"OBJECT: {name}", description and f"REQUEST: {description}", notes]))
 
 
 CHANGES = {"change": "give it another piece, side, place or size", "add": "a part that is missing", "remove": "it does not belong there"}
@@ -387,10 +443,10 @@ def changed(answer: dict, found: dict) -> dict:
     return result
 
 
-def ask(model: str, text: str, stopped: Callable[[], bool] = lambda: False) -> dict:
-    """What the model chose. An answer that was cut short still gives its finished parts."""
+def ask(model: str, text: str, stopped: Callable[[], bool] = lambda: False, freedom: float = 0.2) -> dict:
+    """What the model chose. More freedom gives another answer. One that was cut short still gives its finished parts."""
     payload = {
-        "model": model, "think": False, "format": schema(), "options": {"temperature": 0.2, "num_predict": 1500, "num_ctx": 8192, "repeat_penalty": 1.0},
+        "model": model, "think": False, "format": schema(), "options": {"temperature": freedom, "num_predict": 1500, "num_ctx": 8192, "repeat_penalty": 1.0},
         "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
     }
     answer = gentle.reply(payload, 420, stopped)

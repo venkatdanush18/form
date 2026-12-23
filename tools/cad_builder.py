@@ -621,6 +621,14 @@ def solid_of(part: dict, make):
     return shape
 
 
+def seamed(shape, part: dict):
+    """The fine line where the two halves of a housing meet."""
+    across, size = "xyz".index(part["seam"]), part["size"]
+    slab = [value * 1.1 for value in size]
+    slab[across] = max(size) * 0.005
+    return shape - ((shape - shrunk(shape, 0.982)) & Box(*slab))
+
+
 def build_part(part: dict):
     notes, shape = [], None
     if part.get("drawing"):
@@ -634,6 +642,12 @@ def build_part(part: dict):
     except Exception as error:
         notes.append(f"Detailed {part['shape']} failed ({type(error).__name__}); a plain block of the same size is used.")
         shape = Box(*part["size"])
+    if part.get("seam"):
+        try:
+            line = seamed(shape, part)
+            shape = line if line.volume > shape.volume * 0.9 else shape
+        except Exception:
+            pass  # only a detail
     for cut in part.get("cuts", []):
         try:
             along = "xyz".index(cut["axis"])

@@ -29,31 +29,33 @@ boat hull | hull, boat | l90 up | lofted z | 44,28,130 | 0,70,94 20,92,98 50,100
 mouse shape | palm body, computer mouse, iron body, shoe | l80 up | lofted z | 60,36,100 | 0,46,30 12,82,74 40,100,100 75,88,62 94,62,34 100,36,22 r70
 
 ## Stands and frames
+bike frame | bicycle frame, tricycle frame, scooter frame, motorcycle frame, cycle frame | l90 up | bikeframe z | 8,60,100 |
 tabletop | board, deck, platform, shelf, seat board | w110 up | lofted y | 120,5,80 | 0,100,100 100,100,100 r14 sharp
 upright panel | screen body, sign, wall, backboard, sheet | w90 up | lofted y | 110,70,6 | 0,100,100 100,100,100 r14 sharp
 open frame | window frame, border, bracket frame | w100 up | frame z | 100,80,6 |
 pole | rod, stem, shaft, stick, mast, pipe, tube stand | l110 | cylinder y | 6,120,6 |
-thick post | column, pillar, neck, stand | h70 | turned y | 22,100,22 | 100,0 84,4 78,12 74,90 84,100
+thick post | column, pillar, neck, stand | l60 | turned y | 22,100,22 | 100,0 84,4 78,12 74,90 84,100
 curved neck | gooseneck, swan neck, arm | l80 out | bent z | 8,100,70 | 50,0,0 50,50,4 50,86,26 50,100,62 50,84,100 t11
 bent arm | elbow arm, crank, jointed arm | l70 out | bent z | 10,80,80 | 50,0,0 50,100,40 50,70,100 t12 sharp
 round base | base disc, foot disc, stand foot | w90 | turned y | 100,14,100 | 30,0 40,40 88,66 100,82 100,100
 flat base | base plate, foot plate, skid | w105 up | lofted y | 110,8,80 | 0,100,100 60,99,99 100,92,90 r18
-straight leg | leg, peg | h80 | turned y | 9,100,9 | 100,0 96,6 70,96 60,100
-curved leg | claw leg, bow leg, cabriole leg | h60 out | bent z | 12,90,34 | 50,100,0 50,90,40 50,45,36 50,12,60 50,0,100 t22
-tripod | three legs, tripod legs, trestle | h110 | bent y | 90,100,90 | 50,100,50 50,0,100 / 50,100,50 5,0,24 / 50,100,50 95,0,24 t7 sharp
+straight leg | leg, peg | l70 | turned y | 9,100,9 | 100,0 96,6 70,96 60,100
+curved leg | claw leg, bow leg, cabriole leg | l60 out | bent z | 12,90,34 | 50,100,0 50,90,40 50,45,36 50,12,60 50,0,100 t22
+tripod | three legs, tripod legs, trestle | l110 | bent y | 90,100,90 | 50,100,50 50,0,100 / 50,100,50 5,0,24 / 50,100,50 95,0,24 t7 sharp
 star base | five-star base, castor base, spider | w110 | bent y | 100,14,100 | 50,100,50 50,0,100 / 50,100,50 98,0,65 / 50,100,50 79,0,10 / 50,100,50 21,0,10 / 50,100,50 2,0,65 t50 sharp
 rocker | runner, sled runner, skid runner | l110 up | bent z | 6,18,130 | 50,100,0 50,24,18 50,0,50 50,24,82 50,100,100 t30
 foot | rubber foot, pad | w14 | turned y | 14,8,14 | 100,0 96,70 84,100
 roof | gable roof, canopy, awning | w112 up | flat z | 110,44,90 | 0,0 50,100 100,0 sharp
-umbrella | parasol, sun shade, canopy dome | w200 up | turned y | 120,30,120 | 100,0 84,34 56,70 26,92 3,100 bottom
 
 ## Handles and controls
+handlebar | handlebars, bicycle handlebar, steering bar | w230 up | handlebar x | 60,16,18 |
+pedal | foot pedal, pedals, treadle | l16 roll | lofted y | 12,3,9 | 0,100,96 100,96,90 r20
 loop handle | handle, ear, c-handle, mug handle | h72 out | bent z | 12,70,40 | 50,96,0 50,100,50 50,72,96 50,36,92 50,6,44 50,4,0 t24
 arch handle | carrying handle, top handle, bail, bag handle | w62 | bent y | 80,40,10 | 0,0,50 3,56,50 22,96,50 50,100,50 78,96,50 97,56,50 100,0,50 t22
 pistol grip | gun grip, trigger grip, drill handle | l70 | lofted y | 24,80,34 | 0,90,76 14,92,92 48,82,78 86,100,92 100,96,86 r70
 straight grip | grip, hand grip, tool handle, haft | l100 | lofted y | 18,100,20 | 0,80,80 7,96,96 28,78,80 64,90,94 92,100,100 100,72,72 r80
 long handle | broom stick, push handle, lever, pan handle | l130 | turned y | 7,120,7 | 100,0 78,5 74,80 96,90 100,97 70,100
-push bar | handlebar, u-handle, frame handle, trolley handle | w90 | bent y | 80,100,12 | 0,0,50 0,92,50 8,100,50 92,100,50 100,92,50 100,0,50 t14
+push bar | u-handle, frame handle, trolley handle | w90 | bent y | 80,100,12 | 0,0,50 0,92,50 8,100,50 92,100,50 100,92,50 100,0,50 t14
 trigger | lever switch, brake lever | l22 out | bent z | 8,26,16 | 50,100,0 50,60,70 50,30,80 50,0,100 t44
 knob | button knob, dial, stopper, pommel | w22 | turned y | 24,24,24 | 50,0 42,25 88,52 100,74 86,92 40,100
 button | switch, key, push button | w12 | turned y | 14,6,14 | 100,0 100,60 82,100
@@ -69,7 +71,6 @@ funnel | hopper cone, filler | w80 | turned y | 90,80,90 | 16,0 18,36 90,84 100,
 hose | tube, pipe hose, flexible hose, trunk | l110 out | bent z | 40,70,110 | 50,100,0 50,92,24 20,40,50 60,4,70 100,0,100 t13
 cable | wire, cord, power cable, rope | l80 out | bent z | 50,30,120 | 50,100,0 50,40,14 14,4,40 84,0,72 40,0,100 t7
 tap | faucet, valve, spigot | w40 out | bent z | 14,40,50 | 50,40,0 50,60,40 50,100,60 50,90,90 50,0,100 t34
-grille | vent, mesh, air inlet, guard, filter screen | w80 | cage y | 90,16,90 | n6
 smoke stack | chimney, exhaust pipe, funnel pipe | h60 up | turned y | 24,70,24 | 100,0 84,6 78,86 100,90 100,100 top
 
 ## Covers, screens and lamps
@@ -81,9 +82,13 @@ display | screen, touchscreen, lcd, monitor | w76 | lofted y | 80,4,54 | 0,100,1
 round dial | gauge, clock face, meter, watch face | w60 | turned y | 60,12,60 | 100,0 100,86 92,100 86,88 86,86
 lens | glass lens, camera lens, eyepiece, headlight | w46 | turned y | 50,30,50 | 100,0 100,80 92,100 84,92 60,84 20,80
 lamp bulb | bulb, light, globe light | w40 | turned y | 40,60,40 | 44,0 46,28 78,50 100,70 80,92 10,100
-lampshade | shade, light cover | w100 up | turned y | 100,66,100 | 100,0 62,100 both sharp
 label plate | badge, sign plate, nameplate, sticker | w50 | lofted y | 60,2,34 | 0,100,100 100,98,98 r16
 window | glass pane, visor, windscreen | w70 | lofted y | 80,3,60 | 0,100,100 100,98,98 r12
+
+## Shades and guards
+umbrella | parasol, sun shade, canopy dome | w200 up | turned y | 120,30,120 | 100,0 84,34 56,70 26,92 3,100 bottom
+grille | vent, mesh, air inlet, guard, filter screen | w80 | cage y | 90,16,90 | n6
+lampshade | shade, light cover | w100 up | turned y | 100,66,100 | 100,0 62,100 both sharp
 
 ## Turning and rolling
 wheel | road wheel, tyre, rolling wheel | h46 roll | wheel x | 14,60,60 | n8
@@ -113,7 +118,7 @@ pad | cushion, sponge, pillow, mattress, ear pad | w96 | lofted y | 90,18,70 | 0
 ## To sit, lie or wear
 seat | saddle, chair seat, cushion seat | w110 up | lofted y | 80,16,76 | 0,88,88 30,100,100 80,98,98 100,88,86 r36
 backrest | back, chair back, seat back, headrest | w96 up | lofted y | 76,84,14 | 0,88,80 20,96,100 80,100,90 100,80,60 r50
-armrest | arm rest, side rest | l70 out | bent z | 10,34,60 | 50,0,0 50,86,6 50,100,40 50,100,100 t26
+armrest | arm rest, side rest | l72 up | bent z | 8,34,64 | 50,0,34 50,70,34 50,94,24 50,100,0 / 50,0,34 50,70,34 50,94,44 50,100,100 t26
 headband | head strap, arc band, bow | w100 | bent y | 100,80,10 | 0,0,50 4,50,50 26,92,50 50,100,50 74,92,50 96,50,50 100,0,50 t9
 
 ## Wings and sails

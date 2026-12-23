@@ -28,7 +28,8 @@ SURFACE = re.compile(r"plastic|metal|steel|chrome|iron|rubber|glass|wood|leather
 SPINS = re.compile(r"\bwind ?(?:turbine|mill|generator)|\bfan\b", re.I)
 BLADES = re.compile(r"blade|rotor|propell|impeller", re.I)
 NAMING_SECONDS = 75  # part names are helpful, but never worth a stalled build
-TRIES = 4  # the first one and up to three corrections
+TRIES = 3  # the first one, one with corrections, and a fresh one
+SEARCH_SECONDS = 40  # for trying other sides, sizes and colours of the chosen pieces
 GOOD = 0.0  # as likely to be this object as any other: good enough to stop correcting
 MACHINE = re.compile(r"\b(?:engine|motor|pump|compressor|turbine|gearbox|transmission|generator|alternator|differential|clutch|turbocharger|actuator|cylinder head|crankshaft|robot arm|reactor|heat exchanger)s?\b", re.I)
 REVISION = "assembly-v28"
@@ -760,38 +761,62 @@ def _score(found: dict) -> float:
     return found["margin"] - 1.5 * len(found["loose"])
 
 
+def _refined(job: Job, answer: dict, folder: Path, seconds: int) -> dict:
+    """The same pieces after many small changes that make the picture look more like the object. No AI question is needed."""
+    if not (CLIP / "tokenizer.json").is_file():
+        return answer
+    names = list(dict.fromkeys([job.name, *(job.also_called or [])]))
+    (folder / "search.json").write_text(json.dumps({"name": job.name, "names": names, "answer": answer, "seconds": seconds}), encoding="utf-8")
+    try:
+        command, options = gentle.background([str(CAD_PYTHON), str(ROOT / "tools" / "shape_search.py"), str(folder / "search.json"), str(CLIP)])
+        with _BUILD_LOCK:
+            result = subprocess.run(command, **options, capture_output=True, text=True, timeout=seconds + 60, check=True)
+        return json.loads(result.stdout)["answer"]
+    except (subprocess.SubprocessError, ValueError, KeyError, OSError):
+        return answer
+
+
 def _put_together(job: Job, research, work: Path) -> tuple[dict, int] | None:
-    """A new object from drawn pieces. The model looks at a picture of the result and corrects it, and the best try is kept."""
+    """A new object from drawn pieces, in up to three tries. The best one is kept.
+
+    1: the model chooses the pieces. 2: it looks at a picture of the result and changes one to three parts.
+    3: it starts again. After each, FORM tries other sides, sizes and colours by itself.
+    """
     job.report(1, 14, "Choosing the pieces with the local model")
     facts, notes = planner.context_for_planner(research, 1800), _describe_photos(job)
-    answer = pieces.ask(job.model, pieces.prompt(job.name, job.description, facts, notes and f"SEEN IN THE USER'S PHOTOS: {notes}"), job.cancelled.is_set)
-    best, folder = None, work / "try"
+    question = pieces.prompt(job.name, job.description, facts, notes and f"SEEN IN THE USER'S PHOTOS: {notes}")
+    answer, best, folder = pieces.ask(job.model, question, job.cancelled.is_set), None, work / "try"
+    folder.mkdir(exist_ok=True)
     for tries in range(1, TRIES + 1):
         plan = pieces.assemble(answer) if answer else None
-        if not plan or len(plan["parts"]) < 4:
+        if plan and len(plan["parts"]) >= 4:
+            job.report(1, 22 + 10 * tries, f"Try {tries}: finding the best place and size for each part")
+            answer = _refined(job, answer, folder, SEARCH_SECONDS)
+            plan = pieces.assemble(answer)
+            parts = planner.clean_plan(plan, job.name)
+            layout.solve(parts)
+            job.parts = [part["name"] for part in parts]
+            for part in parts:
+                part["evidence"] = []
+            _run_builder(job, "cad_builder.py", {"name": job.name, "parts": looks.dress(parts)}, folder, 25 + 10 * tries, 30 + 10 * tries)
+            found = _look(job, folder, folder / "look.jpg")
+            if found is None:  # the checker is not installed, so the first try is the answer
+                best = 0.0, plan, answer, found, b""
+                break
+            if best is None or _score(found) > best[0]:
+                best = _score(found), plan, answer, found, (folder / "look.jpg").read_bytes()
+            if best[3]["margin"] >= GOOD and not best[3]["loose"]:
+                break
+        if tries == TRIES or job.cancelled.is_set():
             break
-        folder.mkdir(exist_ok=True)
-        parts = planner.clean_plan(plan, job.name)
-        layout.solve(parts)
-        job.parts = [part["name"] for part in parts]
-        for part in parts:
-            part["evidence"] = []
-        _run_builder(job, "cad_builder.py", {"name": job.name, "parts": looks.dress(parts)}, folder, 16, 50)
-        job.report(2, 52, f"Try {tries}: checking that it looks like the real object")
-        found = _look(job, folder, folder / "look.jpg")
-        if found is None:  # the checker is not installed, so the first try is the answer
-            return plan, tries
-        if best is None or _score(found) > best[0]:
-            best = _score(found), plan, answer, found, (folder / "look.jpg").read_bytes()
-        if tries == TRIES or best[3]["margin"] >= GOOD and not best[3]["loose"]:
-            break
-        job.report(2, 53, f"Try {tries}: finding the parts to improve")
-        _, _, answer, found, picture = best
-        question = pieces.second_look(job.name, answer, [] if found["recognisable"] else found["others"], found["loose"])
-        better = pieces.changed(answer, pieces.review(job.model, question, base64.b64encode(picture).decode(), job.cancelled.is_set))
-        if better == answer:
-            break
-        answer = better
+        if best and tries == 1:
+            job.report(1, 45, "Looking at the result to find what is wrong")
+            _, _, answer, found, picture = best
+            look = pieces.second_look(job.name, answer, [] if found["recognisable"] else found["others"], found["loose"])
+            answer = pieces.changed(answer, pieces.review(job.model, look, base64.b64encode(picture).decode(), job.cancelled.is_set))
+        else:
+            job.report(1, 48, "Starting again with other pieces")
+            answer = pieces.ask(job.model, question, job.cancelled.is_set, 0.8)
     shutil.rmtree(folder, ignore_errors=True)
     if job.cancelled.is_set():
         raise BuildStopped("The build was cancelled.")

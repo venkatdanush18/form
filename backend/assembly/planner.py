@@ -272,7 +272,7 @@ def clean_plan(raw: dict, name: str) -> list[dict]:
         }
         if item.get("drawing"):  # an outline, already checked, from a ready layout
             part["drawing"] = item["drawing"]
-        part.update({key: item[key] for key in ("mount", "home", "painted") if item.get(key)})  # what a piece is fixed to, for closing gaps, and whether its colour is paint
+        part.update({key: item[key] for key in ("mount", "home", "painted", "seam") if item.get(key)})  # what a piece is fixed to, for closing gaps, whether its colour is paint, and where its halves meet
         if item.get("spots"):
             part["spots"] = [[value * factor for value in spot] for spot in item["spots"]]
         if item.get("ring"):  # only hand-written layouts set this
