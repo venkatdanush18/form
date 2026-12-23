@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { lungs } from './breath.js';
 import { machineFor, mightMove, motionNote, pistonDrop, planMotions } from './machines.js';
 import { LOOSE, hangOnHubs, stretch } from './rotors.js';
-import { findRotors, findWheels, turning } from './round.js';
+import { findBroadBlades, findRotors, findWheels, turning } from './round.js';
 import { isGuess, isUnknown } from '../teacher/names.js';
 
 // Named parts that never turn with a rotor. Any other name, also one in a language FORM does not know, may belong to a blade
@@ -187,8 +187,11 @@ export class Mechanism {
     }
     if (flies && !this.motions.some((motion) => motion.kind === 'spin')) {
       const before = moving.size;
-      for (const { items, pivot, way } of findRotors(pieces, height)) for (const piece of items) {
-        if (busy.has(piece.id) || (FIXED.test(piece.part.name) && !isGuess(piece.part))) continue;
+      // A square foot is as even as a rotor with four blades, so what somebody named as fixed is left out first.
+      const free = pieces.filter((piece) => !busy.has(piece.id) && !(FIXED.test(piece.part.name) && !isGuess(piece.part)));
+      const slim = findRotors(free, height);
+      this.broad = !slim.length;
+      for (const { items, pivot, way } of slim.length ? slim : findBroadBlades(free, height)) for (const piece of items) {
         const axis = [0, 1, 2].reduce((top, i) => (Math.abs(way.getComponent(i)) > Math.abs(way.getComponent(top)) ? i : top), 0), home = piece.part.home || this.app.geometryById.get(piece.id).position;
         const motion = moving.get(piece.id) || { id: piece.id, kind: 'spin', axis, turns: 1, only: new Map() };
         motion.only.set(piece.index, 1);
@@ -234,6 +237,8 @@ export class Mechanism {
       rotor.reach = Math.max(rotor.reach, blade.distanceTo(centre));
       rotors.set(key, rotor);
     }
+    // Broad blades sit on the hub itself. What stands around them in a ring is the cage.
+    if (this.broad) return motions;
     const busy = new Set(motions.map((motion) => motion.id)), added = new Map();
     for (const { centre, motion, count, reach } of rotors.values()) {
       if (count < 2) continue;
@@ -453,6 +458,7 @@ export class Mechanism {
     this.hubs = new Map();
     this.machine = machineFor('');
     this.found = '';
+    this.broad = false;
     this.time = this.turns = this.level = this.pistons = 0;
   }
 }

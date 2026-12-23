@@ -36,6 +36,7 @@ const BY_SOUND = {
 const BY_NAME = [
   [/\bnuclear\b|\breactor\b|\bpwr\b/i, { rpm: 1800, main: /turbine/i, what: 'turbine', turbine: true, reactor: true }],
   [/\bdam\b/i, { rpm: 0, shown: 1, main: /turbine/i, what: 'turbines', turbine: true, note: 'Big water turbines like these turn a few times a second. FORM has no figure for this one.' }],
+  [/\b(submarine|ship|boat|ferry|yacht|liner|trawler|tugboat|torpedo)\b(?!.*\b(engine|motor)\b)/i, { rpm: 0, shown: 1, main: /propeller|screw|blade/i, what: 'propeller', roll: false, note: 'A large ship propeller turns slowly for its size. FORM has no figure for this one.' }],
   [/\bwater ?wheel\b/i, { rpm: 8, main: /wheel/i, what: 'wheel' }],
   [/\bceiling fan\b/i, { rpm: 200, main: /blade|fan/i, what: 'blades' }],
   [/\b(electric|induction|ac|dc) motor\b/i, { rpm: 1450, main: /rotor|shaft/i, what: 'shaft' }],

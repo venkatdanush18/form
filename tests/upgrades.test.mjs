@@ -228,3 +228,16 @@ test('blades turn whatever language their names are in', async () => {
   const { moves } = await machineOf('ceiling fan', [['Motor', new three.CylinderGeometry(0.25, 0.25, 0.2, 32), [0, 3, 0]], ...[0, 1, 2].map((i) => [`Pakha ${i + 1}`, blade(i * 2 * Math.PI / 3), [0, 3, 0]])]);
   assert.equal(moves.filter((name) => /Pakha/.test(name)).length, 3);
 });
+
+test('the broad blades of a table fan turn, its cage and the fins of a submarine do not', async () => {
+  const three = await import('three');
+  const hub = (at) => ['Cap', new three.CylinderGeometry(0.15, 0.15, 0.1, 32).rotateX(Math.PI / 2), [0, 3, at]];
+  // A leaf that faces along the axle, a little twisted, and a flat fin that stands edge-on to it.
+  const leaf = (angle) => { const shape = new three.CircleGeometry(0.45, 24).scale(1, 0.7, 1).rotateX(0.4).translate(0.62, 0, 0).rotateZ(angle), back = shape.clone(); back.setIndex([...shape.index.array].reverse()); return [shape, back]; };
+  const twoSided = (angle) => { const [front, back] = leaf(angle), all = new three.BufferGeometry(), a = front.toNonIndexed(), b = back.toNonIndexed(); all.setAttribute('position', new three.Float32BufferAttribute([...a.attributes.position.array, ...b.attributes.position.array], 3)); return all; };
+  const fan = await machineOf('table fan', [hub(0), ...[0, 1, 2].map((i) => [`Leaf ${i + 1}`, twoSided(i * 2 * Math.PI / 3), [0, 3, 0]]), ['Base', new three.BoxGeometry(1.4, 0.1, 1.4), [0, 0.05, 0]], ['Cage', new three.TorusGeometry(1.2, 0.01, 6, 48), [0, 3, 0]]]);
+  assert.deepEqual(fan.moves.filter((name) => /Leaf/.test(name)).length, 3);
+  assert.ok(!fan.moves.some((name) => /Base|Cage/.test(name)));
+  const fins = await machineOf('submarine', [hub(0), ...[0, 1, 2, 3].map((i) => [`Piece ${i + 1}`, new three.BoxGeometry(0.9, 0.05, 0.6).translate(0.6, 0, 0).rotateZ(i * Math.PI / 2), [0, 3, 0]]), ['Hull', new three.BoxGeometry(1, 1, 8), [0, 3, -4.5]]]);
+  assert.ok(!fins.moves.some((name) => /Piece/.test(name)), fins.moves.join());
+});
