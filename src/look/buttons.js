@@ -78,7 +78,7 @@ export class Buttons {
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.VSMShadowMap;
-    const pictures = {}, rounds = grain(true), lines = grain(false), scale = 4;
+    const pictures = {}, rounds = grain(true), lines = grain(false), scale = Math.min(4, 1.3 * Math.max(1, devicePixelRatio)); // close to the size on screen, so the edges stay smooth
     const metal = (kind, map) => new THREE.MeshPhysicalMaterial({ ...kind, roughnessMap: map, bumpMap: map, bumpScale: 0.35 });
     const shot = async (name, parts, { width, height, tilt, view }) => {
       const scene = new THREE.Scene();
@@ -107,7 +107,7 @@ export class Buttons {
       camera.position.set(0, tilt ? Math.sin(tilt) * 12 : 0, tilt ? Math.cos(tilt) * 12 : 12);
       camera.lookAt(0, 0, 0);
       if (tilt) { camera.position.y += 0.36; }
-      renderer.setSize(width * scale, height * scale, false);
+      renderer.setSize(Math.round(width * scale), Math.round(height * scale), false);
       renderer.render(scene, camera);
       const blob = await new Promise((done) => renderer.domElement.toBlob(done, 'image/png'));
       pictures[name] = `url("${URL.createObjectURL(blob)}")`;

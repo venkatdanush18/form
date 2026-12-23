@@ -16,28 +16,28 @@
 .look.has-real .look-go { background: var(--real-round-on) center / 100% 100% no-repeat; box-shadow: 0 0 14px #1463e080; }
 
 /* Long buttons: the round ends keep their shape and the middle stretches. */
-.look.has-real :is(.look-extras > .control-button, .control-more > .control-button, .look-hello-actions button) { border: 0 solid transparent; border-image: var(--real-long) 116 120 fill / calc(var(--high, 40px) / 2); border-radius: 99px; background: none; box-shadow: var(--drop); text-shadow: var(--print); }
+.look.has-real :is(.look-extras > .control-button, .control-more > .control-button, .look-hello-actions button) { border: 0 solid transparent; border-image: var(--real-long) 48.3% 16.67% fill / calc(var(--high, 40px) / 2); border-radius: 99px; background: none; box-shadow: var(--drop); text-shadow: var(--print); }
 .look.has-real .look-hello-actions button { --high: 48px; }
-.look.has-real :is(.look-extras > .control-button.active, .look-hello-actions .look-main) { border: 0 solid transparent; border-image: var(--real-long-on) 116 120 fill / calc(var(--high, 40px) / 2) !important; background: none !important; text-shadow: 0 0 9px #cfe4ff99; }
+.look.has-real :is(.look-extras > .control-button.active, .look-hello-actions .look-main) { border: 0 solid transparent; border-image: var(--real-long-on) 48.3% 16.67% fill / calc(var(--high, 40px) / 2) !important; background: none !important; text-shadow: 0 0 9px #cfe4ff99; }
 
 /* Slots */
-.look.has-real .look-search-box { --high: 52px; border: 0 solid transparent; border-image: var(--real-slot) 116 120 fill / calc(var(--high) / 2); background: none; box-shadow: var(--drop); }
+.look.has-real .look-search-box { --high: 52px; border: 0 solid transparent; border-image: var(--real-slot) 48.3% 16.67% fill / calc(var(--high) / 2); background: none; box-shadow: var(--drop); }
 .look.has-real .no-model .look-search-box { --high: 64px; }
-.look.has-real .look-switch { border: 0 solid transparent; border-image: var(--real-slot) 116 120 fill / 24px; background: none; box-shadow: var(--drop); }
-.look.has-real .look-switch button[aria-pressed='true'] { border: 0 solid transparent; border-image: var(--real-long-on) 116 120 fill / 19px; background: none; text-shadow: 0 0 9px #cfe4ff99; }
+.look.has-real .look-switch { border: 0 solid transparent; border-image: var(--real-slot) 48.3% 16.67% fill / 24px; background: none; box-shadow: var(--drop); }
+.look.has-real .look-switch button[aria-pressed='true'] { border: 0 solid transparent; border-image: var(--real-long-on) 48.3% 16.67% fill / 19px; background: none; text-shadow: 0 0 9px #cfe4ff99; }
 
 .look.has-real :is(.look-round, .top-button.icon-only, .look-go, .look-extras > .control-button, .control-more > .control-button, .look-hello-actions button):hover:not(:disabled) { filter: brightness(1.08); }
 .look.has-real :is(.look-round, .top-button.icon-only, .look-go, .look-extras > .control-button, .control-more > .control-button, .look-hello-actions button):active:not(:disabled) { translate: 0 1.5px; filter: brightness(.93); box-shadow: 0 2px 4px #04153a80; }
 
 /* Inside panels and windows */
 .look.has-real :is(.teach-row button, .inside-bar button, .lesson-actions button, .check-options button, .check-box > button, .play-story-button, .look-guide-foot button, .library-actions button, .camera-side button:not(.is-quiet), .shop-side button, .compare-side button, .what-body button, .doubt-form button, .doubt-answer button, .share-dialog section button, .create-workspace-button, .sidebar-nav-primary, .image-generate-button, .library-search-button, .motion-note button, .name-part-form button) {
-  border: 0 solid transparent !important; border-image: var(--real-long) 116 120 fill / 20px !important; border-radius: 22px; background: none !important; box-shadow: 0 3px 7px #04153a40; text-shadow: var(--print); }
+  border: 0 solid transparent !important; border-image: var(--real-long) 48.3% 16.67% fill / 20px !important; border-radius: 22px; background: none !important; box-shadow: 0 3px 7px #04153a40; text-shadow: var(--print); }
 .look.has-real :is(.teach-row button.active, .inside-bar button.active, .lesson-actions button.is-primary, .play-story-button, .look-guide-foot .look-main, .library-actions .library-main, .camera-side button.is-main, .shop-side button:is(.is-main, [aria-pressed='true']), .compare-side button:is(.is-main, [aria-pressed='true']), .what-body button.is-main, .doubt-form button, .doubt-answer button.is-main, .share-dialog section button.is-primary, .create-workspace-button, .sidebar-nav-primary, .image-generate-button, .library-search-button, .name-part-form button) { border-image-source: var(--real-long-on) !important; color: #fff !important; text-shadow: 0 0 8px #cfe4ff80; }
 /* Right and wrong answers keep their colour, so they stay clear at a glance. */
 .look.has-real :is(.check-options button, .what-options button, .doubt-check button):is(.is-right, .is-wrong) { border: 2px solid currentColor !important; border-image: none !important; background: var(--right) !important; }
 .look.has-real :is(.check-options button, .what-options button, .doubt-check button).is-wrong { background: var(--wrong) !important; }
 /* Rows of a list are plates without a steel ring. */
-.look.has-real :is(.parts-list button, .more-controls .control-button, .library-card, .sound-item, .gesture-tile) { border: 0 solid transparent !important; border-image: var(--real-plate) 116 120 fill / 13px !important; border-radius: 13px; background: none !important; box-shadow: 0 2px 5px #04153a33; }
+.look.has-real :is(.parts-list button, .more-controls .control-button, .library-card, .sound-item, .gesture-tile) { border: 0 solid transparent !important; border-image: var(--real-plate) 48.3% 16.67% fill / 13px !important; border-radius: 13px; background: none !important; box-shadow: 0 2px 5px #04153a33; }
 .look.has-real .library-card { border-image-width: 20px !important; }
 .look.has-real :is(.parts-list button.active, .more-controls .control-button.active, .sound-item.is-playing, .gesture-tile.is-active) { border-image-source: var(--real-plate-on) !important; }
 .look.has-real :is(.panel-close, .library-close, .camera-close, .shop-close, .compare-close, .about-close) { border: 0; border-radius: 50%; background: var(--real-round) center / 100% 100% no-repeat !important; box-shadow: var(--drop); }
@@ -47,12 +47,25 @@
 .look.has-real .look-extras > .control-button.active svg { color: #fff; stroke: #fff; }
 .look:not(.mode-dark) .share-dialog :is(input:not([type='checkbox'], [type='range']), select) { border-color: var(--edge); background: var(--paper); color: var(--text); }
 /* The small button by the object's facts */
-.look.has-real #anotherModelButton { border: 0 solid transparent !important; border-image: var(--real-long) 116 120 fill / 15px !important; background: none !important; color: var(--link) !important; box-shadow: var(--drop); text-shadow: var(--print); }
+.look.has-real #anotherModelButton { border: 0 solid transparent !important; border-image: var(--real-long) 48.3% 16.67% fill / 15px !important; background: none !important; color: var(--link) !important; box-shadow: var(--drop); text-shadow: var(--print); }
 .look.has-real #anotherModelButton * { color: inherit !important; }
 @media (max-width: 700px) { .look.has-real .look-hello-actions { margin-top: 14px; } }
 /* The window for a new object has its own strong rules, so its buttons are named here. */
-.look.has-real #projectOverlay .project-dialog :is(button, .image-pick-button):not([aria-label^='Close'], .create-workspace-button, .image-generate-button, [hidden]) { border: 0 solid transparent !important; border-image: var(--real-long) 116 120 fill / 17px !important; background: none !important; color: var(--link) !important; box-shadow: 0 3px 7px #04153a40; text-shadow: var(--print); }
+.look.has-real #projectOverlay .project-dialog :is(button, .image-pick-button):not([aria-label^='Close'], .create-workspace-button, .image-generate-button, [hidden]) { border: 0 solid transparent !important; border-image: var(--real-long) 48.3% 16.67% fill / 17px !important; background: none !important; color: var(--link) !important; box-shadow: 0 3px 7px #04153a40; text-shadow: var(--print); }
 .look.has-real :is(.sound-item.is-playing, .parts-list button.active, .more-controls .control-button.active, .gesture-tile.is-active), .look.has-real .sound-item.is-playing * { color: #fff !important; }
 .look.has-real #projectOverlay .project-dialog .model-link-button { min-height: 34px; padding: 0 14px; text-decoration: none; }
-.look.has-real .how-actions .listen-button { border: 0 solid transparent !important; border-image: var(--real-long) 116 120 fill / 15px !important; background: none !important; text-shadow: var(--print); }
+.look.has-real .how-actions .listen-button { border: 0 solid transparent !important; border-image: var(--real-long) 48.3% 16.67% fill / 15px !important; background: none !important; text-shadow: var(--print); }
 .look.has-real .how-actions button:not(.listen-button) { border: 0 !important; background: var(--real-round) center / 100% 100% no-repeat !important; }
+/* Rows of the side menu */
+.look.has-real .app-sidebar :is(.sidebar-nav-button, .sidebar-fullscreen-button) { border: 0 solid transparent !important; border-image: var(--real-plate) 48.3% 16.67% fill / 13px !important; border-radius: 13px; background: none !important; box-shadow: 0 2px 5px #04153a33; }
+.look.has-real .app-sidebar .sidebar-nav-button + .sidebar-nav-button { margin-top: 4px; }
+.look.has-real .app-sidebar .sidebar-nav-button:hover:not(:disabled) { filter: brightness(1.07); }
+/* Every small × is the same round steel button. */
+.look.has-real :is(.share-close, .sound-close, .doubt-close, #closeProjectButton, #closePartsButton, #closePartButton, #closeHowButton, #closeLesson) { display: grid; place-items: center; flex: none; width: 34px !important; height: 34px !important; min-height: 0; padding: 0 !important; border: 0 !important; border-radius: 50%; background: var(--real-round) center / 100% 100% no-repeat !important; color: var(--link) !important; font-size: 17px; line-height: 1; box-shadow: var(--drop) !important; }
+/* Small buttons with words */
+.look.has-real :is(#formSearchMore, .look-guide-top button, .name-part-button, .ask-part-button, .back-button) { min-height: 32px; padding: 0 14px !important; border: 0 solid transparent !important; border-image: var(--real-long) 48.3% 16.67% fill / 16px !important; background: none !important; color: var(--link) !important; text-decoration: none; text-shadow: var(--print); box-shadow: 0 3px 7px #04153a40; border-radius: 99px; }
+.look.has-real :is(.ask-part-button, .back-button) { min-height: 40px; border-image-width: 20px !important; }
+.look.has-real #cameraButton { background: var(--real-round) center / 100% 100% no-repeat !important; box-shadow: 0 3px 7px #04153a40; }
+.look.has-real .look-switch { gap: 3px; }
+.look.has-real .look-switch button:not([aria-pressed='true']) { border: 0 solid transparent; border-image: var(--real-long) 48.3% 16.67% fill / 19px; background: none; text-shadow: var(--print); }
+.look.has-real.mode-dark :is(.look-round, .top-button.icon-only, #cameraButton, .share-close, .sound-close, .doubt-close, #closeProjectButton, #closePartsButton, #closePartButton, #closeHowButton, #closeLesson, .library-close, .camera-close, .shop-close, .compare-close) { color: #fff !important; }
