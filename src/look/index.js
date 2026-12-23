@@ -9,6 +9,7 @@ import { installHome } from './home.js';
 import { installGuide } from './guide.js';
 import { installForge, playTitles } from './scenes.js';
 import { Place, PLACES } from './place.js';
+import { Buttons } from './buttons.js';
 import { play, setSound, soundOn } from './score.js';
 
 const make = (html) => { const holder = document.createElement('template'); holder.innerHTML = html.trim(); return holder.content.firstElementChild; };
@@ -42,6 +43,7 @@ export function installLook(app) {
     if (next === mode) return;
     mode = next;
     world?.setMode(mode);
+    dressButtons();
     app.light?.(null); // the object gets its light again, from the new time of day
     showMode();
   }
@@ -50,6 +52,7 @@ export function installLook(app) {
   showMode();
   // The place behind the object. Without it, the painted room is still there.
   let world = null;
+  const buttons = new Buttons();
   const usePlace = () => !!world?.around && !document.body.classList.contains('has-space');
   const leavePlace = () => { world?.canvas.remove(); world = views.world = null; document.body.classList.remove('has-place'); app.light?.(null); };
   try {
@@ -57,8 +60,16 @@ export function installLook(app) {
     room.querySelector('.look-day').append(world.canvas);
     document.body.classList.add('has-place');
     world.canvas.addEventListener('webglcontextlost', leavePlace);
-    world.loaded.catch(leavePlace);
+    world.loaded.then(dressButtons).catch(leavePlace);
   } catch { leavePlace(); }
+  /** The buttons are made of the same light as the place. Without it, the painted buttons stay. */
+  async function dressButtons() {
+    if (!world?.around) return;
+    const wanted = mode, looks = await buttons.make(wanted, world.around).catch(() => null);
+    if (!looks || wanted !== mode) return;
+    for (const [name, picture] of Object.entries(looks)) document.body.style.setProperty(`--real-${name}`, picture);
+    document.body.classList.add('has-real');
+  }
   const worldView = () => ({ ...area, centre: views.centre, floor: views.floor.position.y, size: (views.radius || 6.5) / 1.9, open: open && views.radius > 0 });
   const giant = room.querySelector('.look-name'), ellipse = room.querySelector('ellipse');
 

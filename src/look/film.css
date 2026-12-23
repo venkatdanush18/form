@@ -108,7 +108,7 @@
   --glass: linear-gradient(128deg, #132a58f0, #0c1d42eb 46%, #081634eb); --glass-warm: inset 0 34px 44px -34px #6fa8ff40,;
   --label: #fff; --label-glow: #020b24d9; --on-place: #fff; --on-place-glow: 0 2px 22px #020b24, 0 1px 4px #020b24cc; }
 .look.mode-dark :is(.app-sidebar, .more-controls, .parts-drawer, .part-panel, .how-panel, .lesson-panel, .gesture-hud, .inside-bar, .project-dialog, .share-dialog, .look-guide-card) { --fill: rgb(140 185 255 / .11); --fill-hover: rgb(140 185 255 / .22); --fill-line: rgb(140 185 255 / .3); --tint: #6fa8ff; --tint-line: #6fa8ff; }
-.look.mode-dark .look-disc:not(.active)::before { background: linear-gradient(150deg, #2a4a8c 20%, #13295a); box-shadow: inset 0 2px 0 #7fb0f0b3, 0 9px 0 #0a1a40, 0 10px 1px #050f28, 0 26px 30px #010614b3; }
+.look.mode-dark:not(.has-real) .look-disc:not(.active)::before { background: linear-gradient(150deg, #2a4a8c 20%, #13295a); box-shadow: inset 0 2px 0 #7fb0f0b3, 0 9px 0 #0a1a40, 0 10px 1px #050f28, 0 26px 30px #010614b3; }
 .look.mode-dark .look-disc:not(.active) { color: #fff; }
 .look.mode-dark :is(.compare-dialog, .shop-view) { background: linear-gradient(#0b2a66, #12264e 55%, #0a1836); }
 .look.mode-dark :is(#formTrust, #anotherModelButton) { box-shadow: 0 0 0 1px #3a5b96; }
