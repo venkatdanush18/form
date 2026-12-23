@@ -13,6 +13,7 @@ import { Pace } from './pace.js';
 import { installCompare } from './compare/index.js';
 import { installWhatIf } from './whatif/index.js';
 import { installDoubts } from './doubts/index.js';
+import { installFilm } from './film/index.js';
 import { installVoices, pieces, ready as voicesReady } from './voices/index.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -191,9 +192,6 @@ let voicePace = 1;
 let clipRecorder = null;
 let clipChunks = [];
 let lastClipFrame = 0;
-let clipNarrationSource = null;
-let clipNarrationContext = null;
-let explainerVideoState = null;
 const throwAnimations = [];
 let activeQuestionRecognizer = null;
 let activeQuestionController = null;
@@ -3535,15 +3533,9 @@ function cameraMoved() {
   return moved;
 }
 
-function animate() {
-  requestAnimationFrame(animate);
-  const now = performance.now();
-  if (cameraMoved() || engineMotion || clipRecorder || throwAnimations.length || upgrades?.teaching() || look?.moving()) pace.wake(now, 400);
-  // The local model shares the graphics chip, so FORM draws less while an object is being built.
-  if (!pace.due(now, { building: assemblyBuildActive })) return;
-  const delta = Math.min((now - lastFrame) / 1000, 0.05);
-  lastFrame = now;
-  realisticView.set(true);
+let filming = false; // a story film draws its own pictures, see src/film
+/** One step of everything that moves in the model. A film says itself how far the parts are apart. */
+function moveModel(delta, apart = null) {
   if (engineMotion) {
     engineTime += delta * (2.8 + throttle * 5.2);
     if (modelMixer) modelMixer.update(delta * (1 + throttle * 1.85));
@@ -3560,8 +3552,8 @@ function animate() {
     } else if (upgrades?.moves() || upgrades?.teaching()) {
       // The parts themselves move, so the whole model stays still.
     } else if (projectInfo?.generator) {
-      if (!modelActions.length) modelRoot.rotation.y += delta * (0.16 + throttle * 0.3);
-    } else if (!modelActions.length) {
+      if (!modelActions.length && !filming) modelRoot.rotation.y += delta * (0.16 + throttle * 0.3);
+    } else if (!modelActions.length && !filming) {
       modelRoot.rotation.y += delta * (0.22 + throttle * 0.48);
     }
     warm.intensity = 18 + (Math.sin(engineTime * 3) + 1) * 4;
@@ -3573,10 +3565,27 @@ function animate() {
     if (throttle && !soundEnabled) throttle = 0;
     warm.intensity += (22 - warm.intensity) * delta * 0.8;
   }
+  if (apart == null) updateExplosion(delta);
+  else {
+    explosionAmount = apart;
+    for (const item of components) if (item.home) geometryById.get(item.id)?.position.copy(item.home).addScaledVector(item.explode, apart);
+  }
+  upgrades?.tick(delta, (1 + throttle * 1.8) * (whatIf?.pace() ?? 1));
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const now = performance.now();
+  if (filming) { lastFrame = now; return; }
+  if (cameraMoved() || engineMotion || clipRecorder || throwAnimations.length || upgrades?.teaching() || look?.moving()) pace.wake(now, 400);
+  // The local model shares the graphics chip, so FORM draws less while an object is being built.
+  if (!pace.due(now, { building: assemblyBuildActive })) return;
+  const delta = Math.min((now - lastFrame) / 1000, 0.05);
+  lastFrame = now;
+  realisticView.set(true);
+  moveModel(delta);
   halo.rotation.z += delta * 0.055;
   haloTwo.rotation.y -= delta * 0.035;
-  updateExplosion(delta);
-  upgrades?.tick(delta, (1 + throttle * 1.8) * (whatIf?.pace() ?? 1));
   if (objectAudio && openSoundAttribution) objectAudio.playbackRate = engineMotion ? 1 + throttle * 0.6 : 1; // running faster sounds faster
   soundBoard?.tick(delta);
   updateThrownParts(now);
@@ -3584,12 +3593,12 @@ function animate() {
   if (!renderer.shadowMap.autoUpdate && (lightFrames = (lightFrames + 1) % 12) === 0) renderer.shadowMap.needsUpdate = true; // shadows still follow, less often
   if (look) look.render(delta); else renderer.render(scene, camera);
   renderPepperGhost();
-  updateExplainerPresentation(now);
   renderClipFrame(now);
 }
 requestAnimationFrame(animate);
 
 function fitRenderer() {
+  if (filming) return;
   const bounds = experience.getBoundingClientRect();
   renderer.setSize(Math.max(1, bounds.width), Math.max(1, bounds.height), false);
   camera.aspect = bounds.width / bounds.height;
@@ -4999,176 +5008,6 @@ function renderClipFrame(now) {
     look.paint(clipContext, clipCanvas.width, clipCanvas.height);
   }
   drawViewportCanvas(clipContext, source, clipCanvas.width, clipCanvas.height);
-  if (explainerVideoState?.caption) {
-    const scale = clipCanvas.width / 1200;
-    const paddingX = 22 * scale;
-    const boxHeight = 104 * scale;
-    const boxY = clipCanvas.height - boxHeight - 18 * scale;
-    clipContext.fillStyle = 'rgba(4,9,11,.82)';
-    clipContext.fillRect(18 * scale, boxY, clipCanvas.width - 36 * scale, boxHeight);
-    clipContext.strokeStyle = 'rgba(207,239,223,.55)';
-    clipContext.lineWidth = Math.max(1, scale);
-    clipContext.strokeRect(18 * scale, boxY, clipCanvas.width - 36 * scale, boxHeight);
-    clipContext.textAlign = 'left';
-    clipContext.textBaseline = 'top';
-    clipContext.fillStyle = '#a6e2c6';
-    clipContext.font = `600 ${Math.max(10, 15 * scale)}px sans-serif`;
-    clipContext.fillText(explainerVideoState.captionTitle || 'OBJECT STUDY', paddingX + 18 * scale, boxY + 14 * scale);
-    clipContext.fillStyle = '#f4f6f4';
-    clipContext.font = `${Math.max(11, 17 * scale)}px sans-serif`;
-    const maxWidth = clipCanvas.width - 2 * (paddingX + 18 * scale);
-    const words = explainerVideoState.caption.split(/\s+/);
-    let line = '';
-    let lineY = boxY + 43 * scale;
-    for (const word of words) {
-      const candidate = line ? `${line} ${word}` : word;
-      if (clipContext.measureText(candidate).width > maxWidth && line) {
-        clipContext.fillText(line, paddingX + 18 * scale, lineY);
-        line = word;
-        lineY += 23 * scale;
-        if (lineY > boxY + boxHeight - 21 * scale) break;
-      } else line = candidate;
-    }
-    if (line && lineY <= boxY + boxHeight - 18 * scale) clipContext.fillText(line, paddingX + 18 * scale, lineY);
-  }
-}
-
-function updateExplainerPresentation(now) {
-  if (!explainerVideoState) return;
-  const elapsed = Math.max(0, now - explainerVideoState.startedAt);
-  const duration = Math.max(4000, explainerVideoState.durationMs || 30000);
-  const focus = explainerVideoState.focusParts;
-  const stepSize = duration / (focus.length + 2);
-  const step = Math.min(focus.length + 1, Math.floor(elapsed / stepSize));
-  if (step !== explainerVideoState.step) {
-    explainerVideoState.step = step;
-    if (step === focus.length + 1) {
-      setExploded(components.length > 1);
-      explainerVideoState.captionTitle = 'HOW THE PARTS FIT';
-      explainerVideoState.caption = 'Exploded view · each part has an individual name, system, function and evidence notes.';
-    } else if (step > 0) {
-      const part = focus[step - 1];
-      selectedId = part.id;
-      updateSelection();
-      explainerVideoState.captionTitle = part.system || 'COMPONENT DETAIL';
-      explainerVideoState.caption = `${part.name} · ${part.description || 'Select this part to inspect its notes.'}`.slice(0, 260);
-    } else {
-      setExploded(false);
-      explainerVideoState.captionTitle = projectInfo?.name || 'OBJECT STUDY';
-      explainerVideoState.caption = 'Overview · rotate the model to inspect its overall form.';
-    }
-  }
-}
-
-function finishExplainerVideo() {
-  if (clipNarrationSource) {
-    try { clipNarrationSource.stop(); } catch (error) { /* already ended */ }
-    clipNarrationSource.disconnect();
-    clipNarrationSource = null;
-  }
-  if (clipRecorder?.state === 'recording') clipRecorder.stop();
-  $('#explainerVideoButton').classList.remove('active');
-  $('#explainerVideoButton').querySelector('span').textContent = 'Make explainer video';
-}
-
-async function createExplainerVideo() {
-  if (clipRecorder?.state === 'recording') {
-    finishExplainerVideo();
-    return;
-  }
-  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
-    showToast('Video recording is not available in this browser.', true);
-    return;
-  }
-  const AudioContextType = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContextType) {
-    showToast('Narrated video requires browser audio support.', true);
-    return;
-  }
-  const name = projectInfo?.name || modelRoot.name || 'object';
-  const summary = projectAnalysis?.summary || projectInfo?.notes || 'This study is ready for interactive inspection.';
-  const partNames = components.slice(0, 4).map((part) => part.name).join(', ');
-  const caveat = projectInfo?.generator === 'gemini-sculta'
-    ? 'The geometry is an illustrative assembly; source evidence and inferred details are labeled separately.'
-    : projectInfo?.generator === 'hunyuan3d-shape'
-      ? 'This is one image-conditioned shape mesh; internal components and hidden geometry are not verified.'
-      : 'Review the model source and its accuracy notes before relying on measurements.';
-  const narration = `Welcome to the ${name} object study. ${summary} We will inspect ${partNames || 'the main components'} one by one, then view how the assembly fits together. ${caveat}`.replace(/\s+/g, ' ').slice(0, 510);
-  const button = $('#explainerVideoButton');
-  button.disabled = true;
-  button.querySelector('span').textContent = 'Preparing narration…';
-  try {
-    clipNarrationContext = new AudioContextType();
-    await clipNarrationContext.resume();
-    const response = await fetch('/api/speech', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: narration }),
-    });
-    if (!response.ok) {
-      const detail = await response.json().catch(() => ({}));
-      throw new Error(detail.detail || 'Natural narration is not available right now.');
-    }
-    const audioData = await response.arrayBuffer();
-    const audioBuffer = await clipNarrationContext.decodeAudioData(audioData.slice(0));
-    const destination = clipNarrationContext.createMediaStreamDestination();
-    clipNarrationSource = clipNarrationContext.createBufferSource();
-    clipNarrationSource.buffer = audioBuffer;
-    clipNarrationSource.connect(destination);
-    const clipSource = pepperGhostEnabled ? pepperCanvas : canvas;
-    clipCanvas.width = clipSource.width;
-    clipCanvas.height = clipSource.height;
-    const videoStream = clipCanvas.captureStream(30);
-    const combinedStream = new MediaStream([...videoStream.getVideoTracks(), ...destination.stream.getAudioTracks()]);
-    const mimeType = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
-      .find((type) => MediaRecorder.isTypeSupported(type));
-    clipChunks = [];
-    clipRecorder = new MediaRecorder(combinedStream, mimeType ? { mimeType } : undefined);
-    const oldState = { selectedId, exploded, engineMotion, rotation: modelRoot.rotation.clone() };
-    const focusParts = components.slice(0, 4);
-    explainerVideoState = {
-      startedAt: performance.now(), durationMs: audioBuffer.duration * 1000, focusParts, step: -1,
-      captionTitle: name, caption: 'Overview · rotate the model to inspect its overall form.', oldState,
-    };
-    clipRecorder.ondataavailable = (event) => { if (event.data.size) clipChunks.push(event.data); };
-    clipRecorder.onstop = () => {
-      const wasExplainer = !!explainerVideoState;
-      const prior = explainerVideoState?.oldState;
-      if (prior) {
-        setExploded(prior.exploded);
-        setMotion(prior.engineMotion);
-        modelRoot.rotation.copy(prior.rotation);
-        selectedId = prior.selectedId;
-        updateSelection();
-      }
-      explainerVideoState = null;
-      if (clipChunks.length) downloadBlob(new Blob(clipChunks, { type: 'video/webm' }), exportFilename(wasExplainer ? 'explainer.webm' : 'webm'));
-      clipChunks = [];
-      combinedStream.getTracks().forEach((track) => track.stop());
-      if (clipNarrationContext) clipNarrationContext.close().catch(() => {});
-      clipNarrationContext = null;
-      showToast(wasExplainer ? 'Narrated object explainer saved' : '3D clip saved');
-      button.disabled = !projectInfo && !importedFile;
-      button.classList.remove('active');
-      button.querySelector('span').textContent = 'Make explainer video';
-    };
-    clipNarrationSource.onended = finishExplainerVideo;
-    setMotion(true);
-    clipRecorder.start(250);
-    button.disabled = false;
-    updateExplainerPresentation(performance.now());
-    clipNarrationSource.start();
-    button.classList.add('active');
-    button.querySelector('span').textContent = 'Stop explainer video';
-    showToast('Recording narrated object walkthrough · stop when ready');
-  } catch (error) {
-    explainerVideoState = null;
-    if (clipNarrationContext) clipNarrationContext.close().catch(() => {});
-    clipNarrationContext = null;
-    button.disabled = false;
-    button.querySelector('span').textContent = 'Make explainer video';
-    showToast(error.message || 'Could not create the narrated video.', true);
-  }
 }
 
 function captureScreenshot() {
@@ -5194,8 +5033,7 @@ function captureScreenshot() {
 function toggleClipRecording() {
   const button = $('#recordClipButton');
   if (clipRecorder?.state === 'recording') {
-    if (explainerVideoState) finishExplainerVideo();
-    else clipRecorder.stop();
+    clipRecorder.stop();
     button.classList.remove('active');
     button.querySelector('span').textContent = 'Record clip';
     return;
@@ -5724,7 +5562,6 @@ $('#exportGlbButton').addEventListener('click', exportGlb);
 $('#exportManifestButton').addEventListener('click', exportManifest);
 $('#screenshotButton').addEventListener('click', captureScreenshot);
 $('#recordClipButton').addEventListener('click', toggleClipRecording);
-$('#explainerVideoButton').addEventListener('click', createExplainerVideo);
 $('#exportResearchSheetButton').addEventListener('click', exportResearchSheet);
 $('#askPartButton').addEventListener('click', () => doubts.show());
 $('#sidebarCreateButton').addEventListener('click', openProjectDialog);
@@ -5932,6 +5769,45 @@ look = installLook({
   // Pictures for a mirror and for videos have the object in the middle.
   controls, studying: () => !$('#howPanel').classList.contains('hidden') || !$('#gestureHud').classList.contains('hidden') || xrayEnabled,
   centred: () => pepperGhostEnabled || clipRecorder?.state === 'recording',
+});
+installFilm({
+  button: $('#explainerVideoButton'), scene, renderer, modelRoot, components, geometryById, info: () => projectInfo,
+  teacher: upgrades.teacher, bounds: shownBounds, canMove: () => upgrades.canMove(), guideSteps: () => upgrades.guideSteps(),
+  download: downloadBlob, fileName: exportFilename,
+  move: moveModel, setClock: (time) => upgrades.setClock(time),
+  /** The side the person looks at the object from. */
+  front: () => Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z),
+  /** Hands the model to a film. What comes back puts everything as it was. */
+  borrow() {
+    const { look: shown } = upgrades.teacher, before = { motion: engineMotion, sound: soundEnabled, ratio: renderer.getPixelRatio(), apart: exploded, xray: xrayEnabled, focus: shown.focus, inside: shown.inside, flowing: shown.flowing, turn: modelRoot.rotation.y, selected: selectedId };
+    stopVoicePlayback();
+    if (partDetailMode) closePartView();
+    if (before.sound) setSoundEnabled(false);
+    xrayEnabled = false;
+    selectedId = null;
+    updateSelection();
+    updateModelVisuals();
+    exploded = false;
+    moveModel(0, 0);
+    setMotion(true);
+    filming = true;
+    return () => {
+      filming = false;
+      Object.assign(shown, { focus: before.focus, flowing: before.flowing });
+      shown.setInside(before.inside);
+      shown.apply();
+      modelRoot.rotation.y = before.turn;
+      xrayEnabled = before.xray;
+      exploded = before.apart;
+      selectedId = before.selected;
+      updateSelection();
+      setMotion(before.motion);
+      if (before.sound) setSoundEnabled(true);
+      renderer.setPixelRatio(before.ratio);
+      fitRenderer();
+      pace.wake(performance.now());
+    };
+  },
 });
 installVoices({ before: $('#sidebarImportButton').previousElementSibling, say: speakVoice });
 

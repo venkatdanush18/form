@@ -7,6 +7,7 @@ try { chosen = localStorage.getItem(KEY) || ''; } catch (error) { /* the choice 
 
 export const voice = () => (known.voices.some((item) => item.id === chosen) ? chosen : known.voices[0]?.id || 'heart');
 export const ready = () => known.ready;
+export const voiceName = () => known.voices.find((item) => item.id === voice())?.name || 'The storyteller';
 
 /** One piece of speech as a WAV file. */
 export async function wav(text, signal) {
