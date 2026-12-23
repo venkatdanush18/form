@@ -1,7 +1,7 @@
 .compare-dialog { width: min(1180px, calc(100vw - 48px)); max-width: none; height: min(760px, calc(100vh - 48px)); max-height: none; padding: 0; border: 0; border-radius: 28px; overflow: hidden; background: linear-gradient(#5e9df0, #cfe3fb 55%, #dfe9f6); color: var(--text); box-shadow: 0 30px 80px rgb(4 21 58 / 40%); }
 .compare-dialog[open] { display: grid; grid-template-columns: 1fr 380px; }
 .compare-dialog::backdrop { background: rgb(5 20 54 / 55%); }
-.compare-dialog.is-choosing { width: min(520px, calc(100vw - 48px)); height: auto; max-height: calc(100vh - 48px); }
+.compare-dialog.is-choosing { width: min(520px, calc(100vw - 48px)); height: fit-content; max-height: calc(100vh - 48px); }
 .compare-dialog.is-choosing[open] { grid-template-columns: 1fr; }
 .compare-dialog.is-choosing .compare-stage { display: none; }
 .compare-stage { position: relative; min-width: 0; min-height: 0; }
