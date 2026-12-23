@@ -13,7 +13,7 @@ import re
 import urllib.request
 from typing import Callable
 
-from . import blueprints, gentle
+from . import blueprints, gentle, looks
 from .research import Measurement, Research, context_for_planner, find_evidence, format_length, stem, terms
 
 SHAPES = {
@@ -46,11 +46,11 @@ PLAN_SCHEMA = {
                     "name": {"type": "string"}, "system": {"type": "string"}, "role": {"type": "string"},
                     "shape": {"type": "string", "enum": list(SHAPES)}, "axis": {"type": "string", "enum": ["x", "y", "z"]},
                     "w": {"type": "number"}, "h": {"type": "number"}, "d": {"type": "number"},
-                    "material": {"type": "string", "enum": MATERIALS},
+                    "material": {"type": "string", "enum": MATERIALS}, "colour": {"type": "string", "enum": looks.CHOICES},
                     "place": {"type": "string", "enum": [item for item in RELATIONS if item != "at"]}, "target": {"type": "string"},
                     "count": {"type": "integer"}, "pattern": {"type": "string", "enum": PATTERNS}, "detail": {"type": "integer"},
                 },
-                "required": ["name", "system", "role", "shape", "axis", "w", "h", "d", "material", "place", "target", "count", "pattern", "detail"],
+                "required": ["name", "system", "role", "shape", "axis", "w", "h", "d", "material", "colour", "place", "target", "count", "pattern", "detail"],
             },
         },
     },
@@ -76,31 +76,32 @@ count and pattern: identical copies are ONE entry with the size of one copy. rin
 A set of blades is ONE entry with shape blades, count 1, detail = number of blades, and size = the full rotor.
 detail = number of blades, teeth, spokes, coil turns or fins; else 0.
 List 10 to 14 parts, with at least 4 inside housings if the object has working internals.
+colour = the usual paint, plastic or fabric colour of this part on the real object. natural = bare metal, wood, stone, clear glass, or when you are not sure.
 role = at most 12 words: what the part does."""
 
 
 # Worked examples teach a small model nesting, contact and scale better than more rules do.
-COLUMNS = "name|system|role|shape|axis|w|h|d|material|place|target|count|pattern|detail"
+COLUMNS = "name|system|role|shape|axis|w|h|d|material|colour|place|target|count|pattern|detail"
 EXAMPLES = {
     "Bench grinder": """layout: The main body is a motor housing that points left to right. A pedestal and a flat base plate are below it. One grinding wheel is at each end. unit mm, overall 330,235,190
-Motor housing|Drive|Encloses and cools the electric motor.|cylinder|x|210|140|140|painted-metal|base||1|single|0
-Pedestal|Support|Raises the motor above the base plate.|box|y|110|60|110|painted-metal|below|Motor housing|1|single|0
-Base plate|Support|Stands on the bench.|box|y|260|25|170|painted-metal|below|Pedestal|1|single|0
-Left wheel|Grinding|Coarse wheel clamped to the shaft.|tube|x|25|150|150|stone|left|Motor housing|1|single|0
-Right wheel|Grinding|Fine wheel clamped to the shaft.|tube|x|25|150|150|stone|right|Motor housing|1|single|0
-Switch|Electrical|Connects mains power to the motor.|box|z|30|22|12|plastic|front|Pedestal|1|single|0
-Stator|Drive|Creates the rotating magnetic field.|windings|x|80|118|118|copper|inside|Motor housing|1|single|12
-Rotor|Drive|Turns inside the stator.|finned|x|75|58|58|steel|inside|Stator|1|single|8
-Shaft|Drive|Carries torque to both wheels.|shaft|x|330|16|16|steel|through|Rotor|1|single|0""",
+Motor housing|Drive|Encloses and cools the electric motor.|cylinder|x|210|140|140|painted-metal|grey|base||1|single|0
+Pedestal|Support|Raises the motor above the base plate.|box|y|110|60|110|painted-metal|grey|below|Motor housing|1|single|0
+Base plate|Support|Stands on the bench.|box|y|260|25|170|painted-metal|grey|below|Pedestal|1|single|0
+Left wheel|Grinding|Coarse wheel clamped to the shaft.|tube|x|25|150|150|stone|natural|left|Motor housing|1|single|0
+Right wheel|Grinding|Fine wheel clamped to the shaft.|tube|x|25|150|150|stone|natural|right|Motor housing|1|single|0
+Switch|Electrical|Connects mains power to the motor.|box|z|30|22|12|plastic|black|front|Pedestal|1|single|0
+Stator|Drive|Creates the rotating magnetic field.|windings|x|80|118|118|copper|natural|inside|Motor housing|1|single|12
+Rotor|Drive|Turns inside the stator.|finned|x|75|58|58|steel|natural|inside|Stator|1|single|8
+Shaft|Drive|Carries torque to both wheels.|shaft|x|330|16|16|steel|natural|through|Rotor|1|single|0""",
     "Floor-standing telescope": """layout: The main body is a long tube that points forward. The mount is below it, on a tall pillar with a round foot. The lens is at the front and the eyepiece is behind. unit mm, overall 300,1330,900
-Main tube|Optics|Holds the optics in line and blocks stray light.|tube|z|120|120|700|aluminium|base||1|single|0
-Lens cell|Optics|Holds the front lens.|tube|z|135|135|60|dark-metal|front|Main tube|1|single|0
-Focuser|Optics|Slides the eyepiece to focus.|cylinder|z|55|55|100|dark-metal|behind|Main tube|1|single|0
-Eyepiece|Optics|Magnifies the image.|cylinder|z|32|32|40|plastic|behind|Focuser|1|single|0
-Mount head|Mount|Lets the tube turn and tilt.|sphere|y|110|110|110|dark-metal|below|Main tube|1|single|0
-Pillar|Mount|Raises the mount to eye height.|cylinder|y|70|1060|70|aluminium|below|Mount head|1|single|0
-Foot|Mount|Spreads the load on the floor.|cylinder|y|300|40|300|steel|below|Pillar|1|single|0
-Objective lens|Optics|Gathers light and forms the image.|cylinder|z|100|100|14|glass|inside|Main tube|1|single|0""",
+Main tube|Optics|Holds the optics in line and blocks stray light.|tube|z|120|120|700|aluminium|white|base||1|single|0
+Lens cell|Optics|Holds the front lens.|tube|z|135|135|60|dark-metal|natural|front|Main tube|1|single|0
+Focuser|Optics|Slides the eyepiece to focus.|cylinder|z|55|55|100|dark-metal|natural|behind|Main tube|1|single|0
+Eyepiece|Optics|Magnifies the image.|cylinder|z|32|32|40|plastic|black|behind|Focuser|1|single|0
+Mount head|Mount|Lets the tube turn and tilt.|sphere|y|110|110|110|dark-metal|natural|below|Main tube|1|single|0
+Pillar|Mount|Raises the mount to eye height.|cylinder|y|70|1060|70|aluminium|natural|below|Mount head|1|single|0
+Foot|Mount|Spreads the load on the floor.|cylinder|y|300|40|300|steel|natural|below|Pillar|1|single|0
+Objective lens|Optics|Gathers light and forms the image.|cylinder|z|100|100|14|glass|natural|inside|Main tube|1|single|0""",
 }
 
 
@@ -263,6 +264,7 @@ def clean_plan(raw: dict, name: str) -> list[dict]:
             "name": label[0].upper() + label[1:], "system": str(item.get("system") or "General")[:60], "role": str(item.get("role") or "").strip()[:240],
             "shape": shape, "axis": item.get("axis") if item.get("axis") in {"x", "y", "z"} else "y", "size": size,
             "material": item.get("material") if item.get("material") in MATERIALS else "steel",
+            "colour": item.get("colour") if item.get("colour") in looks.CHOICES else "natural",
             "place": place if place == "at" or parts else "base", "target": target["name"] if parts and target and place != "at" else "", "pos": pos,
             "count": count, "pattern": pattern, "detail": detail,
         }

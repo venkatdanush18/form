@@ -74,7 +74,8 @@ export class Hologram {
     uniforms.picture.value = map;
     uniforms.pictured.value = map ? 1 : 0;
     // A part that is dimmed, see-through or lit up on the real model looks that way here too.
-    uniforms.strength.value = source.transparent ? source.opacity : 1;
+    const glass = source.userData.glass; // clear glass still needs an outline here
+    uniforms.strength.value = !source.transparent ? 1 : glass ? source.opacity / glass * Math.max(0.5, glass) : source.opacity;
     uniforms.lit.value = source.emissive && source.emissiveIntensity === 0.35 && source.emissive.getHex() ? 1 : 0;
     uniforms.time.value = this.time;
     material.depthWrite = source.depthWrite;
