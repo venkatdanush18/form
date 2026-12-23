@@ -1,0 +1,9 @@
+.voice-choice { padding: 6px 0 10px; }
+.voice-choice-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 6px 8px 0; }
+.voice-choice-list button { display: grid; gap: 2px; min-width: 0; min-height: 44px; padding: 8px 4px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: center; cursor: pointer; }
+.voice-choice-list b { font-size: 13px; font-weight: 650; }
+.voice-choice-list small { font-size: 11px; line-height: 1.2; opacity: .78; }
+.voice-choice-list button[aria-checked="true"] { border-color: #2f86ff; background: color-mix(in srgb, #2f86ff 18%, transparent); }
+.voice-choice-list button:focus-visible { outline: 2px solid #2f86ff; outline-offset: 2px; }
+.voice-choice-list button:disabled { opacity: .5; cursor: default; }
+.voice-choice-note { margin: 8px 11px 0; font-size: 12px; line-height: 1.4; opacity: .85; }

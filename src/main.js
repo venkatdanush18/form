@@ -15,6 +15,7 @@ import { installWhatIf } from './whatif/index.js';
 import { installCamera } from './camera/index.js';
 import { installWorkshop } from './workshop/index.js';
 import { installDoubts } from './doubts/index.js';
+import { installVoices, pieces, ready as voicesReady } from './voices/index.js';
 
 const $ = (selector) => document.querySelector(selector);
 const experience = $('#experience');
@@ -5312,7 +5313,7 @@ function playBrowserVoice(message, requestId) {
 }
 
 async function speakVoice(text) {
-  const message = String(text || '').trim().slice(0, 520);
+  const message = String(text || '').trim().slice(0, voicesReady() ? 2400 : 520);
   if (!message) return;
   stopVoicePlayback();
   const requestId = voiceSpeechRequestId;
@@ -5322,28 +5323,28 @@ async function speakVoice(text) {
   }
   const controller = new AbortController();
   voiceSpeechController = controller;
-  const timeout = setTimeout(() => controller.abort(), 8500);
+  let rest = message;
+  // The first words may take a moment, because the voice has to be loaded.
+  let timeout = setTimeout(() => controller.abort(), 15000);
   try {
-    const response = await fetch('/api/speech', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: message }),
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error('Natural voice unavailable.');
-    const blob = await response.blob();
-    if (!blob.size || requestId !== voiceSpeechRequestId) throw new Error('Speech playback was cancelled.');
-    voiceAudioUrl = URL.createObjectURL(blob);
-    voiceAudio = new Audio(voiceAudioUrl);
-    voiceAudio.preload = 'auto';
-    voiceAudio.playbackRate = voicePace;
-    voiceAudio.onended = () => finishVoicePlayback(requestId);
-    voiceAudio.onerror = () => {
-      if (requestId === voiceSpeechRequestId) playBrowserVoice(message, requestId);
-    };
-    await voiceAudio.play();
+    for await (const piece of pieces(message, controller.signal)) {
+      clearTimeout(timeout);
+      if (requestId !== voiceSpeechRequestId) return;
+      rest = piece.rest;
+      if (!piece.file) throw new Error('Natural voice unavailable.');
+      if (voiceAudioUrl) URL.revokeObjectURL(voiceAudioUrl);
+      voiceAudioUrl = URL.createObjectURL(piece.file);
+      const audio = voiceAudio = new Audio(voiceAudioUrl);
+      audio.playbackRate = voicePace;
+      await new Promise((done, fail) => { audio.onended = done; audio.onerror = fail; audio.play().catch(fail); });
+      if (requestId !== voiceSpeechRequestId) return;
+      timeout = setTimeout(() => controller.abort(), 15000);
+    }
+    finishVoicePlayback(requestId);
   } catch (error) {
-    if (requestId === voiceSpeechRequestId) playBrowserVoice(message, requestId);
+    if (requestId !== voiceSpeechRequestId) return;
+    voiceAudio = null;
+    playBrowserVoice(rest, requestId);
   } finally {
     clearTimeout(timeout);
     if (voiceSpeechController === controller) voiceSpeechController = null;
@@ -5934,6 +5935,7 @@ look = installLook({
   controls, studying: () => !$('#howPanel').classList.contains('hidden') || !$('#gestureHud').classList.contains('hidden') || xrayEnabled,
   centred: () => pepperGhostEnabled || clipRecorder?.state === 'recording',
 });
+installVoices({ before: $('#sidebarImportButton').previousElementSibling, say: speakVoice });
 
 modelMarks = installMarks({
   info: () => projectInfo, wrong: wrongObject, toast: showToast,
