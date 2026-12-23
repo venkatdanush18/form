@@ -4,13 +4,15 @@ import * as THREE from 'three';
 
 /** Another place needs one 2:1 panorama in brand/places and one line here.
  *  turn: which way the picture faces. eye: how high the photographer's camera stood, in object sizes. reach: how far the walls or the sky are.
- *  gloss: how much the floor reflects. blue: how much film colour. soft: lens blur. light and sun: the light on the object. */
+ *  light and dark: the same place by day and at night. gloss: how much the floor reflects. blue: how much film colour. soft: lens blur. light and sun: the light on the object. */
 export const PLACES = {
-  hangar: { file: '/brand/places/hangar.jpg', turn: 50, homeTurn: 10, eye: 0.5, reach: 5, gloss: 0.5, tint: [0.92, 1, 1.12], blue: 0.8, soft: 1.3, homeSoft: 0.7, bright: 1.1, phi: 1.47, homeHigh: 1.2, homeLook: 2, light: 1.3, sun: [0xfff3e2, 3.3] },
+  warehouse: { file: '/brand/places/warehouse.jpg', turn: 165, homeTurn: 125, eye: 0.5, reach: 6, phi: 1.48, homeHigh: 1.2, homeLook: 2, gloss: 0.5, soft: 1.1, homeSoft: 0.5,
+    light: { tint: [0.95, 1.05, 1.1], blue: 0.5, bright: 1.38, film: 0.45, night: 0, air: [0.72, 0.84, 1], edge: 0, light: 1.3, shadow: 0.42, sun: [0xfff3e2, 3.3] },
+    dark: { tint: [1, 1, 1.05], blue: 0.85, bright: 0.86, film: 1, night: 1, air: [0.03, 0.09, 0.26], edge: 0.8, light: 1.35, shadow: 0.6, sun: [0xeaf2ff, 3] } },
 };
 
 const SHOW = `
-varying vec2 at; uniform sampler2D picture; uniform int many; uniform mat4 back, turned; uniform vec3 eye, centre, tint; uniform float high, reach, turn, blue, soft, wide, ready, bright, film;
+varying vec2 at; uniform sampler2D picture; uniform int many; uniform mat4 back, turned; uniform vec3 eye, centre, tint; uniform vec3 air; uniform float night, rimmed, high, reach, turn, blue, soft, wide, ready, bright, film;
 vec3 look(vec3 d, float blur) {
   float a = atan(d.z, d.x) / 6.2831853 + .5 + turn; vec2 uv = vec2(a, asin(clamp(d.y, -1., 1.)) / 3.14159265 + .5);
   return textureLod(picture, uv, blur).rgb;
@@ -29,6 +31,7 @@ void main() {
   float far = min(dome, ground); vec3 hit = from + d * far, way = normalize(hit - lens);
   float near = length(from), blur = soft * 7. * smoothstep(near * .9, near * 2.6, far);
   vec3 colour = pow(gather(way, blur), vec3(2.2)) * tint;
+  colour *= mix(1., smoothstep(.0, .75, dot(colour, vec3(.3333))) * .8 + .06, night); // at night only what the lamps reach is bright
   float grey = dot(colour, vec3(.2126, .7152, .0722));
   // Film colour: dark places go deep blue and light places stay white.
   vec3 graded = mix(mix(vec3(.003, .022, .10), vec3(.075, .27, .72), smoothstep(0., .34, grey)), vec3(.94, .975, 1.03), smoothstep(.2, .82, grey));
@@ -39,8 +42,8 @@ void main() {
     colour = mix(colour, colour * colour * (3. - 2. * colour), .55 * film);
     colour += vec3(.50, .72, 1.) * dot(glow, vec3(.333)) / 6. * .75 * film;
     float mist = (1. - exp(-max(0., far - near) / reach * .55)) * exp(-abs(way.y) * 5.);
-    colour = mix(colour, vec3(.055, .15, .36), mist * .42 * film);
-    vec2 edge = at - .5; colour *= mix(1., smoothstep(1.05, .25, length(edge * vec2(1., .85)) * 1.25), .7 * film);
+    colour = mix(colour, air, mist * mix(.7, .42, night) * film);
+    vec2 edge = at - .5; colour *= mix(1., smoothstep(1.05, .25, length(edge * vec2(1., .85)) * 1.25), rimmed);
     colour += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) * .006;
   }
   colour = pow(clamp(colour, 0., 1.), vec3(1. / 2.2));
@@ -48,8 +51,9 @@ void main() {
 }`;
 
 export class Place {
-  constructor(name) {
-    this.about = { ...PLACES[name] };
+  constructor(name, mode = 'light') {
+    this.base = PLACES[name];
+    this.about = { ...this.base, ...this.base[mode] };
     this.quality = 0;
     this.moved = -1e9;
     this.view = '';
@@ -61,7 +65,7 @@ export class Place {
     this.scene = new THREE.Scene();
     this.flat = new THREE.Camera();
     const uniform = (value) => ({ value });
-    this.uniforms = { picture: uniform(null), back: uniform(new THREE.Matrix4()), turned: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), centre: uniform(new THREE.Vector3()), tint: uniform(new THREE.Vector3()), high: uniform(1), reach: uniform(10), turn: uniform(0), blue: uniform(0), soft: uniform(1), wide: uniform(4096), ready: uniform(0), bright: uniform(1), film: uniform(0), many: uniform(20) };
+    this.uniforms = { picture: uniform(null), back: uniform(new THREE.Matrix4()), turned: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), centre: uniform(new THREE.Vector3()), tint: uniform(new THREE.Vector3()), high: uniform(1), reach: uniform(10), turn: uniform(0), blue: uniform(0), soft: uniform(1), wide: uniform(4096), ready: uniform(0), bright: uniform(1), film: uniform(0), many: uniform(20), air: uniform(new THREE.Vector3()), night: uniform(0), rimmed: uniform(0) };
     const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: SHOW, depthTest: false }));
     sheet.frustumCulled = false;
     this.scene.add(sheet);
@@ -71,19 +75,33 @@ export class Place {
       this.uniforms.picture.value = texture;
       this.uniforms.wide.value = texture.image.width;
       this.uniforms.ready.value = 1;
-      const small = document.createElement('canvas'); // a small copy is enough to light the object
-      small.width = 1024; small.height = 512;
-      const pen = small.getContext('2d', { willReadFrequently: true }), { tint, blue } = this.about;
-      pen.drawImage(texture.image, 0, 0, 1024, 512);
-      const dots = pen.getImageData(0, 0, 1024, 512), ramp = (low, high, x) => { const t = Math.min(1, Math.max(0, (x - low) / (high - low))); return t * t * (3 - 2 * t); };
-      for (let i = 0; i < dots.data.length; i += 4) { // the light in the place has the same film colour
-        const c = [0, 1, 2].map((k) => (dots.data[i + k] / 255) ** 2.2 * tint[k]), grey = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722, one = ramp(0, 0.34, grey), two = ramp(0.2, 0.82, grey);
-        [[0.003, 0.075, 0.94], [0.022, 0.27, 0.975], [0.10, 0.72, 1.03]].forEach(([dark, middle, light], k) => { const film = (dark + (middle - dark) * one) * (1 - two) + light * two, half = grey + (film - grey) * 0.45; dots.data[i + k] = 255 * Math.min(1, c[k] + (half - c[k]) * blue) ** (1 / 2.2); });
-      }
-      pen.putImageData(dots, 0, 0);
-      this.seen = '';
-      this.around = Object.assign(new THREE.CanvasTexture(small), { mapping: THREE.EquirectangularReflectionMapping, colorSpace: THREE.SRGBColorSpace });
+      this.image = texture.image;
+      this.lightFrom(texture.image);
     });
+  }
+
+  /** A small copy of the picture, with the film colour of the mode, lights the object. */
+  lightFrom(image) {
+    this.around?.dispose();
+    const small = document.createElement('canvas'); // a small copy is enough to light the object
+    small.width = 1024; small.height = 512;
+    const pen = small.getContext('2d', { willReadFrequently: true }), { tint, blue } = this.about;
+    pen.drawImage(image, 0, 0, 1024, 512);
+    const dots = pen.getImageData(0, 0, 1024, 512), ramp = (low, high, x) => { const t = Math.min(1, Math.max(0, (x - low) / (high - low))); return t * t * (3 - 2 * t); };
+    for (let i = 0; i < dots.data.length; i += 4) { // the light in the place has the same film colour
+      const c = [0, 1, 2].map((k) => (dots.data[i + k] / 255) ** 2.2 * tint[k]), grey = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722, one = ramp(0, 0.34, grey), two = ramp(0.2, 0.82, grey);
+      [[0.003, 0.075, 0.94], [0.022, 0.27, 0.975], [0.10, 0.72, 1.03]].forEach(([dark, middle, light], k) => { const film = (dark + (middle - dark) * one) * (1 - two) + light * two, half = grey + (film - grey) * 0.45; dots.data[i + k] = 255 * Math.min(1, c[k] + (half - c[k]) * blue) ** (1 / 2.2); });
+    }
+    pen.putImageData(dots, 0, 0);
+    this.seen = '';
+    this.around = Object.assign(new THREE.CanvasTexture(small), { mapping: THREE.EquirectangularReflectionMapping, colorSpace: THREE.SRGBColorSpace });
+  }
+
+  /** 'light' is the place by day, 'dark' is the place at night. */
+  setMode(mode) {
+    this.about = { ...this.base, ...this.base[mode] };
+    this.seen = '';
+    if (this.image) this.lightFrom(this.image);
   }
 
   /** Draws only when the camera, the size or the place changed. force is for a copy of the picture. */
@@ -108,6 +126,7 @@ export class Place {
     if (open) u.centre.value.set(centre.x, floor, centre.z); else u.centre.value.set(0, 0, 0);
     u.high.value = about.eye * scale; u.reach.value = about.reach * scale; u.turn.value = (open ? about.turn : about.homeTurn ?? about.turn) / 360;
     u.tint.value.fromArray(about.tint); u.blue.value = about.blue; u.soft.value = open ? about.soft : about.homeSoft ?? about.soft; u.bright.value = about.bright ?? 1; u.film.value = about.film ?? 1;
+    u.air.value.fromArray(about.air); u.night.value = about.night; u.rimmed.value = about.edge;
     // From far away the walls move back, so that the camera never leaves the place.
     u.reach.value = Math.max(u.reach.value, u.eye.value.distanceTo(u.centre.value) * 1.15);
     const view = [u.high.value, ...u.back.value.elements, ...u.turned.value.elements, ...u.centre.value].map((n) => n.toFixed(4)).join();

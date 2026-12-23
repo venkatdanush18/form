@@ -4,6 +4,6 @@ One photograph of everything around a point. `src/look/place.js` lays it on a fl
 
 | File | Made from | Licence |
 | --- | --- | --- |
-| `hangar.jpg` | [Hangar Interior](https://polyhaven.com/a/hangar_interior), Poly Haven | CC0 |
+| `warehouse.jpg` | [Empty Warehouse 01](https://polyhaven.com/a/empty_warehouse_01), Poly Haven | CC0 |
 
-FORM gives the picture its blue film colour while it draws, so the file keeps the colours of the photograph.
+FORM gives the picture its film colour, by day and at night, while it draws, so the file keeps the colours of the photograph.

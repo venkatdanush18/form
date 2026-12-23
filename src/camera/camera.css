@@ -1,6 +1,6 @@
-.look-search-camera { display: grid; flex: 0 0 38px; height: 38px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--deep); cursor: pointer; }
-.look-search-camera:hover, .look-search-camera:focus-visible { background: #e6f0ff; }
-.camera-dialog { width: min(980px, calc(100vw - 48px)); max-width: none; height: min(600px, calc(100vh - 48px)); max-height: none; padding: 0; border: 0; border-radius: 28px; overflow: hidden; background: #f8fbff; color: #08275c; }
+.look-search-camera { display: grid; flex: 0 0 38px; height: 38px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--link); cursor: pointer; }
+.look-search-camera:hover, .look-search-camera:focus-visible { background: var(--paper-on); }
+.camera-dialog { width: min(980px, calc(100vw - 48px)); max-width: none; height: min(600px, calc(100vh - 48px)); max-height: none; padding: 0; border: 0; border-radius: 28px; overflow: hidden; background: var(--sheet); color: var(--text); }
 .camera-dialog[open] { display: grid; grid-template-columns: 1fr 340px; }
 .camera-dialog::backdrop { background: rgb(5 20 54 / 55%); }
 .camera-picture { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #06183f; }
@@ -13,17 +13,17 @@
 .camera-side { display: flex; flex-direction: column; gap: 11px; padding: 26px 24px; overflow-y: auto; font-size: 15px; line-height: 1.5; }
 .camera-side h2 { margin: 0 40px 0 0; font-size: 22px; line-height: 1.25; }
 .camera-side p { margin: 0; }
-.camera-side small { color: #46618a; font-size: 13px; }
-.camera-side button { min-height: 44px; padding: 0 16px; border: 1px solid #a9c3ea; border-radius: 14px; background: #fff; color: #08275c; font: inherit; font-weight: 600; cursor: pointer; }
-.camera-side button:hover, .camera-side button:focus-visible { background: #e6f0ff; }
+.camera-side small { color: var(--text-soft); font-size: 13px; }
+.camera-side button { min-height: 44px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 14px; background: var(--paper); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.camera-side button:hover, .camera-side button:focus-visible { background: var(--paper-on); }
 .camera-side button.is-main { border-color: #1463e0; background: #1463e0; color: #fff; }
 .camera-side button.is-main:hover, .camera-side button.is-main:focus-visible { background: #0b4fc0; }
-.camera-side button.is-quiet { border-color: transparent; background: none; color: #0b4fc0; }
+.camera-side button.is-quiet { border-color: transparent; background: none; color: var(--link); }
 .camera-side form { display: flex; gap: 8px; }
-.camera-side input { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; border: 1px solid #a9c3ea; border-radius: 14px; background: #fff; color: #08275c; font: inherit; }
+.camera-side input { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 14px; background: var(--paper); color: var(--text); font: inherit; }
 .camera-side :focus-visible { outline: 3px solid #8fc0ff; outline-offset: 1px; }
-.camera-close { position: absolute; z-index: 2; top: 16px; right: 16px; width: 38px; height: 38px; border: 0; border-radius: 50%; background: #e6f0ff; color: #08275c; font-size: 22px; cursor: pointer; }
-.camera-wait { height: 6px; border-radius: 9px; overflow: hidden; background: #d5e4fb; }
+.camera-close { position: absolute; z-index: 2; top: 16px; right: 16px; width: 38px; height: 38px; border: 0; border-radius: 50%; background: var(--paper-on); color: var(--text); font-size: 22px; cursor: pointer; }
+.camera-wait { height: 6px; border-radius: 9px; overflow: hidden; background: var(--paper-on); }
 .camera-wait::after { display: block; width: 100%; height: 100%; background: #1463e0; transform-origin: left; animation: camera-wait 12s cubic-bezier(.2, .6, .3, 1) both; content: ''; }
 @keyframes camera-wait { from { transform: scaleX(.03); } to { transform: scaleX(.94); } }
 .camera-dialog:is([data-state='none'], [data-state='starting']) { width: min(420px, calc(100vw - 48px)); height: auto; }
