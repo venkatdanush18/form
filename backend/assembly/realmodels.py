@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import difflib
 import base64
+import hashlib
 import json
 import math
 import re
@@ -57,6 +58,9 @@ PIECE = {"skull", "relief", "bust", "tooth", "claw", "footprint", "bone", "fossi
 
 # Too general to stand in for a named object: a "device" is not a pacemaker.
 VAGUE = {"vehicle", "machine", "device", "equipment", "appliance", "transport", "tool", "object", "instrument", "structure", "implant", "system", "probe", "spacecraft", "product", "thing", "item", "facility", "building", "organ", "cooker", "vessel", "container", "unit", "apparatus", "gadget", "utensil", "cookware", "kitchenware", "article", "body", "case", "kit"}
+
+
+CHECKED = Path(__file__).with_name("checked")
 
 
 def ready() -> bool:
@@ -525,6 +529,23 @@ def name_parts(model: str, name: str, sheet: Path, count: int, stopped: Callable
         if text and 1 <= entry.get("part", 0) <= count and text.casefold() not in {"unknown", "part", name.casefold()}:
             names[entry["part"] - 1] = text[0].upper() + text[1:].lower()
     return names
+
+
+def checked_names(uid: str, count: int) -> list[str]:
+    """The names of all parts of a library model, written down by looking at each part. Empty when there are none that fit."""
+    try:
+        names = json.loads((CHECKED / f"{uid}.json").read_text(encoding="utf-8"))["names"]
+    except (OSError, ValueError, KeyError):
+        return []
+    return [str(label) for label in names] if len(names) == count else []
+
+
+def checked_mark(uid: str) -> str:
+    """Changes when the checked names change, so that an older build with guessed names is not reused."""
+    try:
+        return "-" + hashlib.sha256((CHECKED / f"{uid}.json").read_bytes()).hexdigest()[:8]
+    except OSError:
+        return ""
 
 
 def without_shared_prefix(labels: list[str]) -> list[str]:
