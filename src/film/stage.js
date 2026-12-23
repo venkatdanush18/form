@@ -19,7 +19,7 @@ export class Stage {
     this.level = Math.min(1, scene.environmentIntensity / 0.62); // pale objects get less light, so that they keep their detail
     const light = (colour, strength) => { const item = new THREE.DirectionalLight(colour, strength); item.userData.strength = strength; return item; };
     this.lights = new THREE.Group();
-    this.key = light(0xfff0dc, 3.6); this.rim = light(0x8fc0ff, 4.4); this.edge = light(0x4f8dff, 2);
+    this.key = light(0xfff0dc, 3.6); this.rim = light(0xb4d0ff, 4); this.edge = light(0x86b0ff, 1.8);
     this.key.castShadow = true;
     this.key.shadow.mapSize.set(2048, 2048);
     this.key.shadow.bias = -0.0003; this.key.shadow.normalBias = 0.012; this.key.shadow.radius = 6;
@@ -29,6 +29,7 @@ export class Stage {
     renderer.setPixelRatio(1);
     renderer.setSize(width, height, false);
     this.whole = this.sphere(null);
+    this.tall = app.bounds().getSize(new THREE.Vector3()).y;
     if (!floats) this.addFloor(scene);
     this.room = this.paintRoom();
   }
@@ -113,7 +114,7 @@ export class Stage {
     place(key, 1.2, -1.8, 1.7); place(rim, -1.7, 1.5, 1.1); place(edge, -1.2, -1.7, 0.5);
     const lens = key.shadow.camera, span = whole.radius * (this.open ? 2.6 : 1.7);
     if (lens.right !== span) { Object.assign(lens, { left: -span, right: span, top: span, bottom: -span, near: reach * 0.2, far: reach * 6 }); lens.updateProjectionMatrix(); }
-    key.intensity = key.userData.strength * this.level * gloom; rim.intensity = rim.userData.strength * (0.5 + 0.5 * this.level) * (0.6 + 0.4 * gloom); edge.intensity = edge.userData.strength * this.level;
+    key.intensity = key.userData.strength * this.level * gloom; rim.intensity = rim.userData.strength * (0.15 + 0.85 * this.level) * (0.6 + 0.4 * gloom); edge.intensity = edge.userData.strength * this.level;
     scene.environmentIntensity = 0.42 * this.level * (0.3 + 0.7 * gloom);
     const close = Math.min(1, subject.radius / whole.radius);
     this.cinema.render(scene, camera, { radius: whole.radius * (0.35 + 0.65 * close), blur, shade: true, focus: { at: distance, deep: cut.shot.id === 'parts' ? subject.radius * 1.25 : Math.max(subject.radius, whole.radius * 0.3) * 0.95 } });

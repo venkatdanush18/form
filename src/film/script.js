@@ -60,8 +60,10 @@ const HEART = [
 /** The first sentences of a text, at most `most` of them and about `longest` letters. */
 export function brief(text, most = 2, longest = 170) {
   const all = sentences(String(text || '').replace(/\s*\([^)]*\)/g, ''), 400).flatMap((piece) => piece.match(/.+?[.!?]+(?=\s|$)|.+$/g) || []).map((item) => item.trim());
+  // Half a quotation and very long sentences are hard to follow by ear, so they are left out when there is something else.
+  const easy = all.filter((item) => item.length <= 180 && (item.match(/["“”]/g) || []).length % 2 === 0);
   const kept = [];
-  for (const item of all) { if (kept.length && (kept.length >= most || kept.join(' ').length + item.length > longest)) break; kept.push(item); }
+  for (const item of easy.length ? easy : all) { if (kept.length && (kept.length >= most || kept.join(' ').length + item.length > longest)) break; kept.push(item); }
   return kept.map((item) => (/[.!?]$/.test(item) ? item : `${item}.`));
 }
 
@@ -71,7 +73,7 @@ export function surpriseIn(steps) {
     if (step.sure === false) continue;
     const told = brief(step.simple || step.text).join(' ');
     for (const text of [step.school, step.expert]) {
-      const found = brief(text, 9, 2000).find((line) => /\d/.test(line) && line.length < 170 && !told.includes(line));
+      const found = brief(text, 9, 2000).find((line) => /\d/.test(line) && line.length < 150 && !told.includes(line));
       if (found) return { text: found, parts: step.parts, source: step.source };
     }
   }
@@ -91,14 +93,14 @@ function chosen(steps, most) {
  * find: gives the ids of the parts whose name fits a pattern.
  * Gives { scenes: [{ id, say, parts, still }], sources, unsure } or null when there is nothing certain to tell.
  */
-export function screenplay({ name, kind = 'machine', heart = false, moves = false, steps = [], law = null, fact = null, sources = [], person = null, named = [], count = 0, apart = false, find = () => [] }) {
+export function screenplay({ name, title = '', kind = 'machine', heart = false, moves = false, steps = [], law = null, fact = null, sources = [], person = null, named = [], count = 0, apart = false, find = () => [] }) {
   const used = [...sources];
   if (heart) return { scenes: HEART.filter((scene) => scene.id !== 'person' || person).map(({ each, ...scene }) => ({ ...(each && { each: each.map(find) }), parts: scene.at ? steps[scene.at]?.parts || [] : [], flow: scene.at ? steps[scene.at]?.flow : null, ...scene })), sources: used, unsure: false };
   const place = kind === 'place', told = steps.filter((step) => brief(step.simple || step.text).length);
   const sure = told.filter((step) => step.sure !== false), journey = chosen(sure.length >= 3 ? sure : told, 6);
   if (journey.length < 2) return null;
   const proper = place || /[A-Z].*\s[A-Z]/.test(plain(name)) && !/^[A-Z][a-z]+( [a-z]+)*$/.test(plain(name)) && kind !== 'machine';
-  const thing = called(name, proper), hook = !place && HOOKS.find(([pattern]) => pattern.test(plain(name)));
+  const thing = title || called(name, proper), hook = !place && HOOKS.find(([pattern]) => pattern.test(plain(name)));
   const scenes = [
     { id: 'hook', say: hook ? hook[1] : PLAIN_HOOK[place ? 'place' : moves ? 'moves' : 'still'], parts: journey.find((step) => step.parts?.length)?.parts || [] },
     { id: 'title', say: [`This is ${thing}.`], parts: [] },

@@ -37,12 +37,13 @@ export async function storyOf(app, tell, stopped) {
   const told = teacher.steps(), kind = teacher.subject.touring ? 'place' : 'machine', heart = teacher.isHeart();
   // Without a lesson, the order worked out from part names still tells something, but no line without a part.
   const steps = (told || (app.guideSteps() || []).filter((step) => step.parts?.length))
+    .filter((step) => !step.timeline && !/^The article FORM read/.test(step.text)) // notes for a reader, not for a listener
     .map((step) => ({ ...step, sure: told ? step.tour || step.written || heart || !!info.sample || !!step.source : true }));
   const rule = kind === 'machine' && !heart ? ruleFor(info.name) : null;
-  const { person, figure } = await someone(app, kind, heart), { named, star } = mainParts(app, steps), apart = canOpen(app, kind, heart);
-  const play = screenplay({ person, named: heart ? [] : named, count: app.components.length, apart, find: (pattern) => app.components.filter((part) => pattern.test(part.name)).map((part) => part.id), name: info.name, kind, heart, moves: app.canMove(), steps, law: rule && { law: rule.law, source: rule.source }, fact: rule || heart ? null : surpriseIn(steps), sources: teacher.sources() });
+  const { person, figure, height } = await someone(app, kind, heart), { named, star } = mainParts(app, steps), apart = canOpen(app, kind, heart);
+  const play = screenplay({ person, title: kind === 'place' ? teacher.subject.data.name : '', named: heart ? [] : named, count: app.components.length, apart, find: (pattern) => app.components.filter((part) => pattern.test(part.name)).map((part) => part.id), name: info.name, kind, heart, moves: app.canMove(), steps, law: rule && { law: rule.law, source: rule.source }, fact: rule || heart ? null : surpriseIn(steps), sources: teacher.sources() });
   if (play && !heart && star.length) play.scenes[0].parts = star;
-  return play && { ...play, kind, heart, figure, apart, person, guessed: !told };
+  return play && { ...play, kind, heart, figure, height, apart, person, guessed: !told };
 }
 
 /**
@@ -55,7 +56,7 @@ function mainParts(app, steps) {
     const told = about.filter((parts) => parts.some((id) => ids.includes(id))).length, size = Math.max(...ids.map((id) => sizes.get(id) || 0)) / largest;
     return { name, ids, told, first: about.findIndex((parts) => parts.some((id) => ids.includes(id))), size, worth: (ids.some((id) => moving.has(id)) ? 1.4 : 0) + Math.min(told, 3) * 0.6 + size };
   });
-  const star = list.filter((group) => group.size > 0.25 && group.size < 0.95).sort((a, b) => b.worth + b.size - a.worth - a.size)[0];
+  const star = list.filter((group) => group.size > 0.25 && (group.size < 0.95 || group.ids.some((id) => moving.has(id)))).sort((a, b) => b.worth + b.size - a.worth - a.size)[0];
   return { star: star?.ids || [], named: list.filter((group) => group.told).sort((a, b) => b.worth - a.worth).slice(0, 5).sort((a, b) => a.first - b.first) };
 }
 
@@ -65,22 +66,32 @@ const canOpen = (app, kind, heart) => !heart && kind !== 'place' && app.componen
 /** A person in the picture: around an organ, or beside an object whose size does not come from a guess of the local AI. */
 async function someone(app, kind, heart) {
   const { assembly, name } = app.info(), organ = assembly?.kind === 'reference-anatomy';
-  const sized = !organ && app.metre() > 0 && !/local model/i.test(assembly.overall || '') && (assembly.planned_by === 'FORM blueprint' || assembly.sized_from_sources > 0 || assembly.kind === 'maker-cad');
+  const height = kind === 'place' && Number(app.teacher.subject.tour?.facts?.find((fact) => /^height$/i.test(fact.label))?.value.match(/^([\d.,]+) ?(?:m|metres?|meters?)\b/)?.[1].replace(/,/g, ''));
+  const sized = height > 0 || !organ && app.metre() > 0 && !/local model/i.test(assembly.overall || '') && (assembly.planned_by === 'FORM blueprint' || assembly.sized_from_sources > 0 || assembly.kind === 'maker-cad');
   if (!organ && !sized) return { person: null, figure: null };
   try {
     const response = await fetch(`/api/figure?name=${encodeURIComponent(organ ? (heart ? 'heart' : name) : '')}`), figure = response.ok ? await response.json() : null;
     if (!figure || (organ && !figure.place)) return { person: null, figure: null };
-    return { person: organ ? 'inside' : 'beside', figure };
+    return { person: organ ? 'inside' : 'beside', figure, height: height || 0 };
   } catch (error) { return { person: null, figure: null }; }
 }
+
+/** On the way from a small view to a large one. The middle moves only as fast as the view grows, so the subject stays in the picture. */
+function between({ from, to }, zoom) {
+  const radius = from.radius * (to.radius / from.radius) ** zoom, share = Math.abs(to.radius - from.radius) < 1e-6 ? zoom : (radius - from.radius) / (to.radius - from.radius);
+  return { radius, centre: from.centre.clone().lerp(to.centre, share) };
+}
+
+// Without a part to point at, the camera still explores: it rises along the front, stands back, or passes close by.
+const ROAM = [{ size: 0.62, from: -0.3, to: 0.35 }, { size: 1, from: 0, to: 0 }, { size: 0.5, from: 0.45, to: 0.1 }, { size: 0.8, from: 0.15, to: -0.05 }];
 
 /** Which parts are lit, and what is see-through, in one shot. */
 function dress(app, story, cut) {
   const { look, flow } = app.teacher, { shot } = cut, ids = cut.parts || shot.parts || [];
-  const lit = shot.id === 'step' || (shot.id === 'parts' && !story.apart); // parts that are taken apart can be seen as they are
+  const lit = shot.id === 'step' || shot.id === 'parts';
   const inside = story.heart ? (['parts', 'join', 'step', 'turn', 'end'].includes(shot.id) ? 'glass' : 'solid') : 'solid';
   look.flowing = story.heart && inside === 'glass';
-  look.focus = lit && ids.length && story.kind !== 'place' && ids.length < app.components.length ? { ids, tint: story.heart ? 0 : 0x050505, keep: story.heart ? 0.08 : 0.13 } : null;
+  look.focus = lit && ids.length && story.kind !== 'place' && ids.length < app.components.length ? { ids, tint: story.heart ? 0 : 0x050505, keep: story.heart ? 0.08 : shot.id === 'parts' ? 0.22 : 0.13 } : null;
   look.setInside(inside);
   look.apply();
   if (story.heart) flow.show(shot.flow === 'all' ? null : shot.flow || null);
@@ -127,7 +138,7 @@ export async function film(app, { tell, progress, preview, signal, height = 1080
   try {
     stage = new Stage(app, { width, height, floats: story.heart });
     const { whole } = stage, front = app.front(), end = plan.shots.at(-1), last = end.lines.at(-1).to + 0.35, notes = credits(info, story, !!voices);
-    const seen = story.figure && stage.addFigure(story.figure, { metre: story.person === 'beside' ? app.metre() : 0, front });
+    const seen = story.figure && stage.addFigure(story.figure, { metre: story.person !== 'beside' ? 0 : story.height ? stage.tall / story.height : app.metre(), front });
     let opened = whole;
     if (story.apart) { app.move(0, 1); app.modelRoot.updateMatrixWorld(true); opened = stage.sphere(null); app.move(0, 0); app.modelRoot.updateMatrixWorld(true); }
     if (story.heart) app.setClock(SQUEEZE[0] * BEAT); // the first knock of every heartbeat lands on the music
@@ -140,7 +151,7 @@ export async function film(app, { tell, progress, preview, signal, height = 1080
     await track_.add(sound);
     track_.close();
     const frames = Math.round(plan.length * RATE);
-    let cut = null, subject = whole;
+    let cut = null, subject = whole, roamed = 0;
     for (let i = 0; i < frames; i += 1) {
       check();
       const time = i / RATE, now = positions.findLast((item) => time >= item.from - 1e-6) || positions[0], { shot } = now;
@@ -156,11 +167,12 @@ export async function film(app, { tell, progress, preview, signal, height = 1080
         dress(app, story, cut);
         const ids = cut.parts || (shot.id === 'step' || shot.id === 'hook' ? shot.parts : null);
         app.modelRoot.updateMatrixWorld(true);
-        subject = ids?.length ? stage.sphere(ids, whole.radius * (story.kind === 'place' ? 0.42 : cut.parts ? 0.2 : 0.3)) : whole;
-        subject = { ...subject, radius: Math.min(subject.radius * (shot.id === 'step' ? 1.3 : 1), whole.radius) };
+        subject = ids?.length ? stage.sphere(ids, whole.radius * (story.kind === 'place' ? 0.42 : cut.parts ? 0.08 : 0.16)) : whole;
+        subject = { ...subject, roam: shot.id === 'step' && !shot.parts?.length && !story.heart ? ROAM[roamed++ % ROAM.length] : null, radius: Math.min(subject.radius * (shot.id === 'step' ? 1.3 : 1), whole.radius) };
       }
       const zoom = seen && shot.id === 'person' ? ease((time - shot.from - 0.7) / (shot.to - shot.from - 1.4)) : 0;
-      const size = seen && shot.id === 'person' ? { ...seen.from, centre: seen.from.centre.clone().lerp(seen.to.centre, zoom), radius: seen.from.radius * (seen.to.radius / seen.from.radius) ** zoom } : open && !cut.parts ? { ...whole, centre: whole.centre.clone().lerp(opened.centre, open), radius: whole.radius + (opened.radius - whole.radius) * open } : subject;
+      const roam = shot.id === 'step' && subject.roam;
+      const size = seen && shot.id === 'person' ? { ...seen.from, ...between(seen, zoom) } : roam ? { ...subject, centre: whole.centre.clone().setY(whole.centre.y + stage.tall / 2 * (roam.from + (roam.to - roam.from) * (time - cut.from) / (cut.to - cut.from))), radius: whole.radius * roam.size } : open && !cut.parts ? { ...whole, centre: whole.centre.clone().lerp(opened.centre, open), radius: whole.radius + (opened.radius - whole.radius) * open } : subject;
       const gloom = shot.id === 'hook' ? 0.3 + 0.55 * ease((time - 0.4) / 3) : shot.still ? 0.5 - 0.35 * ease((time - shot.from) / 2) : 1;
       stage.draw(cut, time, size, { gloom, front });
       if (time < last) drawCaption(stage.pen, width, height, plan.captions, time);
