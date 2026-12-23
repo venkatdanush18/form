@@ -88,6 +88,12 @@ export class Walk {
       best = clear; reach = far; away.copy(way); this.feet = feet;
       if (clear > far * 0.35) break;
     }
+    // A model without any ground around it begins at its walls. Then a person starts far enough outside to see it.
+    if (best < size.y * 0.5) {
+      reach += size.y * 0.9;
+      this.feet = centre.clone().addScaledVector(away, reach).setY(this.box.min.y);
+    }
+    this.edge = this.box.clone().expandByPoint(this.feet).expandByVector(new THREE.Vector3(1, 0, 1).multiplyScalar(Math.max(8 * unit, size.length() * 0.15)));
     this.eye = this.feet.y;
     this.yaw = Math.atan2(away.x, away.z);
     this.pitch = Math.min(0.5, Math.atan2(size.y * 0.35, reach));
@@ -140,8 +146,9 @@ export class Walk {
     };
     const [dx, dz] = slide(this.feet, x, z, blocked);
     if (!dx && !dz) return;
-    const next = new THREE.Vector3(this.feet.x + dx, this.feet.y, this.feet.z + dz), edge = this.box.clone().expandByVector(new THREE.Vector3(1, 0, 1).multiplyScalar(Math.max(8 * unit, this.box.getSize(new THREE.Vector3()).length() * 0.15)));
-    if (next.x < edge.min.x || next.x > edge.max.x || next.z < edge.min.z || next.z > edge.max.z) return;
+    const next = new THREE.Vector3(this.feet.x + dx, this.feet.y, this.feet.z + dz);
+    const { min, max } = this.edge;
+    if (next.x < min.x || next.x > max.x || next.z < min.z || next.z > max.z) return;
     next.y = below(next);
     this.feet.copy(next);
   }
