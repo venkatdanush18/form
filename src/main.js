@@ -5796,6 +5796,7 @@ installFilm({
     moveModel(0, 0);
     setMotion(true);
     filming = true;
+    realisticView.setPlace?.(null); // the film has its own studio light; the place comes back with the next picture
     return () => {
       filming = false;
       Object.assign(shown, { focus: before.focus, flowing: before.flowing });
