@@ -1,0 +1,180 @@
+{
+  "steps": [
+    {
+      "title": "Light meets the cornea",
+      "parts": [
+        "Left cornea",
+        "Right cornea"
+      ],
+      "missing": [],
+      "simple": "Light first goes through a clear window at the front of the eye. The window is curved, so it bends the light.",
+      "school": "The cornea is the clear, curved front of the eye. It does about two thirds of the focusing. The lens behind it does the rest.",
+      "expert": "The cornea has a power of about 43 dioptres. It bends light so strongly because the step in refractive index from air to cornea is large. It has no blood vessels, which keeps it clear, and gets most of its oxygen from the air through the tear film.",
+      "source": {
+        "quote": "Along with the anterior chamber and lens, the cornea refracts light, accounting for approximately two-thirds of the eye's total optical power.",
+        "title": "Cornea",
+        "url": "https://en.wikipedia.org/wiki/Cornea"
+      },
+      "question": [
+        "Which part of the eye bends light the most?",
+        "The cornea",
+        "The iris",
+        "The white of the eye"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The iris sets how much light gets in",
+      "parts": [
+        "Left iris",
+        "Right iris"
+      ],
+      "missing": [],
+      "simple": "The coloured ring makes the dark hole in the middle bigger or smaller. In bright light it gets small.",
+      "school": "The pupil is not a thing but a hole in the iris. Muscles in the iris make it smaller in bright light and wider in the dark, so the right amount of light gets in.",
+      "expert": "The sphincter muscle narrows the pupil under parasympathetic control, and the dilator muscle widens it under sympathetic control. A small pupil also gives a greater depth of focus and lets through less stray light.",
+      "source": {
+        "quote": "Light enters the eye through the pupil, and the iris regulates the amount of light by controlling the size of the pupil.",
+        "title": "Pupil",
+        "url": "https://en.wikipedia.org/wiki/Pupil"
+      },
+      "question": [
+        "What is the pupil?",
+        "A hole in the iris",
+        "A black lens",
+        "A small muscle"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The lens focuses near and far",
+      "parts": [
+        "Left lens",
+        "Right lens",
+        "Suspensory ligament of left lens",
+        "Suspensory ligament of right lens"
+      ],
+      "missing": [],
+      "simple": "Behind the hole is a clear lens. It gets rounder to see near things and flatter to see far things.",
+      "school": "A ring of muscle around the lens changes its shape. When the muscle tightens, the threads that hold the lens go slack, and the lens becomes rounder for near things. Lenses get stiffer with age, so many older people need reading glasses.",
+      "expert": "This is called accommodation. Contraction of the ciliary muscle lowers the tension in the zonular fibres, and the elastic lens becomes more curved. The loss of this ability with age is presbyopia.",
+      "source": {
+        "quote": "At short focal distance the ciliary muscle contracts, stretching the ciliary body and relieving some of the tension on the suspensory ligaments, allowing the elastic lens to become more spherical, increasing refractive power.",
+        "title": "Accommodation (vertebrate eye)",
+        "url": "https://en.wikipedia.org/wiki/Accommodation_(vertebrate_eye)"
+      },
+      "question": [
+        "What does the lens do when you look at something near?",
+        "It becomes rounder",
+        "It becomes flatter",
+        "It turns black"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Light crosses the clear jelly",
+      "parts": [
+        "Left vitreous body",
+        "Right vitreous body"
+      ],
+      "missing": [],
+      "simple": "The eye is filled with clear jelly. It lets light through and helps the eye stay round.",
+      "school": "The light passes through the vitreous body, a clear gel that fills most of the eye. The tough white wall outside, the sclera, protects the eye and holds its shape.",
+      "expert": "The vitreous is about 98 to 99 percent water, held as a gel by a fine network of collagen and hyaluronic acid. With age it becomes partly liquid, and small clumps in it cast shadows that people see as floaters.",
+      "source": {
+        "quote": "The vitreous humour contains no blood vessels, and 98–99% of its volume is water.",
+        "title": "Vitreous body",
+        "url": "https://en.wikipedia.org/wiki/Vitreous_body"
+      },
+      "question": [
+        "What fills most of the eye?",
+        "A clear gel",
+        "Air",
+        "Blood"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The retina turns light into signals",
+      "parts": [
+        "Left choroid",
+        "Right choroid"
+      ],
+      "missing": [
+        "Retina"
+      ],
+      "simple": "At the back is a thin layer that feels light. The picture lands there upside down.",
+      "school": "The retina lines the back of the eye. Its rods work in dim light, and its cones see colour in good light. The picture on it is upside down, and the brain makes sense of it.",
+      "expert": "The human retina has about 7 million cones and roughly 100 million rods. Cones are packed most tightly in the fovea, which gives the sharpest vision. The choroid lies behind the retina and supplies its outer layers with blood.",
+      "source": {
+        "quote": "The entire retina contains about 7 million cones and 75 to 150 million rods.",
+        "title": "Retina",
+        "url": "https://en.wikipedia.org/wiki/Retina"
+      },
+      "question": [
+        "Which cells see colour?",
+        "Cones",
+        "Rods",
+        "Tear glands"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The optic nerve tells the brain",
+      "parts": [],
+      "missing": [
+        "Optic nerve"
+      ],
+      "simple": "A thick nerve carries the message from the eye to the brain. You really see with your brain.",
+      "school": "Signals from the retina leave through the optic nerve. Where the nerve leaves the eye there are no light cells, so each eye has a blind spot. You do not notice it, because the other eye and the brain fill the gap.",
+      "expert": "About 1.2 million nerve fibres leave each eye. At the optic chiasm, the fibres from the inner half of each retina cross, so each side of the brain works on the opposite half of what you see.",
+      "source": {
+        "quote": "No photoreceptors are in this region, giving rise to the blind spot.",
+        "title": "Retina",
+        "url": "https://en.wikipedia.org/wiki/Retina"
+      },
+      "question": [
+        "Why does each eye have a blind spot?",
+        "There are no light cells where the nerve leaves",
+        "The eyelid covers it",
+        "The lens is broken there"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Tears and muscles look after it",
+      "parts": [
+        "Left inferior oblique",
+        "Left inferior rectus",
+        "Left lateral rectus",
+        "Left medial rectus",
+        "Left superior oblique",
+        "Left superior rectus",
+        "Right inferior oblique",
+        "Right inferior rectus",
+        "Right lateral rectus",
+        "Right medial rectus",
+        "Right superior oblique",
+        "Right superior rectus",
+        "Left lacrimal gland",
+        "Right lacrimal gland"
+      ],
+      "missing": [],
+      "simple": "Tears keep the eye wet and clean. Small muscles turn it, so you can look around.",
+      "school": "The lacrimal gland makes tears, and each blink spreads them over the cornea. Six muscles on each eye turn it up, down and to the sides. Both eyes normally move together.",
+      "expert": "Four rectus and two oblique muscles move each eye. Cranial nerve VI drives the lateral rectus, nerve IV the superior oblique, and nerve III the rest. Tears drain through the canaliculi and the nasolacrimal duct into the nose.",
+      "source": {
+        "quote": "Six of the extraocular muscles, the four recti muscles, and the superior and inferior oblique muscles, control movement of the eye.",
+        "title": "Extraocular muscles",
+        "url": "https://en.wikipedia.org/wiki/Extraocular_muscles"
+      },
+      "question": [
+        "How many muscles turn each eye?",
+        "Six",
+        "One",
+        "Twenty"
+      ],
+      "checked": true
+    }
+  ]
+}

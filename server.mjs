@@ -59,7 +59,7 @@ const contentTypes = {
 
 // Only files the browser needs are served. Everything else, such as .env and backend code, is a 404.
 const publicFiles = new Set(['index.html']);
-const publicFolders = ['src', 'brand', 'vendor', 'viewer', 'docs', 'node_modules/sculta-3d/lib', 'node_modules/sculta-3d/wasm'];
+const publicFolders = ['src', 'brand', 'library', 'vendor', 'viewer', 'docs', 'node_modules/sculta-3d/lib', 'node_modules/sculta-3d/wasm'];
 
 function publicFilePath(pathname) {
   const targetPath = resolve(root, `.${pathname === '/' ? '/index.html' : pathname}`);

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { lungs } from './breath.js';
 import { machineFor, mightMove, motionNote, pistonDrop, planMotions } from './machines.js';
 import { LOOSE, hangOnHubs, stretch } from './rotors.js';
-import { findBroadBlades, findRotors, findWheels, turning } from './round.js';
+import { findBroadBlades, findRotors, findWheels, insideWheel, turning } from './round.js';
 import { isGuess, isUnknown } from '../teacher/names.js';
 
 // Named parts that never turn with a rotor. Any other name, also one in a language FORM does not know, may belong to a blade
@@ -140,7 +140,9 @@ export class Mechanism {
     this.found = '';
     const { machine } = this;
     if (!this.foreign() || machine.still) return [];
-    const rolls = machine.known ? !!(machine.road || machine.pedals) : true, flies = /propeller|rotor|blade|fan/i.test(String(machine.main));
+    // An engine by itself has round caps and pulleys, but it does not roll on them.
+    const loose = machine.engine && /\b(?:engine|motor)s?$/i.test((this.app.info()?.name || '').trim());
+    const rolls = !loose && machine.known ? !!(machine.road || machine.pedals) : !loose, flies = /propeller|rotor|blade|fan/i.test(String(machine.main));
     if (!rolls && !flies) return [];
     const busy = new Set(this.motions.map((motion) => motion.id)), pieces = [], boxes = [];
     let budget = 1500000;
@@ -167,7 +169,7 @@ export class Mechanism {
     const wheelish = (part) => /wheel|ty?i?re|\brim/i.test(part?.name || '');
     const add = (piece, turns) => {
       // A part somebody named knows better than its shape: a named stand, guard or housing stays still.
-      if (busy.has(piece.id) || (!isUnknown(piece.part) && !isGuess(piece.part) && !/wheel|tyre|tire|rim|hub|rotor|blade|prop|fan|imported|object|mesh|part/i.test(piece.part.name))) return;
+      if (busy.has(piece.id) || (!isUnknown(piece.part) && !isGuess(piece.part) && FIXED.test(piece.part.name))) return;
       const motion = moving.get(piece.id) || { id: piece.id, kind: 'spin', axis: piece.shape.axis, turns, only: new Map() };
       motion.only.set(piece.index, turns);
       moving.set(piece.id, motion);
@@ -182,6 +184,7 @@ export class Mechanism {
       const replaced = new Set(wheels.flat().filter((piece) => busy.has(piece.id) && wheelish(piece.part)).map((piece) => piece.id));
       this.motions = this.motions.filter((motion) => !replaced.has(motion.id));
       replaced.forEach((id) => busy.delete(id));
+      for (const set of wheels) set.push(...insideWheel(set[0], pieces.filter((piece) => !set.includes(piece))));
       for (const set of wheels) for (const piece of set) add(piece, (named?.turns || machine.road || 1) * Math.min(4, widest / set[0].shape.radius));
       if ([...moving.keys()].some((id) => !replaced.has(id))) this.found = 'wheels';
     }
@@ -318,6 +321,9 @@ export class Mechanism {
     const spoked = /wheel|ty?i?re|\brim|rotor|blade|prop|fan|impeller|turbine|gear|sprocket|cog|pulley|knob|valve/i.test(part.name);
     const fits = (shape) => shape && (shape.round || spoked) && (!isGuess(part) || (shape.width < shape.radius * 1.7 && !(wheelName.test(part.name) && shape.axis === 1)));
     shapes.forEach((shape, index) => { if (fits(shape)) only.set(index, motion.turns); });
+    // One round bolt head among many other pieces does not make a guessed "shaft" true.
+    const reach = Math.max(0, ...[...only.keys()].map((index) => shapes[index].radius * 2)), span = localBox(this.app.geometryById.get(motion.id)).getSize(new THREE.Vector3());
+    if (isGuess(part) && !spoked && only.size * 2 < shapes.length && reach < Math.max(...span.toArray()) * 0.2) return false;
     // Some of its pieces may be fixed, such as the bracket that came with a wheel.
     if (only.size && only.size < shapes.length) motion.only = only;
     return only.size > 0 || (!isGuess(part) && /crank|cam ?shaft/i.test(part.name));

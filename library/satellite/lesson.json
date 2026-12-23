@@ -1,0 +1,166 @@
+{
+  "steps": [
+    {
+      "title": "Falling around the Earth",
+      "parts": [
+        "Satellite body"
+      ],
+      "missing": [],
+      "simple": "A satellite moves sideways so fast that it keeps falling around the Earth and never lands.",
+      "school": "Gravity pulls the satellite down all the time. But it also moves sideways very fast, so the round Earth curves away below it as it falls. It needs no engine to keep going. This is called an orbit.",
+      "expert": "In low orbit the speed is about 7.8 kilometres a second, and one trip round takes about 90 minutes. Gravity there is still about 90 percent as strong as on the ground. Higher satellites move more slowly and take longer.",
+      "source": {
+        "quote": "If the cannonball is fired with enough speed, the ground curves away from the ball at least as much as the ball falls—so the ball never hits the ground.",
+        "title": "Orbit",
+        "url": "https://en.wikipedia.org/wiki/Orbit"
+      },
+      "question": [
+        "Why does a satellite not fall to the ground?",
+        "It moves sideways so fast that it falls around the Earth",
+        "There is no gravity in space",
+        "Its engine holds it up"
+      ],
+      "checked": true
+    },
+    {
+      "title": "A rocket takes it up",
+      "parts": [
+        "Satellite body",
+        "Launch adapter"
+      ],
+      "missing": [],
+      "simple": "A big rocket carries the satellite above the air and gives it its speed.",
+      "school": "The rocket does two jobs. It lifts the satellite above most of the air, and it speeds it up sideways, which takes most of the fuel. Then the satellite is let go and opens its panels.",
+      "expert": "Rockets drop empty stages, so that they do not carry dead weight. Launching eastwards near the equator uses the turning of the Earth, which adds up to about 465 metres a second.",
+      "source": {
+        "quote": "This figure is mainly (~7.8 km/s) for horizontal acceleration needed to reach orbital speed, but allows for atmospheric drag (approximately 300 m/s with the ballistic coefficient of a 20 m-long (66 ft) dense fueled vehicle), gravity losses (depending on burn time and details of the trajectory and launch vehicle), and gaining altitude.",
+        "title": "Orbital spaceflight",
+        "url": "https://en.wikipedia.org/wiki/Orbital_spaceflight"
+      },
+      "question": [
+        "What takes most of the rocket's fuel?",
+        "Speeding the satellite up sideways",
+        "Opening the panels",
+        "Lighting the lamps"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Sunlight gives it power",
+      "parts": [
+        "Solar panels",
+        "Batteries"
+      ],
+      "missing": [],
+      "simple": "The big flat wings are solar panels. They turn sunlight into electricity.",
+      "school": "Solar panels feed everything on board and charge the batteries. When the satellite goes through the Earth's shadow, the batteries take over. Motors often turn the panels to face the Sun.",
+      "expert": "Above the air, sunlight brings about 1,360 watts per square metre. Good space solar cells turn around 30 percent of it into electricity. Radiation damages them slowly, so the panels are made larger than needed at first.",
+      "source": {
+        "quote": "Most satellites use solar panels to generate power, and a few in deep space with limited sunlight use radioisotope thermoelectric generators.",
+        "title": "Satellite",
+        "url": "https://en.wikipedia.org/wiki/Satellite"
+      },
+      "question": [
+        "What gives power in the Earth's shadow?",
+        "Batteries",
+        "The Moon",
+        "Wind"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Antennas talk to the ground",
+      "parts": [
+        "Antenna",
+        "Dish"
+      ],
+      "missing": [],
+      "simple": "The dishes send and receive radio messages. That is how the satellite talks to us.",
+      "school": "Signals travel as radio waves. A communication satellite receives a weak signal, makes it stronger and sends it back to another place. A dish works like a mirror and gathers the waves into a narrow beam.",
+      "expert": "A transponder shifts the signal to another frequency before sending it down, so that the strong output does not drown the weak input. At geostationary height the trip up and down takes about a quarter of a second.",
+      "source": {
+        "quote": "Most satellites also have a method of communication to ground stations, called transponders.",
+        "title": "Satellite",
+        "url": "https://en.wikipedia.org/wiki/Satellite"
+      },
+      "question": [
+        "What does a dish do?",
+        "Gathers radio waves into a beam",
+        "Catches rain",
+        "Holds fuel"
+      ],
+      "checked": true
+    },
+    {
+      "title": "It turns to point the right way",
+      "parts": [
+        "Reaction wheels",
+        "Thrusters",
+        "Star tracker"
+      ],
+      "missing": [],
+      "simple": "Wheels inside spin to turn the satellite. Small jets can push it as well.",
+      "school": "In space there is nothing to push against. When a wheel inside speeds up one way, the satellite turns the other way. Cameras that look at the stars tell it where it points. Small thrusters correct its path.",
+      "expert": "The total angular momentum stays the same, so a wheel and the body turn in opposite senses. Steady outside torques slowly speed the wheels up. Thrusters or magnetic coils then have to slow them down again.",
+      "source": {
+        "quote": "Reaction wheels are used primarily by spacecraft for three-axis fine attitude control, but can also be used for fast detumbling.",
+        "title": "Reaction wheel",
+        "url": "https://en.wikipedia.org/wiki/Reaction_wheel"
+      },
+      "question": [
+        "How can a satellite turn without pushing on anything outside?",
+        "It spins a wheel inside",
+        "It flaps its panels",
+        "It uses the wind"
+      ],
+      "checked": true
+    },
+    {
+      "title": "It has a job to do",
+      "parts": [
+        "Antenna"
+      ],
+      "missing": [
+        "Camera"
+      ],
+      "simple": "Satellites help with weather, maps, phones and TV. Some look at the Earth, and some look at the stars.",
+      "school": "Satellites near the Earth see fine detail. A satellite about 36,000 kilometres up over the equator goes round once a day, so it seems to stand still in the sky. This is useful for TV and weather. GPS satellites fly in between.",
+      "expert": "A geostationary orbit is 35,786 kilometres above the equator. GPS satellites are at about 20,200 kilometres, and a receiver finds its place from the timing of signals from at least four of them.",
+      "source": {
+        "quote": "A geostationary orbit, also referred to as a GEO or GSO, is a circular geosynchronous orbit 35,786 km (22,236 mi) in altitude above Earth's equator, 42,164 km (26,199 mi) in radius from Earth's center, and following the direction of Earth's rotation.",
+        "title": "Geostationary orbit",
+        "url": "https://en.wikipedia.org/wiki/Geostationary_orbit"
+      },
+      "question": [
+        "Why do TV satellites seem to stand still?",
+        "They go round once a day, just as the Earth turns",
+        "They have stopped",
+        "They hang on a cable"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The end of its life",
+      "parts": [
+        "Satellite body",
+        "Thrusters"
+      ],
+      "missing": [],
+      "simple": "When a satellite is old, it should be moved away. Low ones can burn up in the air.",
+      "school": "Broken satellites and old pieces are dangerous, because they move so fast. Low satellites are brought down so that they burn up. High ones are moved to an orbit where they are out of the way. The first satellite, Sputnik 1, went up in 1957.",
+      "expert": "Thin air at a few hundred kilometres slowly brakes low satellites until they come down. Geostationary ones are raised by about 300 kilometres to a graveyard orbit. Collisions can start a chain of more debris, called the Kessler syndrome.",
+      "source": {
+        "quote": "When in a controlled manner satellites reach the end of life they are intentionally deorbited or moved to a graveyard orbit further away from Earth in order to reduce space debris.",
+        "title": "Satellite",
+        "url": "https://en.wikipedia.org/wiki/Satellite"
+      },
+      "question": [
+        "What was the first satellite?",
+        "Sputnik 1",
+        "Apollo 11",
+        "Hubble"
+      ],
+      "checked": true
+    }
+  ]
+}

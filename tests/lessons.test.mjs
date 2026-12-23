@@ -59,3 +59,24 @@ test('on an artist\'s model a lesson points only at parts that are certain', () 
   assert.equal(engine[1].path, undefined);
   assert.equal(engine[1].dots, false);
 });
+
+test('every ready lesson in the library is complete and says where it comes from', () => {
+  const library = new URL('../library/', import.meta.url);
+  const ready = fs.readdirSync(library, { withFileTypes: true }).filter((item) => item.isDirectory() && fs.existsSync(new URL(`${item.name}/lesson.json`, library)));
+  assert.ok(ready.length >= 25);
+  for (const { name } of ready) {
+    const { steps } = JSON.parse(fs.readFileSync(new URL(`${name}/lesson.json`, library), 'utf8'));
+    assert.ok(steps.length >= 4 && steps.length <= 8, `${name} has 4 to 8 steps`);
+    assert.equal(new Set(steps.map((step) => step.title)).size, steps.length, `${name}: titles differ`);
+    for (const step of steps) {
+      const where = `${name}: ${step.title}`;
+      assert.ok(Array.isArray(step.parts) && Array.isArray(step.missing), where);
+      assert.ok(!step.missing.some((part) => step.parts.includes(part)), `${where}: a part is either there or missing`);
+      // The same limit as a sentence read aloud by the teacher.
+      for (const level of ['simple', 'school', 'expert']) assert.ok(step[level].length > 30 && step[level].length <= 420, `${where} (${level})`);
+      if (step.question) assert.equal(new Set(step.question.filter(Boolean)).size, 4, `${where}: one right and two wrong answers`);
+      if (step.source) assert.ok(step.source.quote.length > 30 && step.source.title && /^https:\/\//.test(step.source.url), `${where}: source`);
+      if (step.checked) assert.ok(step.source, `${where}: a checked step has a source`);
+    }
+  }
+});

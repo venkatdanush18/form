@@ -1,0 +1,179 @@
+{
+  "steps": [
+    {
+      "title": "Eight cylinders in a V",
+      "parts": [
+        "Engine block",
+        "Cylinder head covers"
+      ],
+      "missing": [
+        "Cylinders"
+      ],
+      "simple": "The engine has eight cylinders in two rows. Seen from the front, the rows make the letter V.",
+      "school": "Two rows of four cylinders share one crankshaft. This V shape makes the engine much shorter than eight cylinders in one line, so it fits in a car more easily.",
+      "expert": "Most V8 engines have 90 degrees between the banks. With eight cylinders and four strokes, one cylinder fires on average every 90 degrees of crankshaft turn, so this angle suits even firing.",
+      "source": {
+        "quote": "A V8 engine is an eight-cylinder piston engine in which two banks of four cylinders share a common crankshaft and are arranged in a V configuration.",
+        "title": "V8 engine",
+        "url": "https://en.wikipedia.org/wiki/V8_engine"
+      },
+      "question": [
+        "Why are the cylinders placed in a V?",
+        "It makes the engine shorter",
+        "It makes it louder",
+        "It saves petrol"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Air and fuel go in",
+      "parts": [
+        "Intake manifold"
+      ],
+      "missing": [
+        "Intake valves",
+        "Pistons"
+      ],
+      "simple": "A piston moves down and draws in air and fuel, like a syringe.",
+      "school": "This is the first stroke, called intake. The intake valve opens and the piston goes down, so air is pushed in from outside. The intake manifold shares the air between the eight cylinders, and fuel is added.",
+      "expert": "The piston lowers the pressure in the cylinder below that in the manifold. The intake valve opens a little before the top and closes after the bottom of the stroke, because moving air keeps flowing in.",
+      "source": {
+        "quote": "In this stroke the intake valve must be in the open position while the piston pulls an air-fuel mixture into the cylinder by producing a partial vacuum (negative pressure) in the cylinder through its downward motion.",
+        "title": "Four-stroke engine",
+        "url": "https://en.wikipedia.org/wiki/Four-stroke_engine"
+      },
+      "question": [
+        "What happens in the first stroke?",
+        "Air and fuel come in",
+        "Burnt gas goes out",
+        "The spark fires"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The mixture is squeezed",
+      "parts": [
+        "Cylinder head covers"
+      ],
+      "missing": [
+        "Pistons",
+        "Valves"
+      ],
+      "simple": "The piston moves up and squeezes the air and fuel into a tiny space.",
+      "school": "In the compression stroke both valves are closed. The mixture is squeezed to about a tenth of its space and gets hot. A squeezed mixture pushes much harder when it burns.",
+      "expert": "A higher compression ratio raises the efficiency of the Otto cycle. The limit is knock: the last part of the mixture explodes by itself. Petrol with a higher octane number resists this better.",
+      "source": {
+        "quote": "In this stroke the piston compresses the air-fuel mixture in preparation for ignition during the power stroke (below).",
+        "title": "Four-stroke engine",
+        "url": "https://en.wikipedia.org/wiki/Four-stroke_engine"
+      },
+      "question": [
+        "Why is the mixture squeezed?",
+        "It then pushes harder when it burns",
+        "To cool it",
+        "To clean the cylinder"
+      ],
+      "checked": true
+    },
+    {
+      "title": "A spark starts the push",
+      "parts": [
+        "Cylinder head covers"
+      ],
+      "missing": [
+        "Spark plugs",
+        "Pistons"
+      ],
+      "simple": "A spark lights the fuel. It burns very fast, and the hot gas pushes the piston down.",
+      "school": "The spark plug fires just before the piston reaches the top. The burning gas gets very hot, its pressure shoots up, and it drives the piston down. This is the only stroke that gives power.",
+      "expert": "The spark comes early because the flame needs time to cross the chamber. The highest pressure should come shortly after the top of the stroke. The engine computer moves the spark earlier at high speed.",
+      "source": {
+        "quote": "During normal operation of the engine, as the air/fuel mixture is being compressed, an electric spark is created to ignite the mixture.",
+        "title": "Four-stroke engine",
+        "url": "https://en.wikipedia.org/wiki/Four-stroke_engine"
+      },
+      "question": [
+        "Which stroke gives the power?",
+        "The one after the spark",
+        "Intake",
+        "Exhaust"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Burnt gas goes out",
+      "parts": [
+        "Exhaust manifolds"
+      ],
+      "missing": [
+        "Exhaust valves",
+        "Pistons"
+      ],
+      "simple": "The piston moves up again and pushes the smoke out. Then everything starts again.",
+      "school": "In the exhaust stroke the exhaust valve opens, and the rising piston pushes the burnt gas into the exhaust manifold. The four strokes together take two turns of the crankshaft.",
+      "expert": "The camshaft turns at half the speed of the crankshaft, because each valve opens once every two turns. The timing chain or belt keeps them in step.",
+      "source": {
+        "quote": "This action expels the spent air-fuel mixture through the exhaust port.",
+        "title": "Four-stroke engine",
+        "url": "https://en.wikipedia.org/wiki/Four-stroke_engine"
+      },
+      "question": [
+        "How many crankshaft turns do the four strokes take?",
+        "Two",
+        "One",
+        "Eight"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The crankshaft makes it spin",
+      "parts": [
+        "Engine block"
+      ],
+      "missing": [
+        "Connecting rods",
+        "Crankshaft"
+      ],
+      "simple": "Rods join the pistons to a bent shaft. Up and down becomes round and round.",
+      "school": "Each piston pushes a connecting rod, and the rod turns the crankshaft. The cylinders fire one after another, so in a V8 there is always at least one pushing. This makes it run smoothly.",
+      "expert": "Each power stroke lasts up to 180 degrees and a new one starts every 90, so they overlap. A cross-plane crankshaft with counterweights runs with little vibration. A flat-plane one is lighter but shakes more.",
+      "source": {
+        "quote": "Most V8 engines fitted to road cars use a cross-plane crankshaft since this configuration produces less vibration due to the perfect primary balance and secondary balance.",
+        "title": "V8 engine",
+        "url": "https://en.wikipedia.org/wiki/V8_engine"
+      },
+      "question": [
+        "Why does a V8 run smoothly?",
+        "Its power strokes overlap",
+        "It has no pistons",
+        "It turns very slowly"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Oil and water look after it",
+      "parts": [
+        "Oil pan",
+        "Fan"
+      ],
+      "missing": [
+        "Water pump"
+      ],
+      "simple": "Oil keeps the parts slippery. Water carries heat away.",
+      "school": "A pump sends oil from the pan to the bearings, so the metal parts slide on a thin film and do not rub. Coolant flows through channels in the block and takes the heat to the radiator.",
+      "expert": "In the main bearings, the turning shaft drags oil into a wedge that carries the load. This is hydrodynamic lubrication. Only around a third of the fuel energy reaches the crankshaft, and most of the rest leaves as heat.",
+      "source": {
+        "quote": "Lubricating oil creates a separating film between surfaces of adjacent moving parts to minimize direct contact between them, decreasing frictional heat and reducing wear, thus protecting the engine.",
+        "title": "Motor oil",
+        "url": "https://en.wikipedia.org/wiki/Motor_oil"
+      },
+      "question": [
+        "What does the oil do?",
+        "It keeps metal parts from rubbing",
+        "It burns to give power",
+        "It lights the spark"
+      ],
+      "checked": true
+    }
+  ]
+}

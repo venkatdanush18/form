@@ -60,9 +60,14 @@ if (flags.has('--models')) {
   for (const model of modelNames()) STEPS.push({ id: `model:${model}`, label: `AI model ${model}`, ready: () => modelReady(model), install: (say) => pullModel(model, say) });
 }
 
+let step = null; // the program that is working now
+// The desktop app starts this file with a message channel. When the person closes the window, stop the running step too.
+if (process.channel) { process.once('disconnect', () => { step?.kill(); process.exit(1); }); process.channel.unref(); }
+
 function run(command, args, say = () => {}) {
   return new Promise((done, fail) => {
     const child = spawn(command, args, { cwd: root, env: { ...process.env, PYTHONUTF8: '1' }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    step = child;
     const last = [];
     for (const stream of [child.stdout, child.stderr]) {
       createInterface({ input: stream }).on('line', (line) => {

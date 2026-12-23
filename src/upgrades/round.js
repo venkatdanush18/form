@@ -115,6 +115,21 @@ export function findWheels(pieces, ground, height) {
   })]);
 }
 
+/** Spokes, valves and hubs: pieces of the wheel's own part that lie wholly inside it, so they go round with it. */
+export function insideWheel(wheel, pieces) {
+  const { way, centre, radius, width } = wheel.shape, point = new THREE.Vector3();
+  return pieces.filter((piece) => {
+    if (piece.id !== wheel.id) return false;
+    const { position } = piece.geometry.attributes, count = piece.geometry.index ? piece.geometry.index.count : position.count;
+    for (let i = 0; i < count; i += 1) {
+      point.fromBufferAttribute(position, at(piece.geometry, i)).add(piece.home).sub(centre);
+      const along = point.dot(way);
+      if (Math.abs(along) > width || point.lengthSq() - along * along > radius * radius) return false;
+    }
+    return true;
+  });
+}
+
 /**
  * Rotors nobody named, for things that are known to have one. A rotor is flat and either one star-shaped or two-sided
  * piece, or blades set evenly around a hub. Returns [{ items, pivot, way }] in the model's own space.

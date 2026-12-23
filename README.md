@@ -29,6 +29,8 @@ npm run dev
 
 Open `http://127.0.0.1:4173`. The Python backend starts by itself. `npm run setup` installs the Python packages, the 3D builder, the anatomy library, the textures, and the search list of realistic models (about 2 GB). It skips what is already there, so it is safe to run again.
 
+FORM also opens without any of this: **Open a ready object** on the home screen shows a shelf of finished models that need no Python, no AI and no internet (see [library/README.md](library/README.md)). Building a new object by name needs the 3D tools. The desktop app starts this way too, and **3D tools and local AI** in its menu downloads the rest when you want it.
+
 To plan new objects, write lessons, and answer questions, install [Ollama](https://ollama.com/download) and download the models with `npm run setup -- --models`. One free model, `qwen3-vl:8b`, does all of it on your computer. Object research adds public reference links from Wikimedia’s open MediaWiki search API. These paths use no cloud API credits. Natural speech can use a Gemini key if you add one. Making pictures with Gemini costs money, so it stays off unless you set `FORM_ALLOW_PAID_IMAGES=yes`. To add keys or choose other installed models, copy `.env.example` to `.env` and edit it.
 
 ### Build the desktop apps
@@ -77,6 +79,13 @@ FORM shows pictures of the matching models, so you can tap the right one. **More
 
 **Parts diagram with internals** researches the object and builds simplified CAD parts, including inside parts that artists often leave out. It reads Wikipedia and Wikidata, chooses a layout, and builds each part as a solid at real scale with build123d. Common machines have a hand-written layout in `backend/assembly/blueprints.py`. Other objects are planned by the local model, which takes minutes and gives rougher results. Pages are cached in `.cache/research` for 14 days. A checker then looks for parts that overlap, stick out, or float, and repairs them. What it corrected is listed in the model's evidence.
 
+![A temple and an electric motor that FORM created, whole and in parts](docs/kits.jpg)
+
+**Kits** give created objects their real detail. The local model never draws anything, so it cannot draw a wrong shape.
+
+- The machine kit (`backend/assembly/machine_kit.py`) works on every parts plan. A bearing gets rings, balls and a cage. A motor's stator becomes a steel core and copper windings, and its rotor a core with bars and end rings. Gears, planetary gearboxes, pistons, crankshafts, camshafts, flywheels, pulleys, brake discs, compressor and turbine stages, impellers, radiators, heat sinks and battery cells are drawn in detail too. The rules go by what a part is called, not by which object it belongs to. When a plan has one shaft, everything that turns on it is put in line, because small models often cross them.
+- The temple kit (`backend/assembly/temple_kit.py` and `tools/temple_builder.py`) creates North Indian (Nagara) temples when FORM finds no open model of one. The local model fills in a short form with the halls, floors and sizes from the article. FORM checks the form, repairs it, and builds the temple with every hall, floor, roof and tower as a separate part. Other temple styles, such as the Dravidian style, do not have a kit yet, so FORM still says that it found no model.
+
 Each part shows what is known about it:
 
 | Label | Meaning |
@@ -110,6 +119,7 @@ GLB mesh extents are reported in source model units when a manifest does not pro
 - **How it works** — press **How it works**, then **Play all**. FORM narrates the main steps, highlights the part that is acting, and moves it: wheels, shafts, gears, and blades turn, pistons slide, heaters glow, and hearts beat. The movement shows the idea. It is not a physics simulation, and speeds and gear ratios are illustrative.
   - **Voices** — choose **Heart**, **Michael**, or **George** in the menu. They run on your computer, with no account and no internet. Setup downloads them once (206 MB).
   - **Three levels** — **Simple**, **School**, and **Expert** change how each step is explained. **Pause**, **Repeat**, and **Slower** control the voice, and the camera moves to the parts being explained.
+  - **Make video** — turns the lesson into a story film of about a minute: a hook, a journey through the parts, something surprising, and an ending. It has a voice, music, the object's own sound and large captions, and it is saved as an MP4 file. Facts come from the lesson, and the film ends with its sources. Everything is made on your computer, and you can stop at any time.
   - **Any object** — the first time you open it, the local model writes a lesson for that object from the articles FORM read, which takes a minute or two. Each step shows the closest sentence FORM found. When there is none, the step says **Not sure**, so check it before relying on it.
   - **The heart** — a lesson written by hand and checked against the linked articles. Blue beads show blood that is low in oxygen and red beads show blood that is rich in it. They stop at each valve while it is closed. It is a teaching animation, not a simulation or medical advice.
 - **Labels** — point at a part to see its name. Press **Labels** or `N` to show the names of up to six main parts beside the object. Names stay hidden during a quiz.
@@ -155,7 +165,7 @@ The object stands in a bright room with its name behind it and the tools in a ri
 
 A new person gets a guide of four short steps from **Show me how**. It also starts by itself, without the first step, when they open their first object. **Menu** then **Show me how** opens it again.
 
-FORM is staged like a film: the name appears out of light when it opens (click, press a key or choose **Skip** to go on), light gathers while an object is made, and the object then forms out of light before the room lights come up. **Film sounds** in the menu turns the quiet sound on or off. With reduced motion switched on in the system settings these scenes are left out.
+FORM is staged like a film: the name appears out of light when it opens (click, press a key or choose **Skip** to go on), something stands under a cloth with the lights low while an object is made, and when it is ready the cloth takes its shape, slides off and the lamps come on row by row. An object that opens straight away has no cloth, only the lights. Click to skip. **Film sounds** in the menu turns the quiet sound on or off. With reduced motion switched on in the system settings these scenes are left out.
 
 The code is in `src/look/`. It moves the existing buttons and panels to new places and keeps their ids. `setView('real' | 'hologram' | 'both')` in `src/main.js` is the one function that changes the view. Panels are light glass over `src/glass.css`, use each system's own font, and become solid if you turn on **Reduce transparency** (macOS) or turn off **Transparency effects** (Windows). Other features can fill these places: `#formSuggestions` under the search box, `#formTrust` and `#formWrongObject` at the top left, `#formNamePart` in the part panel and `#formStarters` on the home screen.
 
@@ -169,7 +179,7 @@ Human anatomy comes from BodyParts3D reference meshes, so its organs, bones, and
 
 ## Parts, Q&A, and exports
 
-Use **Parts** to search the model inventory and focus a component. X-ray and explode views help inspect the assembly. In a part card, **Ask about this part** listens for a spoken question, sends its text and current study notes to the local Ollama model, shows source links, and reads the answer aloud with Gemini natural speech. If that service is unavailable, the app uses the best matching voice installed in the browser.
+Use **Parts** to search the model inventory and focus a component. X-ray and explode views help inspect the assembly. In a part card, **Ask about this part** listens for a spoken question, sends its text and current study notes to the local Ollama model, shows source links, and reads the answer aloud in the voice you chose. FORM never changes to another voice: if yours cannot speak, the words are shown instead.
 
 Open **More** for:
 
@@ -202,8 +212,10 @@ python3 tools/validate_asset_contract.py object.glb object.manifest.json
 | --- | --- | --- |
 | [Objaverse 1.0](https://huggingface.co/datasets/allenai/objaverse) | Realistic models | List ODC-By 1.0, each model CC BY, CC BY-SA, or CC0 |
 | [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) | FORM's voices | Apache-2.0 model, MIT code; it uses phonemizer and eSpeak NG, GPL-3.0-or-later |
+| [Mediabunny](https://mediabunny.dev) | Writes the story films as MP4 files, `vendor/mediabunny` | MPL-2.0, unchanged |
 | [CLIP ViT-B/16](https://huggingface.co/Xenova/clip-vit-base-patch16) | Checks preview pictures | MIT |
 | [Poly Haven studio_small_09](https://polyhaven.com/a/studio_small_09) | Studio lighting | CC0 1.0 |
+| [Poly Haven Empty Warehouse 01](https://polyhaven.com/a/empty_warehouse_01) | The place behind the object | CC0 1.0 |
 | [build123d](https://github.com/gumyr/build123d) | CAD solids, STEP and GLB | Apache-2.0 |
 | [BodyParts3D 4.0](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html) through [human-atlas](https://github.com/ashemag/human-atlas) | Segmented human anatomy | Data CC BY 4.0, code MIT |
 | [ambientCG](https://ambientcg.com/license) | Surface textures | CC0 1.0 |
@@ -220,14 +232,14 @@ Sculta is pinned to [`sculta-3d` 0.4.7](https://github.com/wrong-nebula/sculta) 
 
 ## Logo and icons
 
-The FORM logo is a glass bulb with a brass gear inside. The files are in `brand/`:
+The FORM logo is three metal blades, blue, white and gold, turning into one form. The files are in `brand/`:
 
 - `form-logo.png`: the full picture, used for the larger icons
-- `form-logo-small.png`: a simpler version with a bigger gear, used for icons of 64 pixels and below
+- `form-logo-small.png`: a closer, brighter version, used for icons of 64 pixels and below
 - `form-icon-1024.png` and `form-icon.png`: the app icon with rounded corners, large and small
 - `form.icns` for macOS, `form.ico` for Windows, and `favicon.png` and `apple-touch-icon.png` for browsers and phones
 
-Both pictures are 3D renders. To change them, edit `tools/logo/bulb.py` and render it with Blender, using the two commands at the top of that file. Afterwards run `node tools/build_icons.mjs` on a Mac with Google Chrome to remake the icons.
+Both pictures are 3D renders. To change them, edit `tools/logo/blades.py` and render it with Blender, using the two commands at the top of that file. Afterwards run `node tools/build_icons.mjs` on a Mac with Google Chrome to remake the icons.
 
 ## License
 

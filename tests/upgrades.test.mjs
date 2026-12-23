@@ -178,6 +178,7 @@ test('the trust mark never calls a guess checked', async () => {
   assert.equal(of({ kind: 'artist-model' }), 'guess');
   assert.equal(of({ kind: 'artist-model', chosen_by_person: true }), 'chosen');
   assert.equal(of({ kind: 'cad-assembly', recognisable: false, checked: true }), 'similar');
+  assert.equal(of({ kind: 'cad-assembly', planned_by: 'FORM temple kit, filled in by a model (local)' }), 'made');
   assert.equal(trustOf(null), null);
 });
 
@@ -227,6 +228,15 @@ test('blades turn whatever language their names are in', async () => {
   const blade = (angle) => new three.BoxGeometry(1.4, 0.02, 0.2).translate(1, 0, 0).rotateY(angle);
   const { moves } = await machineOf('ceiling fan', [['Motor', new three.CylinderGeometry(0.25, 0.25, 0.2, 32), [0, 3, 0]], ...[0, 1, 2].map((i) => [`Pakha ${i + 1}`, blade(i * 2 * Math.PI / 3), [0, 3, 0]])]);
   assert.equal(moves.filter((name) => /Pakha/.test(name)).length, 3);
+});
+
+test('wheels turn whatever language their names are in, a bolt head called a shaft does not', async () => {
+  const three = await import('three');
+  const tyre = () => new three.TorusGeometry(0.3, 0.03, 12, 48).rotateY(Math.PI / 2), frame = ['Frame', new three.BoxGeometry(0.05, 0.5, 0.9), [0, 0.6, 0]];
+  const { moves } = await machineOf('bicycle', [frame, ['Rueda 1', tyre(), [0, 0.33, 0.55]], ['Rueda 2', tyre(), [0, 0.33, -0.55]]]);
+  assert.deepEqual(moves.sort(), ['Rueda 1', 'Rueda 2']);
+  const cap = (z) => ['Cap', new three.CylinderGeometry(0.05, 0.05, 0.04, 32).rotateZ(Math.PI / 2), [0, 0.05, z]];
+  assert.deepEqual((await machineOf('V8 engine', [['Block', new three.BoxGeometry(0.4, 0.5, 0.8), [0, 0.25, 0]], cap(0.2), cap(-0.2)])).moves, []);
 });
 
 test('the broad blades of a table fan turn, its cage and the fins of a submarine do not', async () => {

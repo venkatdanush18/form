@@ -1,0 +1,142 @@
+{
+  "steps": [
+    {
+      "title": "It hangs from the ceiling",
+      "parts": [
+        "Canopy",
+        "Downrod",
+        "Mounting bracket"
+      ],
+      "missing": [],
+      "simple": "A strong bracket and a pipe hold the fan. The blades must be high enough that nobody can touch them.",
+      "school": "The bracket is fixed to something strong in the ceiling, not only to the plaster. The pipe, called the downrod, brings the fan down to a good height, and the wires run through it. The canopy covers the joint.",
+      "expert": "The mount must hold the weight and also the changing forces of a turning rotor. Close to the ceiling the blades get too little air from above, so a gap of about 20 to 30 centimetres improves the flow.",
+      "source": {
+        "quote": "A downrod, a metal pipe used to suspend the fan from the ceiling.",
+        "title": "Ceiling fan",
+        "url": "https://en.wikipedia.org/wiki/Ceiling_fan"
+      },
+      "question": [
+        "What runs through the downrod?",
+        "The wires",
+        "Water",
+        "Cold air"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The motor turns",
+      "parts": [
+        "Motor housing",
+        "Motor"
+      ],
+      "missing": [],
+      "simple": "Electricity goes to coils of wire in the motor. The coils become magnets and pull the motor round.",
+      "school": "Most ceiling fans have an induction motor. A capacitor shifts the current in one set of coils, so the magnetic pull moves round in a circle. The outer part of the motor turns, and the inner part is fixed to the pipe.",
+      "expert": "This is usually a capacitor-run single-phase motor with many poles, so it turns slowly without gears. Newer fans often use brushless DC motors with permanent magnets, which need much less electricity.",
+      "source": {
+        "quote": "The Hunter Original employed a shaded-pole motor from its inception until 1984 (the 91.44 cm Original remained shaded pole before it was replaced with the 106.68 cm Original in 1985), at which point it was changed to a much more efficient permanent split-capacitor motor.",
+        "title": "Ceiling fan",
+        "url": "https://en.wikipedia.org/wiki/Ceiling_fan"
+      },
+      "question": [
+        "What makes the motor turn?",
+        "A magnetic pull that goes round",
+        "A spring",
+        "Hot air"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Tilted blades push air down",
+      "parts": [
+        "Blades",
+        "Blade irons"
+      ],
+      "missing": [],
+      "simple": "The blades are tilted. As they turn, they push air down, and you feel a breeze.",
+      "school": "Each blade is fixed to the motor by a metal arm called a blade iron, which also sets its tilt. A flat blade would only cut through the air. A tilted blade pushes it down, and fresh air flows in from above.",
+      "expert": "Blade angles of about 12 to 15 degrees are common. The air pushed down spreads across the floor and rises again near the walls. Large, slow blades move the same air with less power and noise than small, fast ones.",
+      "source": {
+        "quote": "In this case, the blades should be pitched with the upturned edge leading for downdraft, and with the downturned edge leading for updraft.",
+        "title": "Ceiling fan",
+        "url": "https://en.wikipedia.org/wiki/Ceiling_fan"
+      },
+      "question": [
+        "Why are the blades tilted?",
+        "To push the air down",
+        "To look nice",
+        "To make them lighter"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Why you feel cooler",
+      "parts": [
+        "Blades"
+      ],
+      "missing": [],
+      "simple": "The fan does not make the air colder. The moving air dries your sweat, and that cools you.",
+      "school": "Your body warms a thin layer of air on your skin. The breeze blows it away and helps sweat to evaporate, which takes heat from your skin. So a fan cools people, not rooms. Turn it off when you leave.",
+      "expert": "The breeze raises heat loss by convection and evaporation. The motor even adds a little heat to the room. When the air is hotter than about 35 degrees Celsius, moving air can bring heat to the skin, and then only evaporation helps.",
+      "source": {
+        "quote": "Fans do not reduce air temperature or relative humidity, unlike air-conditioning equipment, but create a cooling effect by helping to evaporate sweat and increase heat exchange via convection.",
+        "title": "Ceiling fan",
+        "url": "https://en.wikipedia.org/wiki/Ceiling_fan"
+      },
+      "question": [
+        "What does a ceiling fan cool?",
+        "People, not the room",
+        "The air",
+        "The ceiling"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Changing the speed",
+      "parts": [
+        "Pull chain",
+        "Motor"
+      ],
+      "missing": [],
+      "simple": "A switch or a chain makes the fan turn faster or slower.",
+      "school": "A regulator on the wall or a chain on the fan changes how strongly the motor is driven. Older wall regulators waste energy as heat. Newer electronic ones waste much less.",
+      "expert": "An old regulator puts resistance in line with the motor and drops the voltage as heat. Switched capacitors or electronic control lower the motor voltage with little loss. The power needed for moving air rises with about the cube of the speed.",
+      "source": {
+        "quote": "The wall control, which contains a motor speed regulator of some sort, determines how much power is delivered to the fan and therefore how fast it spins.",
+        "title": "Ceiling fan",
+        "url": "https://en.wikipedia.org/wiki/Ceiling_fan"
+      },
+      "question": [
+        "Which regulator wastes less energy?",
+        "The electronic one",
+        "The old resistance one",
+        "Both waste all of it"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Turning the other way in winter",
+      "parts": [
+        "Reverse switch",
+        "Blades"
+      ],
+      "missing": [],
+      "simple": "Many fans can turn backwards. Then they push air up, which moves warm air down along the walls.",
+      "school": "Warm air collects under the ceiling. If the fan turns slowly the other way, it pulls air up from the middle of the room, and the warm air comes down along the walls. You get the warmth without a cold breeze.",
+      "expert": "Warm air is less dense and forms a layer at the top. Slow mixing lowers the temperature difference between floor and ceiling, so the heater can run less. This helps most in rooms with high ceilings.",
+      "source": {
+        "quote": "While the user can select which they prefer, typically air is blown downwards in summer and lifted upwards in winter.",
+        "title": "Ceiling fan",
+        "url": "https://en.wikipedia.org/wiki/Ceiling_fan"
+      },
+      "question": [
+        "Why run a fan backwards in winter?",
+        "To bring warm air down from the ceiling",
+        "To make snow",
+        "To cool the motor"
+      ],
+      "checked": true
+    }
+  ]
+}

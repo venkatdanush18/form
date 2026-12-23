@@ -1,0 +1,434 @@
+{
+ "schema": "voir.object-manifest/v1",
+ "object": {
+  "name": "Scissor lift",
+  "description": "A work platform that rises on crossed arms, split into its separate parts.",
+  "category": "realistic model",
+  "model_source": "form-assembly",
+  "geometry_engine": "Objaverse 1.0 artist model",
+  "units": "m",
+  "metres_per_unit": 1,
+  "accuracy_note": "A detailed model made by an artist, not by the manufacturer. Shapes can differ from the real object, inner parts exist only where the artist modelled them, and sizes are estimates. Not for manufacture, repair or safety decisions.",
+  "citations": [
+   {
+    "title": "Scissor Lift by chwashere123 (CC BY 4.0)",
+    "url": "https://sketchfab.com/3d-models/2a5d993c5fc1445abef90e1d052131ce"
+   },
+   {
+    "title": "Licence: CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+   }
+  ],
+  "assembly": {
+   "kind": "artist-model",
+   "total": 12,
+   "named_by_creator": 0,
+   "named_by_model": 12,
+   "named_in_sources": 0,
+   "sized_from_sources": 0,
+   "estimated": 12,
+   "overall": "typical size suggested by the local model",
+   "warnings": [],
+   "closest": "",
+   "interior": null,
+   "title": "Scissor Lift",
+   "author": "chwashere123",
+   "license": "CC BY 4.0",
+   "url": "https://sketchfab.com/3d-models/2a5d993c5fc1445abef90e1d052131ce",
+   "choice": 1,
+   "choices": 8,
+   "split_by_body": false
+  },
+  "explode_units": "model",
+  "sound_key": "",
+  "asset_license": "CC BY 4.0",
+  "asset_credit": "“Scissor Lift” by chwashere123, CC BY 4.0, via Sketchfab and Objaverse 1.0. Split into parts and rescaled by FORM.",
+  "asset_id": "2a5d993c5fc1445abef90e1d052131ce"
+ },
+ "parts": [
+  {
+   "id": "part-0",
+   "mesh_name": "Platform 1",
+   "system": "Parts",
+   "parent": "Scissor lift",
+   "summary": "The name “Platform” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "role": "The name “Platform” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "evidence": [],
+   "anchor_local": [
+    -0.006900068256046708,
+    0.6258745683567193,
+    0.0017379382456485615
+   ],
+   "explode_vector": [
+    -0.0024150238896163377,
+    0.009056098924851756,
+    0.0006082783859769964
+   ],
+   "specs": {
+    "dimensions": "638.3 × 1,148 × 298.4 mm (W × H × D)",
+    "materials": "Not named by the creator",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Scissor Lift by chwashere123 (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/2a5d993c5fc1445abef90e1d052131ce"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-1",
+   "mesh_name": "Control panel",
+   "system": "Parts",
+   "parent": "Scissor lift",
+   "summary": "The name “Control panel” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "role": "The name “Control panel” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "evidence": [],
+   "anchor_local": [
+    0.019070803137642815,
+    0.5875929125742242,
+    -0.0024430706512583236
+   ],
+   "explode_vector": [
+    0.0066747810981749945,
+    -0.004342480599021525,
+    0.3325008827847811
+   ],
+   "specs": {
+    "dimensions": "655.7 × 1,079 × 297 mm (W × H × D)",
+    "materials": "Not named by the creator",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Scissor Lift by chwashere123 (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/2a5d993c5fc1445abef90e1d052131ce"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-2",
+   "mesh_name": "Scissor mechanism 1",
+   "system": "Parts",
+   "parent": "Scissor lift",
+   "summary": "The name “Scissor mechanism” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "role": "The name “Scissor mechanism” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "evidence": [],
+   "anchor_local": [
+    -0.008625091746258634,
+    0.5707523177958789,
+    0.001322698132518787
+   ],
+   "explode_vector": [
+    0.5597281183717294,
+    -0.010236688771442386,
+    0.0004629443463815754
+   ],
+   "specs": {
+    "dimensions": "422.6 × 825.1 × 282.1 mm (W × H × D)",
+    "materials": "Not named by the creator",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Scissor Lift by chwashere123 (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/2a5d993c5fc1445abef90e1d052131ce"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-3",
+   "mesh_name": "Scissor mechanism 2",
+   "system": "Parts",
+   "parent": "Scissor lift",
+   "summary": "The name “Scissor mechanism” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "role": "The name “Scissor mechanism” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "evidence": [],
+   "anchor_local": [
+    -0.008625091746258634,
+    0.5706744589827761,
+    -0.009011012155126136
+   ],
+   "explode_vector": [
+    -0.0030187821111905123,
+    -0.010263939356028345,
+    -0.2985801561136149
+   ],
+   "specs": {
+    "dimensions": "422.6 × 825.2 × 261.5 mm (W × H × D)",
+    "materials": "Not named by the creator",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Scissor Lift by chwashere123 (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/2a5d993c5fc1445abef90e1d052131ce"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-4",
+   "mesh_name": "Wheels 1",
+   "system": "Parts",
+   "parent": "Scissor lift",
+   "summary": "The name “Wheels” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "role": "The name “Wheels” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "evidence": [],
+   "anchor_local": [
+    0.008625104598659134,
+    0.1395481897532752,
+    -0.002443079912830241
+   ],
+   "explode_vector": [
+    0.0030187866095307066,
+    -0.23098953003704342,
+    -0.0008550779694905843
+   ],
+   "specs": {
+    "dimensions": "696.9 × 244.5 × 290.2 mm (W × H × D)",
+    "materials": "Not named by the creator",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Scissor Lift by chwashere123 (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/2a5d993c5fc1445abef90e1d052131ce"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-5",
+   "mesh_name": "Wheels 2",
+   "system": "Parts",
+   "parent": "Scissor lift",
+   "summary": "The name “Wheels” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "role": "The name “Wheels” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "evidence": [],
+   "anchor_local": [
+    -0.0017250234902119266,
+    0.07008887128483701,
+    -0.002443079912830241
+   ],
+   "explode_vector": [
+    -0.0006037582215741645,
+    -0.18546889505030703,
+    0.3196408135821168
+   ],
+   "specs": {
+    "dimensions": "710.7 × 140.2 × 290.8 mm (W × H × D)",
+    "materials": "Not named by the creator",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Scissor Lift by chwashere123 (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/2a5d993c5fc1445abef90e1d052131ce"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-6",
+   "mesh_name": "Base",
+   "system": "Parts",
+   "parent": "Scissor lift",
+   "summary": "The name “Base” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "role": "The name “Base” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "evidence": [],
+   "anchor_local": [
+    -0.0017250106378114273,
+    0.07008887128483701,
+    -0.0024430706512583236
+   ],
+   "explode_vector": [
+    -0.0006037537232339898,
+    -0.3390164078139897,
+    -0.0008550747279404132
+   ],
+   "specs": {
+    "dimensions": "621 × 50.48 × 297 mm (W × H × D)",
+    "materials": "Not named by the creator",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Scissor Lift by chwashere123 (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/2a5d993c5fc1445abef90e1d052131ce"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-7",
+   "mesh_name": "Scissor arm",
+   "system": "Parts",
+   "parent": "Scissor lift",
+   "summary": "The name “Scissor arm” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "role": "The name “Scissor arm” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "evidence": [],
+   "anchor_local": [
+    -0.008625091746258634,
+    0.5706748140202877,
+    0.0013226881586337483
+   ],
+   "explode_vector": [
+    -0.0030187821111905123,
+    -0.010263815092899281,
+    0.6260818827251142
+   ],
+   "specs": {
+    "dimensions": "407.1 × 412.7 × 237.7 mm (W × H × D)",
+    "materials": "Not named by the creator",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Scissor Lift by chwashere123 (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/2a5d993c5fc1445abef90e1d052131ce"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-8",
+   "mesh_name": "Platform 2",
+   "system": "Parts",
+   "parent": "Scissor lift",
+   "summary": "The name “Platform” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "role": "The name “Platform” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "evidence": [],
+   "anchor_local": [
+    0.09939565866361964,
+    0.14344469424306705,
+    -0.0016385077482240283
+   ],
+   "explode_vector": [
+    0.5382426402871439,
+    -0.1597943570149265,
+    -0.0005734777118784098
+   ],
+   "specs": {
+    "dimensions": "495.1 × 163.8 × 298.1 mm (W × H × D)",
+    "materials": "Not named by the creator",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Scissor Lift by chwashere123 (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/2a5d993c5fc1445abef90e1d052131ce"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-9",
+   "mesh_name": "Wheel",
+   "system": "Parts",
+   "parent": "Scissor lift",
+   "summary": "The name “Wheel” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "role": "The name “Wheel” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "evidence": [],
+   "anchor_local": [
+    0.09862595410251897,
+    0.1385457918047296,
+    0.003993591843089149
+   ],
+   "explode_vector": [
+    0.03451908393588165,
+    -0.16150897286834462,
+    -0.3227275523705552
+   ],
+   "specs": {
+    "dimensions": "496.6 × 173.6 × 274.9 mm (W × H × D)",
+    "materials": "Not named by the creator",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Scissor Lift by chwashere123 (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/2a5d993c5fc1445abef90e1d052131ce"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-10",
+   "mesh_name": "Hydraulic cylinder",
+   "system": "Parts",
+   "parent": "Scissor lift",
+   "summary": "The name “Hydraulic cylinder” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "role": "The name “Hydraulic cylinder” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "evidence": [],
+   "anchor_local": [
+    0.10120396249596676,
+    0.21361538811974556,
+    -0.0013926427411411146
+   ],
+   "explode_vector": [
+    0.035421386873588374,
+    -0.13523461415808904,
+    0.5242199352382242
+   ],
+   "specs": {
+    "dimensions": "102.4 × 132 × 28.53 mm (W × H × D)",
+    "materials": "Not named by the creator",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Scissor Lift by chwashere123 (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/2a5d993c5fc1445abef90e1d052131ce"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-11",
+   "mesh_name": "Lift post",
+   "system": "Parts",
+   "parent": "Scissor lift",
+   "summary": "The name “Lift post” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "role": "The name “Lift post” is an AI guess, so check it. Part of the scissor lift as modelled by chwashere123.",
+   "evidence": [],
+   "anchor_local": [
+    0.027310526097506043,
+    0.32146782907541005,
+    -0.0005300677236912838
+   ],
+   "explode_vector": [
+    -0.432040059212236,
+    -0.09748625982360647,
+    -0.00018552370329194933
+   ],
+   "specs": {
+    "dimensions": "92.57 × 122.2 × 21.57 mm (W × H × D)",
+    "materials": "Not named by the creator",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Scissor Lift by chwashere123 (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/2a5d993c5fc1445abef90e1d052131ce"
+    }
+   ],
+   "provenance": "artist model"
+  }
+ ]
+}

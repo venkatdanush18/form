@@ -83,9 +83,9 @@ export function installChooser({ input, panel, submit }) {
   /** Resolves with { pick }, { style: 'schematic' }, {} to let FORM decide, or { cancelled }. */
   async function choose(name, description, hooks) {
     const result = await search(name, description, hooks);
-    if (result.skip) return {};
+    if (result.skip) return result.pick ? { pick: result.pick } : {};
     if (!result.options.length) {
-      if (!result.place) return { style: 'schematic' };
+      if (!result.place || result.kit) return { style: 'schematic' }; // FORM creates it, from a kit or as a parts diagram
       return { cancelled: true, message: `FORM found no free 3D model of ${name}, so it did not build a wrong one.` };
     }
     return new Promise((resolve) => {
@@ -100,8 +100,8 @@ export function installChooser({ input, panel, submit }) {
         card.addEventListener('click', () => { remember(name, item.uid); finish({ pick: item.uid }); });
         return card;
       });
-      const none = element('button', { type: 'button', className: 'local-fallback-button', textContent: result.place && !result.own_layout ? 'None of these' : 'None of these. Draw a parts diagram' });
-      none.addEventListener('click', () => finish(result.place && !result.own_layout ? { cancelled: true } : { style: 'schematic' }));
+      const none = element('button', { type: 'button', className: 'local-fallback-button', textContent: result.kit ? 'None of these. Let FORM create it' : result.place && !result.own_layout ? 'None of these' : 'None of these. Draw a parts diagram' });
+      none.addEventListener('click', () => finish(result.place && !result.own_layout && !result.kit ? { cancelled: true } : { style: 'schematic' }));
       board.replaceChildren(element('h3', { textContent: text.title }), element('p', { textContent: text.about }), element('div', { className: 'model-choice-grid' }, ...cards), wait, none);
       board.hidden = false;
       panel.classList.add('is-choosing');

@@ -1,0 +1,162 @@
+{
+  "steps": [
+    {
+      "title": "It catches a lot of light",
+      "parts": [
+        "Tube"
+      ],
+      "missing": [],
+      "simple": "Stars look faint because little of their light gets into your eye. A telescope catches much more light.",
+      "school": "The most important job of a telescope is to collect light, not to make things big. A wide telescope takes in more light than your eye, so faint things become bright enough to see. This one uses mirrors and not lenses to do it.",
+      "expert": "Light-gathering power grows with the square of the diameter. A 100 millimetre opening collects about 200 times as much light as a pupil 7 millimetres wide. A wider opening also shows finer detail, because light spreads less by diffraction.",
+      "source": {
+        "quote": "A reflecting telescope (also called a reflector) is a telescope that uses a single or a combination of curved mirrors that reflect light and form an image.",
+        "title": "Reflecting telescope",
+        "url": "https://en.wikipedia.org/wiki/Reflecting_telescope"
+      },
+      "question": [
+        "What is the most important job of a telescope?",
+        "To collect more light",
+        "To make stars hotter",
+        "To keep out the cold"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The big mirror focuses it",
+      "parts": [
+        "Primary mirror",
+        "Tube"
+      ],
+      "missing": [],
+      "simple": "At the back of the tube is a curved mirror. It sends the light back and brings it together.",
+      "school": "Light goes down the tube to the primary mirror, which is hollow like a bowl. It reflects the light to a point called the focus, where a small picture forms. Mirrors treat all colours alike, so they do not add the coloured edges that simple lenses give.",
+      "expert": "A paraboloid brings light that arrives along its axis to one focus. Reflection does not depend on wavelength, so there is no chromatic aberration. A mirror can also be held from behind, which is one reason why the largest telescopes use mirrors.",
+      "source": {
+        "quote": "The use of mirrors avoids chromatic aberration but they produce other types of aberrations.",
+        "title": "Reflecting telescope",
+        "url": "https://en.wikipedia.org/wiki/Reflecting_telescope"
+      },
+      "question": [
+        "Why do mirrors give no coloured edges?",
+        "They reflect all colours the same way",
+        "They are painted black",
+        "They are very cold"
+      ],
+      "checked": true
+    },
+    {
+      "title": "A small mirror sends it back",
+      "parts": [
+        "Secondary mirror"
+      ],
+      "missing": [],
+      "simple": "A small curved mirror near the front catches the light and sends it back down the tube.",
+      "school": "This telescope is a Gregorian. After the light has passed the first focus, it meets a second hollow mirror. That mirror sends it back towards the big mirror and focuses it again.",
+      "expert": "The Gregorian secondary is a concave ellipsoid placed beyond the focus of the primary. In a Cassegrain, the secondary is convex and sits before that focus, so its tube is shorter.",
+      "source": {
+        "quote": "The Gregorian telescope consists of two concave mirrors: the primary mirror (a concave paraboloid) collects the light and brings it to a focus before the secondary mirror (a concave ellipsoid), where it is reflected back through a hole in the centre of the primary, and thence out the bottom end of the instrument, where it can be viewed with the aid of the eyepiece.",
+        "title": "Gregorian telescope",
+        "url": "https://en.wikipedia.org/wiki/Gregorian_telescope"
+      },
+      "question": [
+        "How many curved mirrors does this telescope use?",
+        "Two",
+        "None",
+        "Five"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Light leaves through a hole",
+      "parts": [
+        "Primary mirror",
+        "Eyepiece"
+      ],
+      "missing": [],
+      "simple": "The big mirror has a hole in the middle. The light goes through it to your eye at the back.",
+      "school": "The second mirror sends the light through a hole in the centre of the big mirror. So you look from the back, in the direction of the thing you see. The hole costs little light, because the small mirror shades the middle anyway.",
+      "expert": "Folding the path twice puts a long focal length in a short tube. The shaded centre removes little light but moves some of it from the middle of each star image into rings, which lowers contrast slightly.",
+      "source": {
+        "quote": "The Gregorian telescope consists of two concave mirrors: the primary mirror (a concave paraboloid) collects the light and brings it to a focus before the secondary mirror (a concave ellipsoid), where it is reflected back through a hole in the centre of the primary, and thence out the bottom end of the instrument, where it can be viewed with the aid of the eyepiece.",
+        "title": "Gregorian telescope",
+        "url": "https://en.wikipedia.org/wiki/Gregorian_telescope"
+      },
+      "question": [
+        "Where does the light leave the tube?",
+        "Through a hole in the big mirror",
+        "Through the side of the tube",
+        "It never leaves"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The eyepiece makes it bigger",
+      "parts": [
+        "Eyepiece"
+      ],
+      "missing": [],
+      "simple": "You look through a small lens at the end. It makes the picture bigger.",
+      "school": "The eyepiece enlarges the picture that the mirrors make. A different eyepiece gives a different magnification. A Gregorian shows things the right way up, so it was also useful for looking at things on land.",
+      "expert": "Magnification is the focal length of the telescope divided by that of the eyepiece. The second concave mirror turns the image over once more, which makes it upright. Too much magnification only makes the picture dim and blurred.",
+      "source": {
+        "quote": "This design of telescope renders an erect image, making it useful for terrestrial observations.",
+        "title": "Gregorian telescope",
+        "url": "https://en.wikipedia.org/wiki/Gregorian_telescope"
+      },
+      "question": [
+        "Which way up is the picture in a Gregorian telescope?",
+        "The right way up",
+        "Upside down",
+        "On its side"
+      ],
+      "checked": true
+    },
+    {
+      "title": "A stand keeps it steady",
+      "parts": [
+        "Stand",
+        "Mount"
+      ],
+      "missing": [],
+      "simple": "The stand holds the telescope still. A small shake makes a star jump around.",
+      "school": "The mount lets you point the tube up, down and round. The Earth turns, so a star slowly drifts out of view, and you have to follow it.",
+      "expert": "Stars cross the sky at about 15 degrees an hour. An altazimuth mount must turn on two axes to follow them. An equatorial mount has one axis parallel to that of the Earth, so a single slow turn is enough.",
+      "source": {
+        "quote": "Telescope mounts are designed to support the mass of the telescope and allow for accurate pointing of the instrument.",
+        "title": "Telescope mount",
+        "url": "https://en.wikipedia.org/wiki/Telescope_mount"
+      },
+      "question": [
+        "Why does a star drift out of view?",
+        "The Earth turns",
+        "The star runs away",
+        "The mirror melts"
+      ],
+      "checked": true
+    },
+    {
+      "title": "A clever design from 1663",
+      "parts": [
+        "Primary mirror",
+        "Secondary mirror"
+      ],
+      "missing": [],
+      "simple": "James Gregory thought of this telescope in 1663. Ten years passed before someone made one that worked.",
+      "school": "James Gregory published the design in 1663, but nobody could polish the mirrors well enough. Robert Hooke built one in 1673. By then, Isaac Newton had already made a simpler telescope with mirrors, in 1668.",
+      "expert": "Early mirrors were made of speculum metal, an alloy of copper and tin that reflected only part of the light and tarnished. From the nineteenth century, glass coated with silver, and later with aluminium, replaced it.",
+      "source": {
+        "quote": "Gregory's design was published in 1663 and pre-dates the first practical reflecting telescope, the Newtonian telescope, built by Sir Isaac Newton in 1668.",
+        "title": "Gregorian telescope",
+        "url": "https://en.wikipedia.org/wiki/Gregorian_telescope"
+      },
+      "question": [
+        "Who thought of this kind of telescope?",
+        "James Gregory",
+        "Albert Einstein",
+        "Neil Armstrong"
+      ],
+      "checked": true
+    }
+  ]
+}

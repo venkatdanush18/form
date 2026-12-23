@@ -1,0 +1,165 @@
+{
+  "steps": [
+    {
+      "title": "Why machines need gears",
+      "parts": [
+        "Housing",
+        "Gears"
+      ],
+      "missing": [],
+      "simple": "A motor spins fast but is not very strong. Gears make its turn slower and stronger.",
+      "school": "Many machines, such as lifts, mixers and conveyor belts, need a slow, strong turn. A motor gives a fast, weak one. A gearbox that slows the turn down is called a reducer, and the model here is one.",
+      "expert": "Power is torque times angular speed. Leaving out losses, a gearbox keeps the power and trades one for the other. If the output turns three times more slowly, its torque is about three times greater.",
+      "source": {
+        "quote": "In this case, the gear train is called a speed reducer and since the output gear must have more teeth than the input gear, the speed reducer amplifies the input torque.",
+        "title": "Gear train",
+        "url": "https://en.wikipedia.org/wiki/Gear_train"
+      },
+      "question": [
+        "What does a reducer do?",
+        "Makes the turn slower and stronger",
+        "Makes the turn faster and stronger",
+        "Stores electricity"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The motor turns the first shaft",
+      "parts": [
+        "Input shaft",
+        "Bearings"
+      ],
+      "missing": [],
+      "simple": "The motor turns the first rod. Bearings hold it and let it spin easily.",
+      "school": "The shaft that comes from the motor is the input shaft. It turns at the speed of the motor. The bearings on both sides carry the shaft and keep friction low.",
+      "expert": "The bearings take the force that pushes the gears apart, and with slanted teeth also a push along the shaft. The shaft must be stiff, because a bent shaft makes the teeth touch only at their edges.",
+      "source": {
+        "quote": "A bearing is a machine element that constrains relative motion to only the desired motion and reduces friction between moving parts.",
+        "title": "Bearing (mechanical)",
+        "url": "https://en.wikipedia.org/wiki/Bearing_(mechanical)"
+      },
+      "question": [
+        "What do the bearings do?",
+        "Hold the shaft and let it spin easily",
+        "Make the shaft hot",
+        "Drive the motor"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Small gear, big gear",
+      "parts": [
+        "Input shaft",
+        "Gears"
+      ],
+      "missing": [],
+      "simple": "A small gear turns a big gear. The big one turns more slowly, but more strongly.",
+      "school": "Teeth on one gear push the teeth of the next. If the second gear has twice as many teeth, it turns half as fast with twice the turning force. Two ordinary gears that touch turn in opposite directions.",
+      "expert": "The ratio is the number of teeth on the driven gear divided by that on the driving gear. Most gears have involute teeth, which keep the speed ratio constant while the teeth roll and slide through contact.",
+      "source": {
+        "quote": "When a small gear drives a larger one, the mechanical advantage of this ideal lever causes the torque T to increase but the rotational speed ω to decrease.",
+        "title": "Gear",
+        "url": "https://en.wikipedia.org/wiki/Gear"
+      },
+      "question": [
+        "A small gear drives a big one. How does the big one turn?",
+        "More slowly and more strongly",
+        "Faster and more weakly",
+        "At the same speed"
+      ],
+      "checked": true
+    },
+    {
+      "title": "One pair after another",
+      "parts": [
+        "Gears",
+        "Middle shaft"
+      ],
+      "missing": [],
+      "simple": "After the first pair of gears comes another pair. Each pair makes the turn slower again.",
+      "school": "A gearbox often has two or three pairs of gears in a row. Each pair is called a stage. The steps multiply: a stage of 4 to 1 followed by one of 5 to 1 gives 20 to 1.",
+      "expert": "Several small stages need less space than one huge gear. A worm gear can reach a high ratio in a single stage, but its teeth slide more, so it loses more energy as heat.",
+      "source": {
+        "quote": "The speed ratio of the overall gear train is obtained by multiplying these two equations for each pair (A-I and I-B) to obtain",
+        "title": "Gear train",
+        "url": "https://en.wikipedia.org/wiki/Gear_train"
+      },
+      "question": [
+        "Two stages of 4 to 1 and 5 to 1 together give…",
+        "20 to 1",
+        "9 to 1",
+        "1 to 1"
+      ],
+      "checked": true
+    },
+    {
+      "title": "A strong, slow turn comes out",
+      "parts": [
+        "Output shaft",
+        "Bearings"
+      ],
+      "missing": [],
+      "simple": "The last rod turns slowly and with a lot of force. It moves the machine.",
+      "school": "The output shaft is usually the thickest, because it carries the greatest turning force. It is joined to the thing that has to move, such as a drum, a wheel or a mixer.",
+      "expert": "The shear stress in a solid shaft falls with the cube of its diameter, so a shaft twice as thick can carry eight times the torque. A key or splines pass the torque from the gear to the shaft.",
+      "source": {
+        "quote": "This shows that if the output gear B has more teeth than the input gear A, then the gear train amplifies the input torque.",
+        "title": "Gear train",
+        "url": "https://en.wikipedia.org/wiki/Gear_train"
+      },
+      "question": [
+        "Why is the output shaft thick?",
+        "It carries the greatest turning force",
+        "It turns the fastest",
+        "To hold more oil"
+      ],
+      "checked": true
+    },
+    {
+      "title": "A strong box around it",
+      "parts": [
+        "Housing",
+        "Bolts"
+      ],
+      "missing": [],
+      "simple": "The metal box holds everything in place. It keeps the oil in and fingers and dirt out.",
+      "school": "The gears push each other apart when they work. The housing must be stiff, so that the shafts stay exactly in line. If they move, the teeth touch badly, get noisy and wear out.",
+      "expert": "Housings are often cast iron, which is stiff and damps vibration, or aluminium, which is lighter. Ribs add stiffness and also give a larger surface to lose heat.",
+      "source": {
+        "quote": "It provides mechanical support for the moving components, protection from the outside world for those internal components, and a fluid-tight container to hold the lubricant that bathes those components.",
+        "title": "Gear housing",
+        "url": "https://en.wikipedia.org/wiki/Gear_housing"
+      },
+      "question": [
+        "Why must the box be stiff?",
+        "So the shafts stay in line",
+        "So it looks heavy",
+        "So the motor is quiet"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Oil keeps the teeth alive",
+      "parts": [
+        "Gears",
+        "Housing"
+      ],
+      "missing": [],
+      "simple": "The gears run in oil. It stops them from wearing out and keeps them cool.",
+      "school": "Where teeth press together, the force on a small spot is very large. Oil keeps a thin film between them, carries heat away and protects against rust.",
+      "expert": "Gear oils have additives that form a protective layer when the film becomes too thin. A good pair of ordinary gears usually loses only around 1 to 2 percent of its power. Worn bearings or low oil show up as noise and heat.",
+      "source": {
+        "quote": "Gear oil is a lubricant made specifically for transmissions, transfer cases, and differentials in automobiles, trucks, and other machinery.",
+        "title": "Gear oil",
+        "url": "https://en.wikipedia.org/wiki/Gear_oil"
+      },
+      "question": [
+        "What does the oil do in a gearbox?",
+        "Keeps the teeth from wearing and carries heat away",
+        "It is burnt as fuel",
+        "It turns the gears"
+      ],
+      "checked": true
+    }
+  ]
+}
