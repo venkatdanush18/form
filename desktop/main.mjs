@@ -35,6 +35,7 @@ let setupProcess = null;
 let ollama = null;
 let address = '';
 let quitting = false;
+let updating = false;
 
 const readJson = (path) => { try { return JSON.parse(readFileSync(path, 'utf8')); } catch (error) { return null; } };
 const nodeEnvironment = () => ({
@@ -111,7 +112,7 @@ async function startServer() {
   if (!port) throw new Error(`Another program is using port ${PORT}, which FORM needs. Close it, or restart the computer, then open FORM again.`);
   const backendPort = await canUse(0);
   const log = openSync(logFile, 'w');
-  server = spawn(process.execPath, [join(studio, 'server.mjs')], { cwd: studio, env: { ...nodeEnvironment(), PORT: String(port), BACKEND_PORT: String(backendPort) }, stdio: ['ignore', log, log, 'ipc'], windowsHide: true });
+  server = spawn(process.execPath, [join(studio, 'server.mjs')], { cwd: studio, env: { ...nodeEnvironment(), PORT: String(port), BACKEND_PORT: String(backendPort), ...(existsSync(setupStamp) ? {} : { BACKEND_AUTOSTART: 'false' }) }, stdio: ['ignore', log, log, 'ipc'], windowsHide: true });
   closeSync(log);
   let stopped = '';
   server.once('error', (error) => { stopped = error.message; });
@@ -162,7 +163,7 @@ function allowDevices() {
   session.defaultSession.setPermissionCheckHandler((contents, permission, origin) => allowed.has(permission) && ours(origin));
 }
 async function openStudio() {
-  startOllama();
+  if (existsSync(setupStamp)) startOllama();
   await startServer();
   main = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, title: 'FORM', backgroundColor: '#101a2e', show: false, webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, sandbox: true } });
   openLinksOutside(main);
@@ -170,13 +171,21 @@ async function openStudio() {
   main.once('closed', () => { main = null; if (!quitting) app.quit(); });
   await main.loadURL(address);
 }
-async function openSetup(build, automatic) {
+/** The page that sets FORM up. It stands alone after an update, or beside FORM when a person wants to download more. */
+async function openSetup(automatic) {
+  if (setupWindow) { setupWindow.focus(); return; }
   setupWindow = new BrowserWindow({ width: 620, height: 640, resizable: false, maximizable: false, fullscreenable: false, title: 'Set up FORM', backgroundColor: '#101a2e', webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, sandbox: true } });
+  updating = automatic;
   openLinksOutside(setupWindow);
-  setupWindow.once('closed', () => { setupWindow = null; if (!main && !quitting) app.quit(); });
+  // Closing the window stops the download. What is finished is kept, so it goes on from there next time.
+  setupWindow.once('closed', () => { setupWindow = null; setupProcess?.kill(); if (!main && !quitting) app.quit(); });
+  await setupWindow.loadFile(join(here, 'setup.html'));
+}
+function handleSetup(build) {
   const send = (event) => { if (setupWindow && !setupWindow.isDestroyed()) setupWindow.webContents.send('setup:event', event); };
   let running = false;
-  ipcMain.handle('setup:state', async () => ({ automatic, ollama: await ollamaRunning() || Boolean(ollamaProgram()), space: freeSpace() }));
+  ipcMain.handle('studio:tools', () => openSetup(false));
+  ipcMain.handle('setup:state', async () => ({ automatic: updating, beside: Boolean(main), tools: existsSync(setupStamp), ollama: await ollamaRunning() || Boolean(ollamaProgram()), space: freeSpace() }));
   ipcMain.handle('setup:ollama', () => shell.openExternal('https://ollama.com/download'));
   ipcMain.handle('setup:start', async (_, { models }) => {
     if (running) return { ok: false, problem: '' };
@@ -185,17 +194,17 @@ async function openSetup(build, automatic) {
       const tools = await runSetup([], send);
       if (!tools.ok) return tools;
       rmSync(join(data, 'download-cache'), { recursive: true, force: true });
+      writeFileSync(setupStamp, build);
       let note = '';
       if (models) {
         if (!await startOllama()) note = 'Ollama did not start, so the AI models were not downloaded.';
         else if (!(await runSetup(['--models'], send)).ok) note = 'The AI models did not finish downloading.';
       }
-      writeFileSync(setupStamp, build);
       return { ok: true, note };
     } finally { running = false; }
   });
-  ipcMain.handle('setup:open', () => openStudio().catch(fail));
-  await setupWindow.loadFile(join(here, 'setup.html'));
+  // FORM's server has to start again to use the new tools.
+  ipcMain.handle('setup:open', () => { if (main) { quitting = true; app.relaunch(); app.quit(); } else return openStudio().catch(fail); });
 }
 function freeSpace() {
   try { const disk = statfsSync(data); return { free: disk.bavail * disk.bsize, needed: SPACE_NEEDED }; } catch (error) { return null; }
@@ -207,14 +216,13 @@ function buildMenu() {
     if (!existsSync(file)) writeFileSync(file, '# Optional keys. Remove the # from a line, add your key, save, then restart FORM.\n# GEMINI_API_KEY=\n# FREESOUND_API_KEY=\n', { mode: 0o600 });
     if (windows) spawn('notepad.exe', [file], { stdio: 'ignore' }); else spawn('open', ['-t', file], { stdio: 'ignore' });
   };
-  const setupAgain = () => { rmSync(setupStamp, { force: true }); quitting = true; app.relaunch(); app.quit(); };
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(mac ? [{ role: 'appMenu' }] : [{ label: 'File', submenu: [{ role: 'quit' }] }]),
     { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' },
     { role: 'help', submenu: [
       { label: 'Open in browser (for voice commands)', click: () => address && shell.openExternal(address) },
       { label: 'Add API keys', click: openKeys },
-      { label: 'Run setup again', click: setupAgain },
+      { label: 'Get 3D tools or local AI', click: () => { if (main) openSetup(false).catch(fail); } },
       { type: 'separator' },
       { label: 'Show FORM’s data folder', click: () => shell.openPath(data) },
       { label: 'Show log', click: () => shell.showItemInFolder(logFile) },
@@ -238,7 +246,9 @@ else {
     allowDevices();
     const build = updateStudio();
     const done = existsSync(setupStamp) ? readFileSync(setupStamp, 'utf8') : '';
-    // After an update, setup runs by itself and only installs what changed.
-    if (done === build) await openStudio(); else await openSetup(build, Boolean(done));
+    handleSetup(build);
+    // A new user starts with the ready objects and gets the tools when they want them. After an update,
+    // setup runs by itself for a person who has the tools, and only installs what changed.
+    if (!done || done === build) await openStudio(); else await openSetup(true);
   }).catch(fail);
 }

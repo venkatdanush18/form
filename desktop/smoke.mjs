@@ -1,4 +1,4 @@
-// Installs and uses the packed app the way a person would: first-time setup, open FORM, build a
+// Installs and uses the packed app the way a person would: open a ready object, get the tools, build a
 // parts diagram, an organ, and a realistic model, close. Needs internet. Run: node smoke.mjs <path to FORM> [results folder]
 // FORM_DATA_DIR keeps it away from a real FORM installation.
 import assert from 'node:assert/strict';
@@ -13,11 +13,13 @@ mkdirSync(results, { recursive: true });
 const data = process.env.FORM_DATA_DIR || mkdtempSync(join(tmpdir(), 'form-smoke-'));
 const started = Date.now();
 const log = (text) => console.log(`${((Date.now() - started) / 1000).toFixed(0)}s ${text}`);
-const app = await electron.launch({ executablePath, env: { ...process.env, FORM_DATA_DIR: data, FORM_PORT: process.env.FORM_PORT || '41790' }, timeout: 90000 });
+const launch = () => electron.launch({ executablePath, env: { ...process.env, FORM_DATA_DIR: data, FORM_PORT: process.env.FORM_PORT || '41790' }, timeout: 90000 });
+let app = await launch();
 app.process().stderr.on('data', (chunk) => process.stderr.write(chunk));
 let url = '';
 try {
   let window = await app.firstWindow();
+  let studio = null;
   const update = existsSync(join(data, 'setup-done'));
   if (update) {
     // After an update, setup runs and FORM opens without anyone pressing a button.
@@ -25,17 +27,31 @@ try {
     await window.waitForURL(/^http/, { timeout: 60000 });
     log('the update finished by itself');
   } else {
+    // A new user has FORM at once, with ready objects and without any download.
+    await window.waitForURL(/^http/, { timeout: 60000 });
+    studio = window;
+    await studio.click('[data-do="ready"]');
+    await studio.click('.library-card >> text=Jet engine');
+    await studio.waitForFunction(() => /jet engine/i.test(document.querySelector('#sceneTitle').textContent), null, { timeout: 60000 });
+    log('a ready object opened before any download');
+    await studio.screenshot({ path: join(results, '0-first-start.png') });
+    const asked = app.waitForEvent('window', { timeout: 30000 });
+    await studio.evaluate(() => { window.formDesktop.tools(); });
+    window = await asked;
+    await window.waitForSelector('#go');
     log('setup window is open');
     await window.screenshot({ path: join(results, '1-setup.png') });
-    const opened = app.waitForEvent('window', { timeout: 1500000 });
     await window.click('#go');
     await window.waitForFunction(() => !document.getElementById('go').disabled, null, { timeout: 1500000 });
     log(`setup finished:\n${await window.innerText('#steps')}`);
     await window.screenshot({ path: join(results, '2-setup-done.png') });
-    assert.equal(await window.innerText('#go'), 'Open FORM');
+    assert.equal(await window.innerText('#go'), 'Restart FORM');
     assert.equal(await window.locator('.step.failed').count(), 0, 'every step should install');
-    await window.click('#go');
-    window = await opened;
+    // The button restarts FORM as a new process that this test could not follow, so the test restarts it.
+    await app.close();
+    app = await launch();
+    window = await app.firstWindow();
+    await window.waitForURL(/^http/, { timeout: 60000 });
   }
   await window.waitForLoadState('load');
   url = new URL(window.url()).origin;

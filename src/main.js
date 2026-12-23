@@ -12,6 +12,7 @@ import { installSounds } from './sounds/index.js';
 import { Pace } from './pace.js';
 import { installCompare } from './compare/index.js';
 import { installWhatIf } from './whatif/index.js';
+import { installLibrary } from './library/index.js';
 import { installCamera } from './camera/index.js';
 import { installWorkshop } from './workshop/index.js';
 import { installDoubts } from './doubts/index.js';
@@ -239,6 +240,7 @@ let heartFlowPaths = [];
 let heartFlowParticles = [];
 let comparing = null; // two models side by side
 let whatIf = null; // change something or break it
+let library = null; // ready objects, and how to get the 3D tools
 let doubts = null; // questions a student asks
 let soundBoard = null; // the sounds of one object and where they come from
 let modelMarks = null; // trust mark and part names
@@ -1984,6 +1986,7 @@ async function createAssemblyFromForm(style = 'real', choice = 0, pick = '', ask
   }
   if (assemblyBuildActive) return;
   assemblyBuildActive = true;
+  if (await library?.instead(name)) { assemblyBuildActive = false; closeProjectDialog(); return; }
   const button = $('#generateObjectButton');
   button.disabled = true;
   button.textContent = 'Building…';
@@ -5930,7 +5933,7 @@ upgrades = installUpgrades({
 
 look = installLook({
   scene, camera, renderer, root: modelRoot, bounds: shownBounds, info: () => projectInfo, setView,
-  apart: () => exploded || explosionAmount > 0.001, inPart: () => partDetailMode, newObject: openProjectDialog, sample: loadV8Sample,
+  apart: () => exploded || explosionAmount > 0.001, inPart: () => partDetailMode, newObject: openProjectDialog, sample: loadV8Sample, ready: (name) => library?.tapped(name), browse: () => library?.browse(),
   // Pictures for a mirror and for videos have the object in the middle.
   controls, studying: () => !$('#howPanel').classList.contains('hidden') || !$('#gestureHud').classList.contains('hidden') || xrayEnabled,
   centred: () => pepperGhostEnabled || clipRecorder?.state === 'recording',
@@ -6001,6 +6004,10 @@ for (const id of ['#howButton', '#learnButton', '#sidebarGuideButton', '#sidebar
 // Saving, sharing and exporting always use the model as it was made.
 $('#moreControlsButton').addEventListener('click', () => whatIf.hide(), true);
 look.tidy();
+installLibrary({
+  openModel: (file, manifest) => { if (handTracking) stopHandTracking(false); return importModel(file, null, validateSourceManifest(manifest)); },
+  sample: loadV8Sample, toast: showToast,
+}).then((ready) => { library = ready; });
 
 projectInfo = null;
 projectAnalysis = null;
