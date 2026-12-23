@@ -201,4 +201,6 @@ input[type='range'] { accent-color: #7cc4ff; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --glass: rgb(27 39 64 / .94); --glass-strong: rgb(23 33 58 / .96); } }
 
 /* Set by src/pace.js when a computer draws too slowly, and while the local AI is at work. Blur is the most costly effect. */
-body.is-light *, body:has(.project-overlay.is-building) * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+body.is-light *, body.is-resting *, body:has(.project-overlay.is-building) * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* Setup is at work in front of FORM, see onRest in main.js. */
+body.is-resting *, body.is-resting *::before, body.is-resting *::after { animation-play-state: paused !important; }

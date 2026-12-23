@@ -69,16 +69,23 @@ function updateStudio() {
 /** Closing the channel makes setup stop the step that is running, and then itself. */
 function stopSetup() { if (setupProcess?.connected) setupProcess.disconnect(); }
 
+/** FORM draws very little while setup works in the window in front of it. It is smooth again as soon as a person goes back to it. */
+function shareComputer() {
+  if (main && !main.isDestroyed()) main.webContents.send('studio:rest', Boolean(setupWindow && setupProcess) && !main.isFocused());
+}
+
 function runSetup(args, report) {
   return new Promise((done) => {
     const child = spawn(process.execPath, [join(studio, 'tools', 'setup.mjs'), '--json', ...args], { cwd: studio, env: nodeEnvironment(), stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true });
     setupProcess = child;
-    try { setPriority(child.pid, constants.priority.PRIORITY_BELOW_NORMAL); } catch (error) { /* it already ended */ } // downloads and unpacking stay behind what the person is doing
+    shareComputer();
+    // Downloads and unpacking stay behind what the person is doing. Windows would give them almost nothing on a busy computer, so not there.
+    if (!windows) try { setPriority(child.pid, constants.priority.PRIORITY_BELOW_NORMAL); } catch (error) { /* it already ended */ }
     let problem = '';
     child.stderr.on('data', (chunk) => { problem = (problem + chunk).slice(-1200); });
     createInterface({ input: child.stdout }).on('line', (line) => { try { report(JSON.parse(line)); } catch (error) { /* not a progress line */ } });
     child.once('error', (error) => done({ ok: false, problem: error.message }));
-    const ended = (code) => { if (setupProcess === child) setupProcess = null; done({ ok: code === 0, problem }); };
+    const ended = (code) => { if (setupProcess === child) setupProcess = null; shareComputer(); done({ ok: code === 0, problem }); };
     child.once('close', ended);
     // Node sends no `close` after the channel was closed from this side. The wait lets the last lines arrive.
     child.once('exit', (code) => setTimeout(ended, 500, code));
@@ -196,6 +203,8 @@ async function openStudio() {
   main = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, title: 'FORM', backgroundColor: '#101a2e', show: false, webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, sandbox: true } });
   openLinksOutside(main);
   main.once('ready-to-show', () => { main?.show(); setupWindow?.close(); });
+  main.on('focus', shareComputer);
+  main.on('blur', shareComputer);
   main.once('closed', () => { main = null; if (!quitting) app.quit(); });
   await main.loadURL(address);
   if (existsSync(aiWanted)) downloadAi();
@@ -207,7 +216,7 @@ async function openSetup(automatic) {
   updating = automatic;
   openLinksOutside(setupWindow);
   // Closing the window stops the download of the tools. What is finished is kept, so it goes on from there next time. The AI goes on.
-  setupWindow.once('closed', () => { setupWindow = null; if (!aiDownload) stopSetup(); if (!main && !quitting) app.quit(); });
+  setupWindow.once('closed', () => { setupWindow = null; shareComputer(); if (!aiDownload) stopSetup(); if (!main && !quitting) app.quit(); });
   await setupWindow.loadFile(join(here, 'setup.html'));
 }
 function handleSetup(build) {
