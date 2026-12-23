@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Hologram } from './hologram.js';
 import { Cinema } from './cinema.js';
+import { Glow } from './glow.js';
 import { Surfaces } from './surface.js';
 import { Forming } from './scenes.js';
 
@@ -18,6 +19,7 @@ export class Views {
     this.hologram = new Hologram(root);
     this.size = new THREE.Vector2();
     this.cinema = new Cinema(renderer);
+    this.glow = new Glow(renderer);
     this.surfaces = new Surfaces(root);
     this.centre = new THREE.Vector3();
     this.blur = 0;
@@ -33,7 +35,7 @@ export class Views {
       transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
       vertexShader: 'varying vec2 at; void main(){ at = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: `varying vec2 at; void main(){ vec2 g = at * 11., w = fwidth(g), d = abs(fract(g - .5) - .5) / w; float line = 1. - min(min(d.x, d.y), 1.);
-        gl_FragColor = vec4(.45, .75, 1., (line * .42 + .05) * smoothstep(1., .25, length(at))); }`,
+        gl_FragColor = vec4(.45, .75, 1., (line * .42 + .05) * smoothstep(1., .25, length(at)) + .3 * pow(1. - smoothstep(0., .62, length(at)), 2.)); }`,
     }));
     this.grid.rotation.x = -Math.PI / 2;
     // A shiny floor shows the object upside down. The picture of that is drawn first, at a third of the size.
@@ -118,6 +120,8 @@ export class Views {
       grid.visible = shown && !this.plain; // a mirror or a video shows the object alone
       this.hologram.begin(delta);
       try { renderer.render(scene, camera); } finally { this.hologram.end(); grid.visible = false; renderer.shadowMap.autoUpdate = shadows; }
+      if (shown && this.quality < 3) this.glow.render(split, 0.62);
+      else if (this.glow.copy) this.glow.dispose();
     }
     if (both) renderer.setScissorTest(false);
     return split;
