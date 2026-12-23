@@ -20,7 +20,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 from collections import OrderedDict
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import JSONResponse, FileResponse, Response
@@ -1158,8 +1158,14 @@ class LessonPart(BaseModel):
     role: str = Field(default="", max_length=300)
 
 
+class FactsRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=90)
+    parts: list[Annotated[str, Field(min_length=2, max_length=90)]] = Field(default_factory=list, max_length=500)
+
+
 class LessonRequest(BaseModel):
     name: str = Field(min_length=1, max_length=90)
+    saved: bool = False  # True to only read a finished lesson, without starting the AI
     complete: bool = False  # True when the model's parts are a full plan of the object, not what an artist chose to make
     parts: list[LessonPart] = Field(default_factory=list, max_length=60)
 
@@ -1240,12 +1246,18 @@ async def read_subject(request: SubjectRequest) -> dict:
     return await asyncio.to_thread(_read_subject, request)
 
 
+@app.post("/api/facts")
+async def read_facts(request: FactsRequest) -> dict:
+    """Article sentences that say what each part does, to test a student on. No AI takes part in this."""
+    return await asyncio.to_thread(teacher.facts_about, request.name, request.parts)
+
+
 @app.post("/api/lesson")
 async def start_lesson(request: LessonRequest) -> dict[str, object]:
     """Write a checked lesson about an object. Poll the returned id until its state changes."""
-    if not ollama_model_ready():
+    if not request.saved and not ollama_model_ready():
         raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
-    return await asyncio.to_thread(teacher.start, request.name, [part.model_dump() for part in request.parts], OLLAMA_MODEL, request.complete)
+    return await asyncio.to_thread(teacher.start, request.name, [part.model_dump() for part in request.parts], OLLAMA_MODEL, request.complete, request.saved)
 
 
 @app.get("/api/lesson/{lesson_id}")

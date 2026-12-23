@@ -59,8 +59,8 @@ export class Progress {
     this.save();
   }
 
-  /** kind: "idea" for a question about how it works, "part" for finding a part. level is null for parts. */
-  answer(object, title, kind, right, level = null) {
+  /** kind: "idea" for a question about how it works, "part" for finding a part. level is null for parts. more: what to keep with it. */
+  answer(object, title, kind, right, level = null, more = {}) {
     const key = this.key(object, title), now = this.now();
     const item = this.data.topics[key] ||= { object, title, kind, box: 0, right: 0, wrong: 0, due: 0 };
     if (right) {
@@ -75,6 +75,7 @@ export class Progress {
     }
     item.last = now;
     item.missed = !right;
+    Object.assign(item, more);
     if (level) this.data.recent = [...this.data.recent, { level, right }].slice(-12);
     this.save();
     return item;
@@ -85,6 +86,16 @@ export class Progress {
     const item = this.data.topics[this.key(object, title)] ||= { object, title, kind: 'doubt', box: 0, right: 0, wrong: 0 };
     Object.assign(item, { check, why: String(why).slice(0, 400), missed: false, due: this.now() + WAIT[0], last: this.now() });
     this.save();
+  }
+
+  /** A part this student missed in another object, when it is also in this one. parts: plain names in small letters. */
+  weakPart(object, parts) {
+    for (const item of Object.values(this.data.topics)) {
+      if (!item.missed || same(item.object, object)) continue;
+      const part = (item.kind === 'part' ? [String(item.title).toLowerCase()] : item.parts || []).find((name) => parts.includes(name));
+      if (part) return { part, object: item.object };
+    }
+    return null;
   }
 
   state(object, title) {
@@ -131,7 +142,11 @@ export class Progress {
   nextObject(object) {
     const tried = (name) => !!this.data.objects[name.toLowerCase()];
     const near = LINKS.filter(([a, b]) => same(a, object) || same(b, object)).map(([a, b, why]) => ({ kind: 'object', name: same(a, object) ? b : a, why }));
-    return near.find((item) => !tried(item.name)) || near[0] || null;
+    const fresh = near.find((item) => !tried(item.name));
+    if (fresh) return fresh;
+    // For any other object: one the student opened before that still has something to repeat.
+    const weak = this.repeat().find((item) => !same(item.object, object));
+    return weak ? { kind: 'object', name: weak.object, why: `You still have something to repeat there: ${weak.title}.` } : near[0] || null;
   }
 
   objects() { return Object.values(this.data.objects).sort((a, b) => (b.last || 0) - (a.last || 0)); }

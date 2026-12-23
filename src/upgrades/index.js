@@ -23,7 +23,7 @@ export function install(app) {
   const teacher = installTeacher(app, mechanism);
   const { look } = teacher;
   const printing = installPrint(app);
-  app.testing = () => !!quiz;
+  app.testing = () => !!quiz || learning.asking();
   app.canMove = () => isSpecial() || mechanism.plan().length > 0;
   const emphasise = (ids = [], tint = 0x1f6f9c) => look.emphasise(ids, { tint });
   function setMoving(on) {
@@ -136,8 +136,8 @@ export function install(app) {
     panel.classList.remove('hidden');
     stage.classList.add('is-learning');
   }
-  const learning = installLearning(app, { level: teacher.level, setLevel: teacher.setLevel, steps: () => getStory(), touring: () => teacher.subject.touring }, {
-    open: openPanel, show, close: closeLesson,
+  const learning = installLearning(app, { level: teacher.level, setLevel: teacher.setLevel, steps: () => getStory(), openSaved: teacher.openSavedLesson }, {
+    open: openPanel, show, close: closeLesson, point: (ids) => { emphasise(ids, 0x2f86ff); teacher.fly(ids); },
     /** Words and buttons under the answers. */
     say(text, buttons) { const said = Object.assign(document.createElement('div'), { className: 'lesson-said' }); said.append(Object.assign(document.createElement('p'), { textContent: text })); $('lessonExtra').append(said); $('lessonActions').replaceChildren(...buttons); buttons[0]?.focus({ preventScroll: true }); },
   });
@@ -154,6 +154,7 @@ export function install(app) {
   }
   /** A review covers only the missed parts, so its score is not saved as a best score. */
   function startLesson(parts, review = false) {
+    learning.leave();
     app.explode(true);
     lesson = { parts, at: 0, voice: true, review };
     lessonStep();
@@ -174,6 +175,7 @@ export function install(app) {
     if (voice) app.speak(text.toLowerCase().includes(part.name.toLowerCase()) ? text : `${part.name}. ${text}`); else app.stopSpeaking();
   }
   function startQuiz(parts, review = false) {
+    learning.leave();
     lesson = null;
     app.closePart();
     app.explode(true);
@@ -227,7 +229,8 @@ export function install(app) {
   }
   /** Every way of opening a part comes through here first, so a quiz can take the answer. */
   function pick(id) {
-    if (!quiz) return false;
+    // A click on the part would open its card, with its name, while the question is still waiting.
+    if (!quiz) { const waiting = learning.asking(); if (waiting) app.toast('Answer the question first, then open the part.'); return waiting; }
     if (quiz.open) answer(id);
     return true;
   }

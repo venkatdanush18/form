@@ -19,13 +19,13 @@ const MOVES = { spin: 'It turns in this model.', slide: 'It slides back and fort
 
 const sentence = (text) => { const value = String(text || '').trim(); return !value ? '' : /[.!?]$/.test(value) ? value : `${value}.`; };
 const list = (names) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
-const useful = (part) => {
+export const useful = (part) => {
   const text = sentence(part.description);
-  return text && !/^Imported (from|component|mesh)/i.test(text) && text.replace(/\W/g, '').toLowerCase() !== part.name.replace(/\W/g, '').toLowerCase() ? text : '';
+  return text && !/^Imported (from|component|mesh)|, from the BodyParts3D reference body\.$|^Part of the .+ as modelled by .+\.$/i.test(text) && text.replace(/\W/g, '').toLowerCase() !== part.name.replace(/\W/g, '').toLowerCase() ? text : '';
 };
 export const firstSentences = (text, limit = 230) => {
   let result = '';
-  for (const piece of text.match(/[^.!?]+[.!?]+(\s|$)/g) || [text]) { if (result && (result + piece).length > limit) break; result += piece; }
+  for (const piece of text.match(/[^.!?]+(?:[.!?]+(?!\s|$)[^.!?]*)*[.!?]+(\s|$)/g) || [text]) { if (result && (result + piece).length > limit) break; result += piece; }
   return result.trim();
 };
 
