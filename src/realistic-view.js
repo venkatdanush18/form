@@ -11,6 +11,7 @@ export function createRealisticView(scene, renderer) {
   let studio = null;
   let loading = null;
   let active = false;
+  let place = null; // a photographed place around the object lights it instead of the studio
 
   const lights = new THREE.Group();
   lights.name = 'Realistic studio lights';
@@ -54,17 +55,21 @@ export function createRealisticView(scene, renderer) {
   }
 
   function apply() {
-    key.intensity = strength.key * level;
+    key.intensity = (place ? place.about.sun[1] : strength.key) * level;
+    key.color.setHex(place ? place.about.sun[0] : 0xffe6c4);
     rim.intensity = strength.rim * level;
     fill.intensity = strength.fill * level;
     for (const light of tinted) light.visible = !active;
     lights.visible = active;
-    scene.environment = active && studio ? studio : plainEnvironment;
-    scene.environmentIntensity = active && studio ? 0.62 * level : plainIntensity;
+    const around = place?.around || studio;
+    scene.environment = active && around ? around : plainEnvironment;
+    scene.environmentIntensity = active && around ? (place ? place.about.light : 0.62) * level : plainIntensity;
     renderer.toneMapping = active ? THREE.NeutralToneMapping : plainTone;
   }
 
   return {
+    /** The place that lights the object, or null for the studio. */
+    setPlace(next) { if (next !== place) { place = next; apply(); } },
     set(enabled) {
       if (enabled === active) return;
       active = enabled;

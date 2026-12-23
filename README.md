@@ -206,6 +206,7 @@ python3 tools/validate_asset_contract.py object.glb object.manifest.json
 | [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) | FORM's voices | Apache-2.0 model, MIT code; it uses phonemizer and eSpeak NG, GPL-3.0-or-later |
 | [CLIP ViT-B/16](https://huggingface.co/Xenova/clip-vit-base-patch16) | Checks preview pictures | MIT |
 | [Poly Haven studio_small_09](https://polyhaven.com/a/studio_small_09) | Studio lighting | CC0 1.0 |
+| [Poly Haven Hangar Interior](https://polyhaven.com/a/hangar_interior) | The place behind the object | CC0 1.0 |
 | [build123d](https://github.com/gumyr/build123d) | CAD solids, STEP and GLB | Apache-2.0 |
 | [BodyParts3D 4.0](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html) through [human-atlas](https://github.com/ashemag/human-atlas) | Segmented human anatomy | Data CC BY 4.0, code MIT |
 | [ambientCG](https://ambientcg.com/license) | Surface textures | CC0 1.0 |

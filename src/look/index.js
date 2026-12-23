@@ -26,9 +26,18 @@ export function installLook(app) {
   const line = make('<div class="look-line" role="slider" tabindex="0" aria-label="Where Real ends and Hologram begins" aria-valuemin="10" aria-valuemax="90" hidden><i></i></div>');
   stage.prepend(room);
   stage.append(line, make('<div class="look-film" aria-hidden="true"></div>'));
-  const wantedPlace = new URLSearchParams(location.search).get('place');
-  const world = PLACES[wantedPlace] ? new Place(wantedPlace, { renderer: app.renderer }) : null;
-  if (world) { room.querySelector('.look-day').append(world.canvas); document.body.classList.add('has-place', `place-${wantedPlace}`); views.world = world; window.formPlace = world; }
+  // The place behind the object. Without it, the painted room is still there.
+  let world = null;
+  const usePlace = () => !!world?.around && !document.body.classList.contains('has-space');
+  const leavePlace = () => { world?.canvas.remove(); world = views.world = null; document.body.classList.remove('has-place'); app.light?.(null); };
+  try {
+    world = views.world = new Place(Object.keys(PLACES)[0]);
+    room.querySelector('.look-day').append(world.canvas);
+    document.body.classList.add('has-place');
+    world.canvas.addEventListener('webglcontextlost', leavePlace);
+    world.loaded.catch(leavePlace);
+  } catch { leavePlace(); }
+  const worldView = () => ({ ...area, centre: views.centre, floor: views.floor.position.y, size: (views.radius || 6.5) / 1.9, open: open && views.radius > 0 });
   const giant = room.querySelector('.look-name'), ellipse = room.querySelector('ellipse');
 
   // ---- Top: menu, search and the switch
@@ -226,7 +235,7 @@ export function installLook(app) {
     views.plain = app.centred();
     views.calm = !app.apart() && !app.inPart() && !app.studying();
     if (fresh) settle = 1;
-    if (settle > 0 && (settle -= 1) === 0) { if (!app.apart()) views.ground(); if (fresh && world) lower(); aim(); if (!fresh) startGlide(); if (fresh) { fresh = false; glide = null; startOpening(); views.reveal(); showTitle(); play('reveal'); } }
+    if (settle > 0 && (settle -= 1) === 0) { if (!app.apart()) views.ground(); if (fresh && usePlace()) lower(); aim(); if (!fresh) startGlide(); if (fresh) { fresh = false; glide = null; startOpening(); views.reveal(); showTitle(); play('reveal'); } }
     if (opening) moveOpening(delta); else if (glide) moveGlide(delta);
     lastEye.copy(app.camera.position);
     lastTarget.copy(app.controls.target);
@@ -276,16 +285,16 @@ export function installLook(app) {
   return {
     /** A panel on the right was opened or closed. */
     refit: () => requestAnimationFrame(place),
-    setView, view: () => views.view, paint: (...rest) => views.paint(...rest), home,
+    setView, view: () => views.view, paint(context, width, height) { if (usePlace() && views.split > 0) world.render(app.camera, worldView(), true); views.paint(context, width, height, usePlace() ? world.canvas : null); }, home,
     /** Everything right of this part of the width is the dark room. */
     nightFrom: () => views.split,
     /** The camera was pointed somewhere new. */
     framed() { settle = 2; },
     modelChanged(ready) { open = fresh = ready; views.surfaces.living = !!app.info()?.anatomy; views.forget(); settle = 2; writeName(); $('exportStepButton').hidden = !app.info()?.assembly?.step; home.show(!ready); if (ready) guide.modelReady(); },
     /** How much the look may cost: 0 and 1 are the full film look, 2 is a light one, 3 is the lightest. */
-    setQuality(level) { views.quality = level; },
+    setQuality(level) { views.quality = level; if (world) world.quality = level; },
     /** True while the look itself moves something. */
     moving: () => fresh || settle > 0 || !!opening || !!glide || views.busy,
-    render(delta) { follow(delta); if (world && views.split > 0) world.render(app.camera, { ...area, centre: views.centre, floor: views.floor.position.y, size: (views.radius || 6.5) / 1.9, open: open && views.radius > 0 }); drawLine(views.render(delta)); },
+    render(delta) { follow(delta); views.placed = usePlace(); document.body.classList.toggle('has-place', !!world && !document.body.classList.contains('has-space')); app.light?.(views.placed ? world : null); if (views.placed && views.split > 0) world.render(app.camera, worldView()); drawLine(views.render(delta)); },
   };
 }

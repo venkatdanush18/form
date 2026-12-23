@@ -36,8 +36,8 @@ export class Views {
         gl_FragColor = vec4(.45, .75, 1., (line * .42 + .05) * smoothstep(1., .25, length(at))); }`,
     }));
     this.grid.rotation.x = -Math.PI / 2;
-    // A shiny floor shows the object upside down. The picture of that is drawn first, at half size.
-    this.mirror = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 2 });
+    // A shiny floor shows the object upside down. The picture of that is drawn first, at a third of the size.
+    this.mirror = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
     this.gloss = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       uniforms: { picture: { value: this.mirror.texture }, screen: { value: new THREE.Vector2() }, strength: { value: 0.5 }, spread: { value: 0.004 } },
@@ -101,8 +101,8 @@ export class Views {
       floor.visible = shown;
       this.blur += ((this.calm && !still.matches ? 1 : 0) - this.blur) * Math.min(1, delta * 3);
       this.surfaces.tick();
-      const place = this.world?.around ? this.world : null;
-      if (place) this.stand(place, shown);
+      floor.material.opacity = this.placed ? this.world.about.shadow ?? 0.5 : 0.4;
+      if (this.placed && shown && this.quality < 2 && this.world.about.gloss) this.reflect(this.world.about.gloss);
       // Close up, shade reaches less far and everything stays sharp, or it turns black and grainy.
       const far = THREE.MathUtils.smoothstep(this.centre.distanceTo(camera.position) / (this.deep || 1), 1.3, 2.9);
       const level = this.quality;
@@ -123,30 +123,33 @@ export class Views {
     return split;
   }
 
-  /** The place lights the object, and its floor may shine. */
-  stand(place, shown) {
-    const { scene, renderer, root, floor, gloss, camera } = this, lights = scene.getObjectByName('Realistic studio lights');
-    scene.environment = place.around;
-    scene.environmentIntensity = place.about.light;
-    if (lights) { lights.children[0].color.setHex(place.about.sun[0]); lights.children[0].intensity = place.about.sun[1]; if (place.about.from) lights.children[0].position.fromArray(place.about.from); }
-    floor.material.opacity = place.about.shadow ?? 0.5;
-    if (!shown || !place.about.gloss || this.quality > 1) return;
-    const { x, y } = renderer.getDrawingBufferSize(new THREE.Vector2()), wide = Math.round(x / 2), high = Math.round(y / 2);
+  /** A shiny floor. */
+  reflect(strength) {
+    const { scene, renderer, root, floor, gloss, camera } = this;
+    if (camera.position.y < floor.position.y) return; // from below there is no floor to see
+    const { x, y } = renderer.getDrawingBufferSize(new THREE.Vector2()), wide = Math.round(x / 3), high = Math.round(y / 3);
     if (this.mirror.width !== wide || this.mirror.height !== high) this.mirror.setSize(wide, high);
-    const low = floor.position.y, shadows = renderer.shadowMap.autoUpdate, seen = floor.visible, tone = renderer.toneMapping;
+    const low = floor.position.y, shadows = renderer.shadowMap.autoUpdate, seen = floor.visible;
     root.scale.y *= -1; root.position.y = 2 * low - root.position.y;
     floor.visible = false; renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(this.mirror); renderer.render(scene, camera); renderer.setRenderTarget(null);
     root.scale.y *= -1; root.position.y = 2 * low - root.position.y;
     root.updateMatrixWorld(true);
     floor.visible = seen; renderer.shadowMap.autoUpdate = shadows;
-    gloss.material.uniforms.screen.value.set(x, y); gloss.material.uniforms.strength.value = place.about.gloss; gloss.visible = true;
+    gloss.material.uniforms.screen.value.set(x, y); gloss.material.uniforms.strength.value = strength; gloss.visible = true;
   }
 
   /** The room behind the object, for pictures and videos, which are made from the canvas alone. */
-  paint(context, width, height) {
+  paint(context, width, height, place = null) {
     const line = width * this.split;
-    if (line > 0) {
+    if (line > 0 && place) {
+      context.save();
+      context.beginPath();
+      context.rect(0, 0, line, height);
+      context.clip();
+      context.drawImage(place, 0, 0, width, height);
+      context.restore();
+    } else if (line > 0) {
       const day = context.createLinearGradient(0, 0, 0, height);
       for (const [at, colour] of [[0, '#1b62d2'], [0.38, '#5e9df0'], [0.6, '#cfe3fb'], [1, '#dfe9f6']]) day.addColorStop(at, colour);
       context.fillStyle = day;

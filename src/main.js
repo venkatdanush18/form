@@ -5937,6 +5937,7 @@ look = installLook({
   // Pictures for a mirror and for videos have the object in the middle.
   controls, studying: () => !$('#howPanel').classList.contains('hidden') || !$('#gestureHud').classList.contains('hidden') || xrayEnabled,
   centred: () => pepperGhostEnabled || clipRecorder?.state === 'recording',
+  light: (place) => realisticView.setPlace(place),
 });
 installVoices({ before: $('#sidebarImportButton').previousElementSibling, say: speakVoice });
 
