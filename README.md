@@ -87,6 +87,10 @@ Each part shows what is known about it:
 
 Most machine dimensions are estimates. The result is a study model, not manufacturing data, and it does not reproduce a specific product. For an exact product, open the maker's CAD as described under source-backed assemblies.
 
+### Show FORM a real thing
+
+Press the camera button in the search bar, hold one thing in the frame, and take a picture, or choose a photo. The local vision model suggests up to four names. Tap the right one, or type another, and FORM builds it. The picture is not saved and stays on your computer.
+
 ### Image shape
 
 **Image shape (one mesh)** runs Hunyuan3D-2 on one reference image and creates one untextured outer mesh. If you do not upload a photo, FORM first looks for a clearly licensed Wikimedia Commons image, then tries Gemini if a key is configured. The image source and license are kept in the study manifest. **Quick local preview** makes editable illustrative parts with Sculta.
@@ -104,6 +108,7 @@ GLB mesh extents are reported in source model units when a manifest does not pro
 ## Learn, share, and view in your space
 
 - **How it works** — press **How it works**, then **Play all**. FORM narrates the main steps, highlights the part that is acting, and moves it: wheels, shafts, gears, and blades turn, pistons slide, heaters glow, and hearts beat. The movement shows the idea. It is not a physics simulation, and speeds and gear ratios are illustrative.
+  - **Voices** — choose **Heart**, **Michael**, or **George** in the menu. They run on your computer, with no account and no internet. Setup downloads them once (206 MB).
   - **Three levels** — **Simple**, **School**, and **Expert** change how each step is explained. **Pause**, **Repeat**, and **Slower** control the voice, and the camera moves to the parts being explained.
   - **Any object** — the first time you open it, the local model writes a lesson for that object from the articles FORM read, which takes a minute or two. Each step shows the closest sentence FORM found. When there is none, the step says **Not sure**, so check it before relying on it.
   - **The heart** — a lesson written by hand and checked against the linked articles. Blue beads show blood that is low in oxygen and red beads show blood that is rich in it. They stop at each valve while it is closed. It is a teaching animation, not a simulation or medical advice.
@@ -169,6 +174,7 @@ Use **Parts** to search the model inventory and focus a component. X-ray and exp
 Open **More** for:
 
 - **Export GLB** — save the current assembly with hologram effects removed.
+- **Design, test, print** — press **Design and test** on the home screen, choose a wall hook, shelf bracket, bridge beam, phone stand, or pair of gears, and set its sizes. Load it until it breaks, see where and why, improve it, and save it for a 3D printer. The strength comes from handbook values and school beam theory, so test a real print before you trust it.
 - **3D print** — save a 3MF for Bambu Studio, Orca Slicer, PrusaSlicer, or Cura, or an STL without colours. Choose the longest side in millimetres, the bed, one assembled piece or a kit of flat parts, and how many filament colours to use. FORM makes CAD curves smoother for the chosen size, closes surface faults, leaves out parts under 0.8 mm, and says when something is too big for the bed. Bambu Studio 2.5 and later reads the colours and asks you to confirm them; in older versions, set each part's filament by hand.
 - **Export STEP** — save the real-size CAD solids for FreeCAD, Fusion, or another CAD app. Anatomy has no STEP file because it is mesh data.
 - **Export manifest** — save part names, local anchors, explode vectors, descriptions, material notes, sound keys, research citations, and the selected open sound’s license/artist/source as JSON.
@@ -195,6 +201,7 @@ python3 tools/validate_asset_contract.py object.glb object.manifest.json
 | Component | Use | License |
 | --- | --- | --- |
 | [Objaverse 1.0](https://huggingface.co/datasets/allenai/objaverse) | Realistic models | List ODC-By 1.0, each model CC BY, CC BY-SA, or CC0 |
+| [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) | FORM's voices | Apache-2.0 model, MIT code; it uses phonemizer and eSpeak NG, GPL-3.0-or-later |
 | [CLIP ViT-B/16](https://huggingface.co/Xenova/clip-vit-base-patch16) | Checks preview pictures | MIT |
 | [Poly Haven studio_small_09](https://polyhaven.com/a/studio_small_09) | Studio lighting | CC0 1.0 |
 | [build123d](https://github.com/gumyr/build123d) | CAD solids, STEP and GLB | Apache-2.0 |

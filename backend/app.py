@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from dotenv import load_dotenv
 
 from backend.assembly import jobs as assembly_jobs
-from backend.assembly import compare, gentle, kinds, places, doubts, sounds, step_import, teacher, whatif
+from backend.assembly import compare, gentle, kinds, places, doubts, recognise, sounds, step_import, teacher, voices, whatif
 
 load_dotenv()
 
@@ -178,6 +178,7 @@ class ObjectQuestion(BaseModel):
 
 class SpeechRequest(BaseModel):
     text: str = Field(min_length=1, max_length=520)
+    voice: str = Field(default=voices.DEFAULT, max_length=20)
 
 
 class ObjectAnswer(BaseModel):
@@ -656,9 +657,22 @@ async def search_freesound(
     return SoundSearchResponse(results=results, count=int(payload.get("count", len(results)) or 0), query=query.strip())
 
 
+@app.get("/api/voices")
+def list_voices() -> dict:
+    return voices.listing()
+
+
 @app.post("/api/speech")
 async def synthesize_speech(request: SpeechRequest) -> Response:
     """Generate a short natural voice response, with browser speech as client fallback."""
+    if voices.ready():
+        try:
+            return Response(content=await asyncio.to_thread(voices.speak, request.text, request.voice), media_type="audio/wav")
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        except Exception as error:
+            # Another service would answer in another voice, so the browser voice takes over instead.
+            raise HTTPException(status_code=503, detail="FORM's voice could not start. Use the browser voice for this response.") from error
     if not os.getenv("GEMINI_API_KEY"):
         raise HTTPException(status_code=503, detail="Natural voice is not configured.")
     model = os.getenv("GEMINI_TTS_MODEL", "gemini-3.8-flash-lite-tts")
@@ -1205,6 +1219,20 @@ async def compare_two(request: Comparison) -> dict[str, object]:
         return await asyncio.to_thread(compare.answer, request.a, request.b, OLLAMA_MODEL)
     except (OSError, ValueError) as error:
         raise HTTPException(status_code=502, detail=str(error)[:160] if type(error) is ValueError else "The local AI could not answer just now. Try again in a minute.") from None
+
+
+@app.post("/api/recognise")
+async def recognise_photo(photo: UploadFile = File(...)) -> dict[str, object]:
+    """Name the main thing in one photo. The photo is read on this computer and is not kept."""
+    if not ollama_model_ready():
+        raise HTTPException(status_code=503, detail=f"Start Ollama and ensure the local model {OLLAMA_MODEL} is installed.")
+    content = await photo.read(4_000_001)
+    if photo.content_type != "image/jpeg" or not content.startswith(b"\xff\xd8\xff") or len(content) > 4_000_000:
+        raise HTTPException(status_code=415, detail="Send one JPEG photo smaller than 4 MB.")
+    try:
+        return await asyncio.to_thread(recognise.look, content, OLLAMA_MODEL)
+    except (OSError, ValueError):
+        raise HTTPException(status_code=502, detail="The local AI could not read the photo just now. Try again in a minute.") from None
 
 
 class WhatIf(BaseModel):
