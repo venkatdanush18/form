@@ -13,6 +13,23 @@ class StarterTests(unittest.TestCase):
         self.assertEqual(len(names), len(set(names)))
         self.assertTrue(all(len(item["uid"]) == 32 for item in starters._all()))
 
+    def test_another_kind_of_thing_is_not_another_name(self):
+        """"Centrifugal pump" once opened a hand pump. A name with the same last word but a describing word of its own
+        usually means another kind, so each pair that really is the same thing has to be written here."""
+        same = {
+            "racing car", "construction crane", "container ship", "car engine", "disk brake", "mill machine", "three d printer", "robotic arm",
+            "desk fan", "blow dryer", "incandescent bulb", "table lamp", "earth globe", "t rex", "roman colosseum", "barn owl",
+        }
+        for item in starters._all():
+            own = set(starters.key(item["name"]).split())
+            for name in item.get("also", []):
+                told = starters.key(name).split()
+                if len(told) > 1 and told[-1] == starters.key(item["name"]).split()[-1] and set(told) - own:
+                    self.assertIn(name, same, f"Is a {name} really the same thing as a {item['name'].lower()}?")
+        for name, other in (("centrifugal pump", "water pump"), ("race car", "sports car"), ("sailboat", "sailing ship"), ("hare", "rabbit")):
+            self.assertNotIn(starters.approved(name), {"", starters.approved(other)})
+        self.assertEqual(starters.approved("metro train"), "")  # searched for like any other name
+
     def test_only_the_same_name_gets_the_approved_model(self):
         item = starters._all()[0]
         self.assertEqual(starters.approved(f"The {item['name'].upper()} "), item["uid"])

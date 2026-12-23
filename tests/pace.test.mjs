@@ -18,6 +18,14 @@ test('a build leaves the graphics chip to the local model, but turning the model
   assert.equal(pace.level, 0); // a slow build says nothing about the computer
 });
 
+test('FORM leaves the computer to setup, even while an object moves', () => {
+  const pace = new Pace();
+  pace.wake(0, 1e9);
+  assert.ok(play(pace, 0, 600, 1000 / 60, { resting: true }).drawn <= 11);
+  assert.equal(pace.level, 0);
+  assert.ok(play(pace, 10000, 60, 1000 / 60).drawn > 55); // smooth again at once
+});
+
 test('quality steps down when pictures come too slowly, and back up once there is room', () => {
   const levels = [], pace = new Pace((level) => levels.push(level));
   pace.wake(0, 1e9);

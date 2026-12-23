@@ -195,7 +195,7 @@ def _wikipedia_pages(titles: list[str]) -> list[dict]:
     """TextExtracts returns one full article per request, so ask for them one at a time."""
     pages = []
     for title in titles:
-        payload = _get_json(WIKIPEDIA, {"action": "query", "prop": "extracts|pageprops|info", "explaintext": 1, "inprop": "url", "titles": title, "redirects": 1})
+        payload = _get_json(WIKIPEDIA, {"action": "query", "prop": "extracts|pageprops|info|coordinates", "explaintext": 1, "inprop": "url", "titles": title, "redirects": 1})
         for page in payload.get("query", {}).get("pages", []):
             if page.get("missing") or not page.get("extract") or "disambiguation" in (page.get("pageprops") or {}):
                 continue
@@ -231,6 +231,37 @@ def _candidate_titles(name: str) -> list[str]:
             break
     same_kind.sort(key=lambda title: -len(title_terms(title)))
     return same_kind or related[:1]
+
+
+def without_place(name: str) -> str:
+    """"Eiffel Tower Paris" is the Eiffel Tower. Gives the title of what the name means without its place, or nothing.
+
+    The place or the thing has to be on the map, and the article about the thing has to name the place in its opening.
+    """
+    words = name.replace(",", " ").split()
+    for count in (2, 1):
+        rest, place = " ".join(words[:-count]), " ".join(words[-count:])
+        if not terms(rest) or not terms(place):
+            continue
+        thing = _wikipedia_pages([rest]) or _wikipedia_pages([rest.title()])
+        if not thing or not re.search(rf"\b{re.escape(place)}\b", thing[0]["extract"][:1500], re.I):
+            continue
+        if not set(terms(rest)) <= set(terms(f"{thing[0]['title']} {thing[0]['extract'][:900]}")):  # "Ram temple" leads to the god, not to the temple
+            continue
+        if thing[0].get("coordinates") or any(page.get("coordinates") for page in _wikipedia_pages([place.title()])):
+            return thing[0]["title"]
+    wanted = set(terms(name))
+    if len(words) < 3 or len(wanted) < 2:
+        return ""
+    # A place may be known by another name: "Ram temple Ayodhya" is the Ram Mandir. Its article still says all these words at once.
+    hits = _get_json(WIKIPEDIA, {"action": "query", "list": "search", "srsearch": name, "srlimit": 10}).get("query", {}).get("search", [])
+    for item in hits[:3]:
+        if title_terms(item["title"]) == {terms(name)[-1]}:  # the town itself
+            continue
+        for page in _wikipedia_pages([item["title"]]):
+            if page.get("coordinates") and wanted <= set(terms(page["extract"][:900])):
+                return page["title"]
+    return ""
 
 
 def _wikidata_measurements(entity: str, title: str) -> list[Measurement]:
@@ -282,6 +313,8 @@ def collect(name: str, description: str) -> Research:
         documents.append(Document("D0", "Your description", "", description, "user"))
     try:
         pages = _wikipedia_pages([name])
+        if not pages and (own := without_place(name)):
+            name, pages = own, _wikipedia_pages([own])
         known = {page["title"] for page in pages}
         # An article with this exact name is the object itself. Namesakes would only add noise.
         titles = [] if pages else _candidate_titles(name)

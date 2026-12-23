@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { lines, spoken } from '../src/look/names.js';
 import { ringLayout } from '../src/look/ring.js';
 import { guideSteps } from '../src/look/guide.js';
 import { Cloth, Shape, unknownShape } from '../src/look/cloth.js';
 import { surfaceKind } from '../src/look/surface.js';
+
+const vendor = new URL('../vendor/three/three.module.js', import.meta.url).href;
+registerHooks({ resolve: (name, context, next) => (name === 'three' ? { url: vendor, shortCircuit: true } : next(name, context)) });
+const THREE = await import('three');
+const { clearGlass, litShare, prepare, solid, tint } = await import('../src/look/shine.js');
 
 test('the big name keeps the capitals a person typed and stays readable', () => {
   assert.equal(spoken('V8 ENGINE', 'V8 Engine Sample'), 'V8 engine');
@@ -45,6 +51,35 @@ test('every kind of material gets a surface, and ready-made detail is mostly lef
   assert.equal(surfaceKind({ ...standard, metalness: 1 }), 'metal');
   assert.equal(surfaceKind(standard), 'plain');
   assert.equal(surfaceKind({ isMeshBasicMaterial: true }), null);
+  assert.equal(surfaceKind({ ...standard, userData: { glass: 0.2 } }), 'glass');
+});
+
+test('a lamp keeps its glow, whichever part is chosen', () => {
+  const lamp = new THREE.Mesh(undefined, new THREE.MeshStandardMaterial({ emissive: 0xffaa00, emissiveIntensity: 2 })), body = new THREE.Mesh(undefined, new THREE.MeshStandardMaterial());
+  for (const chosen of [false, true, false]) { tint(lamp, chosen); tint(body, chosen); assert.equal(lamp.material.emissive.getHex(), 0xffaa00); assert.equal(lamp.material.emissiveIntensity, 2); }
+  tint(body, true);
+  assert.notEqual(body.material.emissive.getHex(), 0);
+  tint(body, false);
+  assert.equal(body.material.emissive.getHex(), 0);
+});
+
+test('glass is clear without a second drawing of the scene, and tinted glass keeps its colour', () => {
+  assert.ok(clearGlass({ r: 0, g: 0, b: 0 }, 1).opacity < 0.2);
+  assert.ok(clearGlass({ r: 0.2, g: 0.02, b: 0.02 }, 1).opacity > clearGlass({ r: 1, g: 1, b: 1 }, 1).opacity);
+  assert.deepEqual(clearGlass({ r: 0.2, g: 0.5, b: 0.1 }, 1).colour, [0.2, 0.5, 0.1]);
+  const root = new THREE.Group(), pane = new THREE.Mesh(undefined, new THREE.MeshPhysicalMaterial({ transmission: 1 })), old = new THREE.Mesh(undefined, new THREE.MeshStandardMaterial({ emissive: 0x0c4c4c }));
+  root.add(pane, old);
+  prepare(root);
+  assert.equal(pane.material.transmission, 0);
+  assert.equal(surfaceKind(pane.material), 'glass');
+  assert.equal(old.material.emissive.getHex(), 0); // left by an older FORM
+});
+
+test('a picture of lamps is told from a picture that is bright everywhere', () => {
+  const dots = (...pixels) => pixels.flat();
+  assert.equal(litShare(dots([255, 0, 0, 255], [0, 0, 0, 255], [0, 0, 0, 255], [9, 9, 9, 255])), 0.25);
+  assert.equal(solid(dots([0, 0, 0, 255], [0, 0, 0, 250])), true);
+  assert.equal(solid(dots([0, 0, 0, 255], [0, 0, 0, 80])), false);
 });
 
 /** A map of heights, from a function of places between -1 and 1. */

@@ -102,7 +102,7 @@ export function createRealisticView(scene, renderer) {
         total += area;
         light += area * paleness([object.material].flat()[0], known);
       });
-      level = 1 - 0.6 * THREE.MathUtils.clamp(((total ? light / total : 0) - 0.25) / 0.5, 0, 1);
+      level = 1 - 0.32 * THREE.MathUtils.clamp(((total ? light / total : 0) - 0.25) / 0.5, 0, 1);
       apply();
     },
   };

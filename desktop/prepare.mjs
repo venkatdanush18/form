@@ -10,7 +10,8 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const root = join(here, '..');
 const staged = join(here, 'staged');
 const cache = join(here, '.cache');
-const SKIP = /^(desktop|tests|\.github)\//;
+// Tests, and files that only somebody who makes FORM needs, such as the pictures its icons are made from.
+const SKIP = /^((desktop|tests|\.github|tools\/logo)\/|docs\/kits\.jpg|brand\/(form-logo(-small)?\.png|form-icon-1024\.png|form\.icns)|tools\/(build_icons\.mjs|setup_assembly\.sh|validate_asset_contract\.py)$)/;
 
 // uv installs Python and the Python packages on the person's computer. The hashes come from its GitHub release.
 const UV_VERSION = '0.14.0';
