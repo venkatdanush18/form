@@ -3,7 +3,7 @@ const make = (html) => { const holder = document.createElement('template'); hold
 
 export function guideSteps() {
   return [
-    { at: '.look-search-box', title: 'Name it', text: 'Type any object here, like Taj Mahal or ceiling fan. FORM finds or builds a 3D model of it.' },
+    { at: '.look-search-box', title: 'Name it', text: 'Type any object here, like Eiffel Tower or ceiling fan. FORM finds or builds a 3D model of it.' },
     { at: '#anotherModelButton', or: '.scene-heading', title: 'Check it is the right one', text: 'The model\'s maker is named here. If FORM ever brings the wrong object, press "Wrong object?" here to get another one.', model: true },
     { at: '#explodeButton', title: 'Pull it apart', text: 'Press Explode. Then tap any part to learn its name.', model: true },
     { at: '#howButton', title: 'Learn how it works', text: 'Press this and FORM explains the object step by step, out loud. Run makes it move.', model: true },

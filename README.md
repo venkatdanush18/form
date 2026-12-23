@@ -29,6 +29,8 @@ npm run dev
 
 Open `http://127.0.0.1:4173`. The Python backend starts by itself. `npm run setup` installs the Python packages, the 3D builder, the anatomy library, the textures, and the search list of realistic models (about 2 GB). It skips what is already there, so it is safe to run again.
 
+FORM also opens without any of this: **Open a ready object** on the home screen shows a shelf of finished models that need no Python, no AI and no internet (see [library/README.md](library/README.md)). Building a new object by name needs the 3D tools. The desktop app starts this way too, and **3D tools and local AI** in its menu downloads the rest when you want it.
+
 To plan new objects, write lessons, and answer questions, install [Ollama](https://ollama.com/download) and download the models with `npm run setup -- --models`. One free model, `qwen3-vl:8b`, does all of it on your computer. Object research adds public reference links from Wikimedia’s open MediaWiki search API. These paths use no cloud API credits. Natural speech can use a Gemini key if you add one. Making pictures with Gemini costs money, so it stays off unless you set `FORM_ALLOW_PAID_IMAGES=yes`. To add keys or choose other installed models, copy `.env.example` to `.env` and edit it.
 
 ### Build the desktop apps

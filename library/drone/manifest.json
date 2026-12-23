@@ -1,0 +1,978 @@
+{
+ "schema": "voir.object-manifest/v1",
+ "object": {
+  "name": "Drone",
+  "description": "A camera drone with four propellers, split into its separate parts.",
+  "category": "realistic model",
+  "model_source": "form-assembly",
+  "geometry_engine": "Objaverse 1.0 artist model",
+  "units": "m",
+  "metres_per_unit": 1,
+  "accuracy_note": "A detailed model made by an artist, not by the manufacturer. Shapes can differ from the real object, inner parts exist only where the artist modelled them, and sizes are estimates. Not for manufacture, repair or safety decisions.",
+  "citations": [
+   {
+    "title": "Textured Drone by ibellinc (CC BY 4.0)",
+    "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+   },
+   {
+    "title": "Licence: CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+   }
+  ],
+  "assembly": {
+   "kind": "artist-model",
+   "total": 29,
+   "named_by_creator": 0,
+   "named_by_model": 24,
+   "named_in_sources": 0,
+   "sized_from_sources": 0,
+   "estimated": 29,
+   "overall": "typical size suggested by the local model",
+   "warnings": [],
+   "closest": "",
+   "interior": null,
+   "title": "Textured Drone",
+   "author": "ibellinc",
+   "license": "CC BY 4.0",
+   "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57",
+   "choice": 0,
+   "choices": 8,
+   "split_by_body": false
+  },
+  "explode_units": "model",
+  "sound_key": "",
+  "asset_license": "CC BY 4.0",
+  "asset_credit": "“Textured Drone” by ibellinc, CC BY 4.0, via Sketchfab and Objaverse 1.0. Split into parts and rescaled by FORM.",
+  "asset_id": "c63dce91ac214d56888307f74f98cc57"
+ },
+ "parts": [
+  {
+   "id": "part-0",
+   "mesh_name": "Unidentified part 1",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "FORM could not tell what this part is. Part of the drone as modelled by ibellinc.",
+   "role": "FORM could not tell what this part is. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    5.635031900377899e-08,
+    0.1542265583737929,
+    -0.0047837021826752524
+   ],
+   "explode_vector": [
+    1.9722611670751546e-08,
+    0.0062897283035011865,
+    -0.0016742957639363384
+   ],
+   "specs": {
+    "dimensions": "312.3 × 201.2 × 752.9 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part not identified"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-1",
+   "mesh_name": "Wing",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Wing” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Wing” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    5.635031900377899e-08,
+    0.16977452847216307,
+    0.04369740973410632
+   ],
+   "explode_vector": [
+    1.9722611670751546e-08,
+    0.2203460944083026,
+    0.01529409340693721
+   ],
+   "specs": {
+    "dimensions": "331.4 × 205.5 × 653.9 mm (W × H × D)",
+    "materials": "Glossy red plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-2",
+   "mesh_name": "Tail 1",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Tail” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Tail” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    0.2614306876896636,
+    0.09573423613705219,
+    0.2825560292966746
+   ],
+   "explode_vector": [
+    0.09150074069138227,
+    -0.01418258447935806,
+    0.09889461025383611
+   ],
+   "specs": {
+    "dimensions": "272.6 × 191.5 × 98.35 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-3",
+   "mesh_name": "Tail 2",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Tail” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Tail” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    -0.2614305749890256,
+    0.0957342361370523,
+    0.2825560292966745
+   ],
+   "explode_vector": [
+    -0.09150070124615894,
+    -0.014182584479358022,
+    0.09889461025383607
+   ],
+   "specs": {
+    "dimensions": "272.6 × 191.5 × 98.35 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-4",
+   "mesh_name": "Landing gear 1",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Landing gear” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Landing gear” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    -0.24927056793878064,
+    0.14004762024708248,
+    -0.30347876861472556
+   ],
+   "explode_vector": [
+    -0.0872446987785732,
+    0.0013270999591525388,
+    -0.10621756901515395
+   ],
+   "specs": {
+    "dimensions": "283.2 × 118.9 × 119.7 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-5",
+   "mesh_name": "Landing gear 2",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Landing gear” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Landing gear” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    0.24927075562610934,
+    0.1400476202470767,
+    -0.30347874205959147
+   ],
+   "explode_vector": [
+    0.08724476446913829,
+    0.0013270999591505183,
+    -0.106217559720857
+   ],
+   "specs": {
+    "dimensions": "283.2 × 118.9 × 119.7 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-6",
+   "mesh_name": "Antenna 1",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Antenna” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Antenna” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    -0.28517538880932497,
+    0.26601971720030915,
+    -0.41813806248791463
+   ],
+   "explode_vector": [
+    -0.09981138608326372,
+    0.04541733389278187,
+    -0.1463483218707701
+   ],
+   "specs": {
+    "dimensions": "158.7 × 4.737 × 193.1 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-7",
+   "mesh_name": "Antenna 2",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Antenna” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Antenna” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    0.28517561057334656,
+    0.26601974556369873,
+    -0.4181380172518581
+   ],
+   "explode_vector": [
+    0.09981146370067132,
+    0.045417343819968224,
+    -0.14634830603815033
+   ],
+   "specs": {
+    "dimensions": "158.7 × 4.737 × 193.1 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-8",
+   "mesh_name": "Antenna 3",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Antenna” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Antenna” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    -0.4456531894028258,
+    0.2650225855563455,
+    -0.21401172806895463
+   ],
+   "explode_vector": [
+    0.1004027549564343,
+    0.045068337817394596,
+    -0.07490410482413412
+   ],
+   "specs": {
+    "dimensions": "158.7 × 4.737 × 193.1 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-9",
+   "mesh_name": "Antenna 4",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Antenna” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Antenna” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    0.44565328062005677,
+    0.2650226139197307,
+    -0.2140115845844462
+   ],
+   "explode_vector": [
+    0.18946650152863226,
+    0.045068347744579414,
+    -0.07490405460455617
+   ],
+   "specs": {
+    "dimensions": "158.7 × 4.737 × 193.1 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-10",
+   "mesh_name": "Antenna 5",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Antenna” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Antenna” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    -0.42666769887781725,
+    0.2505945927018721,
+    0.2145565038055147
+   ],
+   "explode_vector": [
+    0.09752240754392322,
+    0.04001854031832891,
+    0.07509477633193014
+   ],
+   "specs": {
+    "dimensions": "152.2 × 4.737 × 192.8 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-11",
+   "mesh_name": "Antenna 6",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Antenna” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Antenna” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    0.2726303004154435,
+    0.25159173265442564,
+    0.41828649375870336
+   ],
+   "explode_vector": [
+    0.09542060514540524,
+    0.04036753930172264,
+    0.1654129194688138
+   ],
+   "specs": {
+    "dimensions": "152.2 × 4.737 × 192.8 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-12",
+   "mesh_name": "Antenna 7",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Antenna” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Antenna” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    0.4266678377150124,
+    0.2505945927018719,
+    0.21455650380551486
+   ],
+   "explode_vector": [
+    0.1828973928735076,
+    0.040018540318328834,
+    0.0750947763319302
+   ],
+   "specs": {
+    "dimensions": "152.2 × 4.737 × 192.8 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-13",
+   "mesh_name": "Antenna 8",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Antenna” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Antenna” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    -0.27263016157824843,
+    0.2515917326544258,
+    0.41828649375870336
+   ],
+   "explode_vector": [
+    -0.09542055655238693,
+    0.0403675393017227,
+    0.1654129194688136
+   ],
+   "specs": {
+    "dimensions": "152.2 × 4.737 × 192.8 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-14",
+   "mesh_name": "Unidentified part 2",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "FORM could not tell what this part is. Part of the drone as modelled by ibellinc.",
+   "role": "FORM could not tell what this part is. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    0.3476706558420505,
+    0.16958919755029842,
+    0.3134706682161564
+   ],
+   "explode_vector": [
+    0.12168472954471768,
+    0.09334407608660686,
+    0.10971473387565472
+   ],
+   "specs": {
+    "dimensions": "75.71 × 118.8 × 75.71 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part not identified"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-15",
+   "mesh_name": "Unidentified part 3",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "FORM could not tell what this part is. Part of the drone as modelled by ibellinc.",
+   "role": "FORM could not tell what this part is. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    -0.34767049086829843,
+    0.1695891975502986,
+    0.3134706682161562
+   ],
+   "explode_vector": [
+    -0.12168467180390442,
+    0.09334407608660672,
+    0.10971473387565467
+   ],
+   "specs": {
+    "dimensions": "75.71 × 118.8 × 75.71 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part not identified"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-16",
+   "mesh_name": "Propeller 1",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Propeller” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Propeller” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    -0.36333955286880704,
+    0.19373284668359167,
+    -0.31312909107852804
+   ],
+   "explode_vector": [
+    -0.12716884350408245,
+    0.020116929211930756,
+    0.02736212613162209
+   ],
+   "specs": {
+    "dimensions": "79.12 × 99.36 × 75.71 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-17",
+   "mesh_name": "Propeller 2",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Propeller” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Propeller” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    0.3633397246882072,
+    0.19373287935428493,
+    -0.31312902060641795
+   ],
+   "explode_vector": [
+    0.12716890364087252,
+    0.020116940646673395,
+    0.027362102207740102
+   ],
+   "specs": {
+    "dimensions": "79.12 × 99.36 × 75.71 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-18",
+   "mesh_name": "Body 1",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Body” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Body” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    0.3631002810867287,
+    0.2004823610447956,
+    -0.31312953288785456
+   ],
+   "explode_vector": [
+    0.12708509838035506,
+    0.054171820422246664,
+    -0.10959533651074908
+   ],
+   "specs": {
+    "dimensions": "78.68 × 55.17 × 75.28 mm (W × H × D)",
+    "materials": "Fake chrome plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-19",
+   "mesh_name": "Body 2",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Body” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Body” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    -0.3630999242750643,
+    0.2004823567375031,
+    -0.31312980481237923
+   ],
+   "explode_vector": [
+    -0.12708497349627249,
+    0.054171824729545626,
+    -0.10959543168433272
+   ],
+   "specs": {
+    "dimensions": "78.68 × 55.17 × 75.28 mm (W × H × D)",
+    "materials": "Fake chrome plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-20",
+   "mesh_name": "Body 3",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Body” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Body” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    0.3474414905094726,
+    0.18605435299993134,
+    0.31347064433931526
+   ],
+   "explode_vector": [
+    0.12160452167831542,
+    0.01742945642264964,
+    0.21145846709218508
+   ],
+   "specs": {
+    "dimensions": "75.28 × 55.17 × 75.28 mm (W × H × D)",
+    "materials": "Fake chrome plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-21",
+   "mesh_name": "Body 4",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Body” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Body” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    -0.347441338603999,
+    0.18605435299993156,
+    0.31347064433931515
+   ],
+   "explode_vector": [
+    -0.12160446851139962,
+    0.017429456422649717,
+    0.21145846709218497
+   ],
+   "specs": {
+    "dimensions": "75.28 × 55.17 × 75.28 mm (W × H × D)",
+    "materials": "Fake chrome plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-22",
+   "mesh_name": "Camera",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Camera” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Camera” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    0.002023756059261741,
+    0.1308333142701216,
+    0.35612804487896743
+   ],
+   "explode_vector": [
+    0.0007083146207416288,
+    -0.0018979071327837687,
+    0.12464481570763859
+   ],
+   "specs": {
+    "dimensions": "82.37 × 75.64 × 40.47 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-23",
+   "mesh_name": "Unidentified part 4",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "FORM could not tell what this part is. Part of the drone as modelled by ibellinc.",
+   "role": "FORM could not tell what this part is. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    0.0797862584099667,
+    0.21188817404982338,
+    0.35785270834650373
+   ],
+   "explode_vector": [
+    0.027925190443488363,
+    0.026471293790111854,
+    0.1252484479212763
+   ],
+   "specs": {
+    "dimensions": "63.1 × 63.1 × 39.81 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part not identified"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-24",
+   "mesh_name": "Unidentified part 5",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "FORM could not tell what this part is. Part of the drone as modelled by ibellinc.",
+   "role": "FORM could not tell what this part is. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    -0.07845584886002241,
+    0.21287911547538907,
+    0.3578527083898192
+   ],
+   "explode_vector": [
+    -0.02745954710100782,
+    0.026818123289059845,
+    0.12524844793643672
+   ],
+   "specs": {
+    "dimensions": "63.1 × 63.1 × 39.81 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part not identified"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-25",
+   "mesh_name": "Battery 1",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Battery” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Battery” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    -0.3660446865277732,
+    0.2565891659384484,
+    -0.315851339894852
+   ],
+   "explode_vector": [
+    -0.1281156402847206,
+    0.09823719282467996,
+    -0.11054796896319818
+   ],
+   "specs": {
+    "dimensions": "51.73 × 29.54 × 59.72 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-26",
+   "mesh_name": "Battery 2",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Battery” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Battery” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    0.36604487852170736,
+    0.25658914202871985,
+    -0.31585120373391046
+   ],
+   "explode_vector": [
+    0.1281157074825976,
+    0.09823718968359513,
+    -0.11054792130686865
+   ],
+   "specs": {
+    "dimensions": "51.73 × 29.54 × 59.72 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-27",
+   "mesh_name": "Battery 3",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Battery” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Battery” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    -0.3502526912309849,
+    0.2421611380529083,
+    0.31619954511532233
+   ],
+   "explode_vector": [
+    -0.12258844193084469,
+    0.12119026472899508,
+    0.11066984079036281
+   ],
+   "specs": {
+    "dimensions": "49.57 × 29.54 × 59.65 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  },
+  {
+   "id": "part-28",
+   "mesh_name": "Battery 4",
+   "system": "Parts",
+   "parent": "Drone",
+   "summary": "The name “Battery” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "role": "The name “Battery” is an AI guess, so check it. Part of the drone as modelled by ibellinc.",
+   "evidence": [],
+   "anchor_local": [
+    0.35025280393162284,
+    0.2421611380529081,
+    0.31619954511532244
+   ],
+   "explode_vector": [
+    0.030213434295901676,
+    0.0370668311911915,
+    0.11066984079036285
+   ],
+   "specs": {
+    "dimensions": "49.57 × 29.54 × 59.65 mm (W × H × D)",
+    "materials": "Matte black plastic",
+    "accuracy": "Artist-made shape, scaled to an estimated overall size · part name suggested by the local vision model, please check"
+   },
+   "sound_key": "ambient",
+   "sources": [
+    {
+     "title": "Textured Drone by ibellinc (CC BY 4.0)",
+     "url": "https://sketchfab.com/3d-models/c63dce91ac214d56888307f74f98cc57"
+    }
+   ],
+   "provenance": "artist model"
+  }
+ ]
+}

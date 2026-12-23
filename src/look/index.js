@@ -251,7 +251,7 @@ export function installLook(app) {
   }
   setView('real');
 
-  const home = installHome({ stage, create: (name) => create(name, true), sample: app.sample, openFile: () => $('modelFileInput').click(), showGuide: () => guide.start() });
+  const home = installHome({ stage, create: (name) => { if (!app.ready?.(name)) create(name, true); }, ready: () => app.browse(), openFile: () => $('modelFileInput').click(), showGuide: () => guide.start() });
   const guide = installGuide({ stage, sample: app.sample, isOpen: () => open });
   sidebar.querySelector('#aboutButton').before(make(`<button type="button" id="guideAgainButton" class="sidebar-nav-button"><span class="sidebar-nav-icon">${icon('M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 17.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18')}</span><span>Show me how</span></button>`));
   $('guideAgainButton').addEventListener('click', () => guide.start());
