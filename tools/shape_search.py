@@ -226,6 +226,8 @@ def part_places(answer: dict, index: int) -> list[dict]:
 def part_kinds(answer: dict, index: int) -> list[dict]:
     part, known = answer["parts"][index], pieces.library()
     said = pieces.kind_of(part["name"])
+    if pieces.fitting(part) in pieces.OVER | pieces.UNDER:  # a seat stays a seat, and a foot stays a foot
+        return []
     return [_with(answer, index, kind=other) for other in _alike(pieces.fitting(part))  # and only what its name allows
             if pieces.fitting({**part, "kind": other}) == other and (not said or known[other]["group"] == known[said]["group"])]
 

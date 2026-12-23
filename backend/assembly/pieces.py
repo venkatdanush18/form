@@ -151,6 +151,8 @@ def place(choice: dict, parts: list[dict]) -> dict | None:
     kind = fitting(choice)
     if not kind:
         return None
+    if kind == "loop handle" and choice.get("side") == "top":  # a loop is for a side, and an arch spans the top
+        kind = "arch handle"
     piece, by_name = known[kind], {part["name"].casefold(): part for part in parts}
     home = by_name.get(str(choice.get("on", "")).strip().casefold()) or parts[0]
     side = choice.get("side") if choice.get("side") in {*SIDES, "inside", "around", "corners"} else "top"
@@ -172,6 +174,8 @@ def place(choice: dict, parts: list[dict]) -> dict | None:
 
     letter, share = piece["fit"]
     share *= SIZES.get(choice.get("size"), 1.0)
+    if piece["group"] == "Handles and controls" and letter != "l":
+        share = min(share, max(1.0, piece["fit"][1]))  # no handle is wider or taller than what it lifts
     own = piece["size"]
     if letter == "l":
         factor = share * max(home["size"]) / max(own)

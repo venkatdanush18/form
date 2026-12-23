@@ -175,6 +175,11 @@ class Sense(unittest.TestCase):
         self.assertNotIn("Back support", plan)
         self.assertGreater(plan["Body"]["d"], plan["Body"]["w"] * 2)
 
+    def test_no_handle_is_wider_than_what_it_lifts(self):
+        for kind in ("arch handle", "loop handle"):
+            plan = put("straight can", choice("Handle", kind, size="huge"), size=(120, 350, 100))
+            self.assertLessEqual(plan["Handle"]["w"], plan["Body"]["w"] * 1.001)
+
     def test_the_same_piece_is_not_put_twice_in_one_place(self):
         self.assertNotIn("Lens", put("barrel tube", choice("Front glass", "lens", side="front"), choice("Lens", "lens", side="front")))
 
