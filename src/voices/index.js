@@ -63,7 +63,7 @@ export class Captions {
     const button = this.box.querySelector('button');
     button.hidden = !again;
     button.addEventListener('click', () => { this.stop(); again(); });
-    document.querySelector('#experience').append(this.box);
+    (document.querySelector('dialog[open]') || document.querySelector('#experience')).append(this.box); // an open dialog covers everything else
   }
   /** Said while the first sentence takes long. */
   waiting(text) { this.draw(text, `${voiceName()} is getting ready…`); }

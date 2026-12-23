@@ -1,0 +1,34 @@
+.flow-dialog { width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; padding: 0; border: 0; overflow: hidden; background: #0a2150; color: #fff; }
+.flow-dialog [hidden] { display: none !important; }
+.flow-dialog canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.flow-dialog header { position: absolute; left: 34px; top: 26px; pointer-events: none; }
+.flow-dialog header small { font-size: 12.5px; font-weight: 700; letter-spacing: .09em; color: #a9d3ff; }
+.flow-dialog h2 { margin: 2px 0 0; font-size: clamp(28px, 4.4vw, 58px); line-height: 1.05; letter-spacing: -.02em; }
+.flow-close { position: absolute; right: 22px; top: 20px; width: 46px; height: 46px; border: 0; border-radius: 50%; background: #ffffff26; color: #fff; font-size: 26px; line-height: 1; cursor: pointer; }
+.flow-close:hover { background: #ffffff40; }
+.flow-names { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.flow-names span { position: absolute; left: 0; top: 0; padding: 3px 11px; border-radius: 99px; background: #04153a80; color: #cfe0fa; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.flow-names .is-on { background: #fff; color: #08275c; font-size: 15px; }
+.flow-words { position: absolute; left: 50%; bottom: 20px; box-sizing: border-box; width: min(760px, calc(100% - 32px)); max-height: 46vh; overflow-y: auto; padding: 16px 24px 14px; transform: translateX(-50%); border: 1px solid #ffffff33; border-radius: 24px; background: #061c44e8; text-align: center; }
+.flow-words:focus { outline: 0 !important; }
+.flow-words h3 { margin: 8px 0 4px; font-size: 20px; }
+.flow-words p { margin: 0; font-size: 16px; line-height: 1.5; }
+.flow-words .flow-key { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 6px; color: #cfe0fa; font-size: 14px; }
+.flow-key i { flex: none; width: 12px; height: 12px; border-radius: 50%; }
+.flow-words .flow-quote { margin-top: 6px; color: #b9cdec; font-size: 13px; line-height: 1.4; }
+.flow-dots { display: flex; justify-content: center; }
+.flow-dots button { width: 28px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
+.flow-dots button::before { content: ''; display: block; width: 9px; height: 9px; margin: auto; border-radius: 99px; background: #ffffff5c; transition: width .25s; }
+.flow-dots [aria-current='step']::before { width: 22px; background: #fff; }
+.flow-keys { display: flex; justify-content: center; gap: 10px; margin: 12px 0 8px; }
+.flow-keys button { min-width: 92px; min-height: 44px; padding: 0 18px; border: 1px solid #ffffff4d; border-radius: 99px; background: #ffffff1f; color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.flow-keys button:hover:not(:disabled) { background: #ffffff38; }
+.flow-keys button:disabled { opacity: .4; cursor: default; }
+.flow-keys .is-main { border-color: #1463e0; background: #1463e0; }
+.flow-keys .is-main:hover { background: #0b4fc0 !important; }
+.flow-source { display: block; color: #b9cdec; font-size: 12px; line-height: 1.4; }
+.flow-source a { color: #cfe3ff; }
+.flow-dialog :focus-visible { outline: 3px solid #ffd38a; outline-offset: 2px; }
+.flow-dialog .voice-words { top: 92px; bottom: auto; width: min(420px, calc(100% - 40px)); }
+.flow-dialog .voice-words-text { display: none; }
+@media (max-width: 760px) { .flow-dialog header { left: 18px; top: 18px; right: 80px; } .flow-words { padding: 12px 14px; } .flow-names span { font-size: 12px; } }

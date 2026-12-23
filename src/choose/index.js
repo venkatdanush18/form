@@ -83,6 +83,7 @@ export function installChooser({ input, panel, submit }) {
   /** Resolves with { pick }, { style: 'schematic' }, {} to let FORM decide, or { cancelled }. */
   async function choose(name, description, hooks) {
     const result = await search(name, description, hooks);
+    if (result.process) return { process: true };
     if (result.skip) return result.pick ? { pick: result.pick } : {};
     if (!result.options.length) {
       if (!result.place || result.kit) return { style: 'schematic' }; // FORM creates it, from a kit or as a parts diagram
