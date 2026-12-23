@@ -20,8 +20,9 @@ SAME = {
     "main rotor blades": ["main rotor blade"], "rotor mast": ["main rotor mast"], "tail boom": ["body and tail"], "tail rotor": ["body and tail"],
     "coarse focus knob": ["focus knobs"], "base": ["stand leg", "wooden base"], "stand": ["pillar", "tripod leg"], "tube": ["tube", "tube and eyepiece"], "eyepiece": ["eyepiece", "tube and eyepiece"],
     "satellite body": ["body and solar panel"], "dish": ["dish antenna and solar panel"], "antenna": ["dish antenna and solar panel"], "solar panels": ["solar panel"],
-    "crankshaft": ["flywheel"], "piston": ["piston rod"], "envelope": ["virus body and spikes"], "virus": ["virus body and spikes"], "spikes": ["spike"],
-    "cone": ["volcano cone"], "layers of ash and lava": ["rock layer"], "magma chamber": ["magma channel"], "backbone": ["section of the helix"], "base pairs": ["section of the helix"],
+    "envelope": ["virus body and spikes"], "virus": ["virus body and spikes"], "spikes": ["spike"],
+    "cone": ["volcano cone"], "layers of ash and lava": ["rock layer"], "backbone": ["section of the helix"], "base pairs": ["section of the helix"],
+    "mitochondria": ["mitochondrion", "mitochondrion folds", "mitochondrion edge"], "right pedal": ["chain and pedal"], "left pedal": ["chain and pedal"], "motor": ["motor disc", "motor ring"],
     "filament": ["filament", "filament coil"], "outer surface": ["pyramid"], "stone blocks": ["pyramid"], "top": ["pyramid"],
 }
 
