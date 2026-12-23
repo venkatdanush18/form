@@ -178,6 +178,7 @@ test('the trust mark never calls a guess checked', async () => {
   assert.equal(of({ kind: 'artist-model' }), 'guess');
   assert.equal(of({ kind: 'artist-model', chosen_by_person: true }), 'chosen');
   assert.equal(of({ kind: 'cad-assembly', recognisable: false, checked: true }), 'similar');
+  assert.equal(of({ kind: 'cad-assembly', planned_by: 'FORM temple kit, filled in by a model (local)' }), 'made');
   assert.equal(trustOf(null), null);
 });
 

@@ -77,6 +77,11 @@ FORM shows pictures of the matching models, so you can tap the right one. **More
 
 **Parts diagram with internals** researches the object and builds simplified CAD parts, including inside parts that artists often leave out. It reads Wikipedia and Wikidata, chooses a layout, and builds each part as a solid at real scale with build123d. Common machines have a hand-written layout in `backend/assembly/blueprints.py`. Other objects are planned by the local model, which takes minutes and gives rougher results. Pages are cached in `.cache/research` for 14 days. A checker then looks for parts that overlap, stick out, or float, and repairs them. What it corrected is listed in the model's evidence.
 
+**Kits** give created objects their real detail. The local model never draws anything, so it cannot draw a wrong shape.
+
+- The machine kit (`backend/assembly/machine_kit.py`) works on every parts plan. A bearing gets rings, balls and a cage. A motor's stator becomes a steel core and copper windings, and its rotor a core with bars and end rings. Gears, planetary gearboxes, pistons, crankshafts, camshafts, flywheels, pulleys, brake discs, compressor and turbine stages, impellers, radiators, heat sinks and battery cells are drawn in detail too. The rules go by what a part is called, not by which object it belongs to.
+- The temple kit (`backend/assembly/temple_kit.py` and `tools/temple_builder.py`) creates North Indian (Nagara) temples when FORM finds no open model of one. The local model fills in a short form with the halls, floors and sizes from the article. FORM checks the form, repairs it, and builds the temple with every hall, floor, roof and tower as a separate part. Other temple styles, such as the Dravidian style, do not have a kit yet, so FORM still says that it found no model.
+
 Each part shows what is known about it:
 
 | Label | Meaning |
