@@ -306,6 +306,8 @@ def _anatomy(answer: dict) -> dict:
     for part in [part for part in answer.get("parts", []) if isinstance(part, dict)]:
         told = re.search(r"(head|neck|leg|tail|ear)s?$", str(part.get("name", "")), re.I)
         found.setdefault(told[1].lower() if told else str(part.get("name")), []).append(part)
+    if "head" in found and "leg" not in found:
+        found["leg"] = [{**found["head"][0], "name": "Legs", "role": "Carry the body.", "size": "normal"}]
     for word in ("neck", "head", "ear", "leg", "tail"):
         if word not in found:
             continue
@@ -320,9 +322,11 @@ def _anatomy(answer: dict) -> dict:
         if word == "neck":
             found["neck"] = [first]
     skip, body = {part["name"] for part in parts}, dict(answer["body"])
-    if any(part["kind"] == "animal leg" for part in parts) and len(body.get("size_mm") or []) == 3:  # the height was said of the whole animal
-        body["size_mm"] = [body["size_mm"][0], min(body["size_mm"][1], 0.46 * max(body["size_mm"])), body["size_mm"][2]]
-    return {**answer, "body": body, "parts": parts + [part for group in found.values() for part in group if part.get("name") not in skip]}
+    if len(body.get("size_mm") or []) == 3:  # the model gives the size of the whole animal, and often mixes up its sides
+        long = max(body["size_mm"])
+        body["size_mm"] = [min(min(body["size_mm"]), 0.4 * long), 0.46 * long, long]
+    chair = {kind for kind, piece in library().items() if piece["group"] == "To sit, lie or wear" and kind != "seat"}
+    return {**answer, "body": body, "parts": parts + [part for group in found.values() for part in group if part.get("name") not in skip and fitting(part) not in chair]}
 
 
 def meant(answer: dict, name: str) -> dict:

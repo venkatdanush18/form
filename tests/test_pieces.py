@@ -170,6 +170,10 @@ class Sense(unittest.TestCase):
         self.assertEqual({round(at[0]) for at in rockers["spots"]}, {round(at[0]) for at in legs["spots"]})
         self.assertGreater(plan["Head"]["pos"][2], plan["Neck"]["pos"][2])
         self.assertLess(plan["Tail"]["pos"][2], 0)
+        plan = put("animal body", choice("Head", "ball"), choice("Back support", "backrest"), size=(600, 200, 300))
+        self.assertIn("Legs", plan)
+        self.assertNotIn("Back support", plan)
+        self.assertGreater(plan["Body"]["d"], plan["Body"]["w"] * 2)
 
     def test_the_same_piece_is_not_put_twice_in_one_place(self):
         self.assertNotIn("Lens", put("barrel tube", choice("Front glass", "lens", side="front"), choice("Lens", "lens", side="front")))
