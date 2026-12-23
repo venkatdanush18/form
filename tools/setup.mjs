@@ -3,7 +3,8 @@
 // download only has to add a step to STEPS.
 //
 //   node tools/setup.mjs            install what is missing
-//   node tools/setup.mjs --models   also download the local AI models through Ollama
+//   node tools/setup.mjs --ai normal   also choose a size of the local AI (light, normal or full) and download it through Ollama
+//   node tools/setup.mjs --models   also download the AI that was chosen before
 //   node tools/setup.mjs --check    exit with 1 if something required is missing
 //   --json                          print progress as one JSON object per line
 import { spawn } from 'node:child_process';
@@ -37,6 +38,12 @@ const VOICES = {
     'voices-v1.0.bin': 'bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d',
   },
 };
+// The local AI in three sizes. `memory` is the computer memory in GB from which a size runs well beside other programs.
+export const AI_SIZES = {
+  light: { model: 'qwen3-vl:2b-instruct', gb: 1.9, memory: 0 },
+  normal: { model: 'qwen3-vl:4b-instruct', gb: 3.3, memory: 12 },
+  full: { model: 'qwen3-vl:8b', gb: 6.2, memory: 24 },
+};
 const OLLAMA = 'http://127.0.0.1:11434';
 const thirdParty = join(root, '.third_party');
 
@@ -56,7 +63,10 @@ const STEPS = [
   { id: 'voices', label: 'Voices (Kokoro)', ready: () => Object.keys(VOICES.files).every((name) => existsSync(join(thirdParty, 'voices', name))), install: (say) => installFiles('voices', VOICES, say) },
   { id: 'objaverse', label: 'Search list of realistic models (Objaverse)', ready: () => existsSync(join(thirdParty, 'objaverse', 'index.sqlite')), install: (say) => run(pythonIn(environments.cad.folder), [join(root, 'tools', 'build_model_index.py'), join(thirdParty, 'objaverse', 'index.sqlite')], say) },
 ];
-if (flags.has('--models')) {
+const wantedSize = flags.has('--ai') ? process.argv[process.argv.indexOf('--ai') + 1] : '';
+if (flags.has('--ai') && !AI_SIZES[wantedSize]) throw new Error(`--ai has to be one of: ${Object.keys(AI_SIZES).join(', ')}.`);
+if (wantedSize) chooseAi(wantedSize);
+if (wantedSize || flags.has('--models')) {
   for (const model of modelNames()) STEPS.push({ id: `model:${model}`, label: `AI model ${model}`, ready: () => modelReady(model), install: (say) => pullModel(model, say) });
 }
 
@@ -145,6 +155,17 @@ async function installFiles(folder, { url, files }, say) {
   }
 }
 
+/** The size that suits a computer with this much memory. */
+export function suitableAi(bytes) {
+  return Object.keys(AI_SIZES).findLast((size) => bytes / 1e9 >= AI_SIZES[size].memory);
+}
+/** Saves the chosen size in .env, which the engine reads when it starts. Keys and other settings stay as they are. */
+export function chooseAi(size, file = join(root, '.env')) {
+  const own = ['OLLAMA_MODEL', 'OLLAMA_VISION_MODEL', 'OLLAMA_PLANNER_MODEL'];
+  const lines = existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => !own.includes(line.split('=')[0].trim())) : [];
+  while (lines.length && !lines.at(-1).trim()) lines.pop();
+  writeFileSync(file, `${[...lines, ...own.map((name) => `${name}=${AI_SIZES[size].model}`)].join('\n')}\n`, { mode: 0o600 });
+}
 // Uses the same settings and defaults as backend/app.py.
 function modelNames() {
   const file = join(root, '.env');

@@ -1478,7 +1478,7 @@ async function checkGenerationEngines() {
     $('#openSoundSearchButton').hidden = !generationEngineState.freesound;
     if (data.assembly?.ready) {
       title.textContent = data.assembly.planner_ready ? 'Separate-part builder ready' : 'Ready for built-in objects and anatomy';
-      copy.textContent = data.assembly.planner_ready ? data.assembly.message : `Start Ollama with ${data.assembly.planner_model} to plan other objects.`;
+      copy.textContent = data.assembly.planner_ready ? data.assembly.message : 'The AI that plans other objects is not here yet. It may still be downloading. If not, open Ollama or run setup again.';
       wrapper.classList.add(data.assembly.planner_ready ? 'is-ready' : 'is-warning');
     } else if (data.assembly) {
       title.textContent = 'Separate-part builder needs setup';
@@ -1486,7 +1486,7 @@ async function checkGenerationEngines() {
       wrapper.classList.add('is-error');
     } else if (!generationEngineState.researchReady) {
       title.textContent = 'Local research model offline';
-      copy.textContent = `Start Ollama and make sure ${data.model || 'qwen3-vl:8b'} is installed.`;
+      copy.textContent = 'The AI is not here yet. It may still be downloading. If not, open Ollama or run setup again.';
       wrapper.classList.add('is-error');
     } else if (generationEngineState.hunyuanReady) {
       title.textContent = generationEngineState.hunyuanWorkerReady ? 'Hunyuan3D model loaded' : 'Hunyuan3D shape engine ready';

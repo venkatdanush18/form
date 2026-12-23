@@ -28,6 +28,7 @@ try {
     log('setup window is open');
     await window.screenshot({ path: join(results, '1-setup.png') });
     const opened = app.waitForEvent('window', { timeout: 1500000 });
+    await window.check('input[name=ai][value=none]'); // the test must not download an AI
     await window.click('#go');
     await window.waitForFunction(() => !document.getElementById('go').disabled, null, { timeout: 1500000 });
     log(`setup finished:\n${await window.innerText('#steps')}`);
