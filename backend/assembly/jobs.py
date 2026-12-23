@@ -14,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import anatomy, blueprints, checker, gentle, kinds, layout, planner, realmodels, starters
+from . import anatomy, blueprints, checker, gentle, kinds, layout, planner, process, realmodels, starters
 from .research import collect, format_length, stem, terms
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -361,6 +361,11 @@ def _offer(job: Job, work: Path) -> dict:
     memory = remembered(job.name)
     if ready_made := approved(job.name):
         return {"skip": True, "pick": ready_made, "options": []}
+    try:
+        if process.is_process(job.name):  # something that happens has no shape to look for
+            return {"skip": True, "process": True, "options": []}
+    except OSError:
+        pass
     job.report(1, 4, "Searching 723,000 open 3D models")
     research = collect(job.name, job.description)
     found, closest = _find(job, work, *next(((document.title, document.text) for document in research.documents if document.url), ("", "")))

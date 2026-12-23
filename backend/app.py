@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from dotenv import load_dotenv
 
 from backend.assembly import jobs as assembly_jobs
-from backend.assembly import compare, gentle, kinds, places, doubts, recognise, sounds, step_import, teacher, voices, whatif
+from backend.assembly import compare, gentle, kinds, places, process, doubts, recognise, sounds, step_import, teacher, voices, whatif
 
 load_dotenv()
 
@@ -1140,6 +1140,15 @@ async def answer_doubt(request: Doubt) -> dict[str, object]:
         return await asyncio.to_thread(doubts.answer, request.name, request.question, OLLAMA_MODEL, request.way, request.part, request.step, request.parts, request.before)
     except (OSError, ValueError) as error:
         raise HTTPException(status_code=502, detail=str(error)[:160] if type(error) is ValueError else "The local AI could not answer just now. Try again in a minute.") from None
+
+
+@app.get("/api/process")
+async def tell_process(name: str = Query(min_length=2, max_length=90)) -> dict[str, object]:
+    """Something that happens, such as photosynthesis, as steps that show what goes where."""
+    try:
+        return await asyncio.to_thread(process.tell, name, OLLAMA_MODEL)
+    except (OSError, ValueError) as error:
+        raise HTTPException(status_code=502, detail=str(error)[:200] if type(error) is ValueError else "The local AI could not read this just now. Try again in a minute.") from None
 
 
 class Comparison(BaseModel):

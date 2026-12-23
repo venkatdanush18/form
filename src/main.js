@@ -14,6 +14,7 @@ import { installCompare } from './compare/index.js';
 import { installWhatIf } from './whatif/index.js';
 import { installCamera } from './camera/index.js';
 import { installWorkshop } from './workshop/index.js';
+import { installProcess } from './process/index.js';
 import { installDoubts } from './doubts/index.js';
 import { Captions, installVoices, pieces, titled } from './voices/index.js';
 
@@ -242,6 +243,7 @@ let whatIf = null; // change something or break it
 let doubts = null; // questions a student asks
 let soundBoard = null; // the sounds of one object and where they come from
 let modelMarks = null; // trust mark and part names
+let processes = null; // things that happen, such as photosynthesis
 let upgrades = null; // lessons, working animations, STEP import and sharing
 
 function metal(color, roughness, metalness, glow) {
@@ -2000,6 +2002,7 @@ async function createAssemblyFromForm(style = 'real', choice = 0, pick = '', ask
         progress: (job) => setLiveBuildProgress({ title: 'Finding a realistic model', detail: job.detail || 'Reading public articles…', progress: job.progress, step: 1 }),
         started: (id) => { assemblyJobId = id; $('#stopBuildButton').classList.remove('hidden'); },
       });
+      if (answer.process) { await processes.open(name); return; }
       if (answer.cancelled) throw new Error(answer.message || 'Nothing was built.');
       assemblyBuildActive = false;
       return await createAssemblyFromForm(answer.style || 'real', 0, answer.pick || '', false);
@@ -5265,7 +5268,7 @@ function finishVoicePlayback(requestId) {
   }
   $('#narrateStepButton span').textContent = 'Listen';
   scheduleVoiceRestart();
-  upgrades?.voiceEnded();
+  if (!processes?.voiceEnded()) upgrades?.voiceEnded();
 }
 
 function stopVoicePlayback() {
@@ -5282,6 +5285,12 @@ function stopVoicePlayback() {
   voiceAudioUrl = null;
   voiceWords.stop();
   voiceSpeaking = false;
+}
+
+/** Pause or carry on. Returns true when the voice is now paused. */
+function pauseVoice() {
+  if (voiceAudio) { if (voiceAudio.paused) { voiceAudio.play().catch(() => {}); return false; } voiceAudio.pause(); return true; }
+  return voiceWords.on ? voiceWords.pause() : false;
 }
 
 async function speakVoice(text) {
@@ -5869,11 +5878,7 @@ upgrades = installUpgrades({
   busy: () => partDetailMode || projectAwaitingModel || pepperGhostEnabled || !$('#projectOverlay').classList.contains('hidden'),
   apart: () => explosionAmount, inPart: () => partDetailMode,
   talking: () => voiceSpeaking && !voiceAudio?.paused && !voiceWords.paused,
-  /** Pause or carry on. Returns true when the voice is now paused. */
-  pauseSpeaking() {
-    if (voiceAudio) { if (voiceAudio.paused) { voiceAudio.play().catch(() => {}); return false; } voiceAudio.pause(); return true; }
-    return voiceWords.on ? voiceWords.pause() : false;
-  },
+  pauseSpeaking: pauseVoice,
   setVoicePace(value) { voicePace = value; if (voiceAudio) voiceAudio.playbackRate = value; },
   components, geometryById, artistMoves, restArtistClips, info: () => projectInfo, selected: () => selectedId, xray: () => xrayEnabled,
   handsOn: () => !$('#gestureHud').classList.contains('hidden'), nightFrom: () => (look ? look.nightFrom() : 1),
@@ -5957,6 +5962,10 @@ comparing = installCompare({
 installCamera({
   after: $('#formSearchMore'), opened() { if (handTracking) stopHandTracking(false); setMotion(false); stopVoicePlayback(); },
   build(name) { $('#formSearchInput').value = name; $('#formSearch').requestSubmit(); },
+});
+processes = installProcess({
+  environment: () => scene.environment, speak: speakVoice, quiet: stopVoicePlayback, talking: () => voiceSpeaking && !voiceAudio?.paused && !voiceWords.paused, pauseSpeaking: pauseVoice,
+  opened() { if (handTracking) stopHandTracking(false); setMotion(false); closeProjectDialog(); },
 });
 installWorkshop({ download: downloadBlob, opened() { if (handTracking) stopHandTracking(false); setMotion(false); stopVoicePlayback(); } });
 whatIf = installWhatIf({
