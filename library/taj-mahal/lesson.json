@@ -1,0 +1,190 @@
+{
+  "steps": [
+    {
+      "title": "A tomb built for love",
+      "parts": [
+        "Main tomb"
+      ],
+      "missing": [],
+      "simple": "The Taj Mahal is a tomb. The emperor Shah Jahan had it built for his wife, Mumtaz Mahal.",
+      "school": "The Taj Mahal stands in Agra, India, beside the river Yamuna. The Mughal emperor Shah Jahan ordered it after his wife Mumtaz Mahal died in 1631. He was later buried next to her.",
+      "expert": "Mumtaz Mahal died at Burhanpur in June 1631, after the birth of her fourteenth child. The tomb is the high point of Mughal architecture, which joins Persian, Islamic and Indian traditions.",
+      "source": {
+        "quote": "The Taj Mahal was commissioned by Shah Jahan in 1631, to be built in the memory of his wife Mumtaz Mahal, who died on 17 June that year while giving birth to their 14th child, Gauhara Begum.",
+        "title": "Taj Mahal",
+        "url": "https://en.wikipedia.org/wiki/Taj_Mahal"
+      },
+      "question": [
+        "Who was the Taj Mahal built for?",
+        "Mumtaz Mahal",
+        "A Mughal general",
+        "The city of Agra"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Built by thousands of people",
+      "parts": [
+        "Main tomb",
+        "Plinth"
+      ],
+      "missing": [],
+      "simple": "More than 20,000 people are thought to have worked on it. It took about 20 years.",
+      "school": "Work began in 1632. The tomb itself was finished in 1648, and the buildings and garden around it about five years later. Artists and workers came from many places. The chief architect is believed to be Ustad Ahmad Lahori.",
+      "expert": "The ground near the river is soft, so the builders dug shafts and filled them with stone and lime to carry the load. A brick scaffold is said to have been used in place of a wooden one.",
+      "source": {
+        "quote": "It is believed that more than 20,000 artisans, labourers, painters and others were involved in the construction of the building.",
+        "title": "Taj Mahal",
+        "url": "https://en.wikipedia.org/wiki/Taj_Mahal"
+      },
+      "question": [
+        "About how long did the whole complex take?",
+        "About 20 years",
+        "One year",
+        "Two hundred years"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The great dome",
+      "parts": [
+        "Dome",
+        "Finial"
+      ],
+      "missing": [],
+      "simple": "The big white dome looks a little like an onion. A metal spike stands on top.",
+      "school": "The marble dome is about 23 metres high and stands on a round wall called a drum, which makes it look even taller. Four smaller domes, called chhatris, stand around it.",
+      "expert": "It is a double dome. The lower inner dome suits the size of the room, and the tall outer dome suits the view from the garden. The space between them is hidden.",
+      "source": {
+        "quote": "The predominant feature of the mausoleum is the 23-metre (75 ft) high marble dome that surmounts the tomb.",
+        "title": "Taj Mahal",
+        "url": "https://en.wikipedia.org/wiki/Taj_Mahal"
+      },
+      "question": [
+        "What stands around the great dome?",
+        "Four smaller domes",
+        "Four trees",
+        "Nothing"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Four towers that lean outwards",
+      "parts": [
+        "Minarets",
+        "Plinth"
+      ],
+      "missing": [],
+      "simple": "There are four tall towers at the corners. They lean out a little on purpose.",
+      "school": "The minarets are more than 40 metres high and stand at the corners of the platform. They were built leaning slightly outwards, so that if one ever fell, it would fall away from the tomb.",
+      "expert": "Each minaret is divided by balconies and topped with a chhatri like those on the tomb. The four towers frame the tomb and make its symmetry easy to see from every side.",
+      "source": {
+        "quote": "The minarets were constructed slightly oriented towards the outside of the plinth so that in the event of collapse, the material from the towers would tend to fall away from the tomb.",
+        "title": "Taj Mahal",
+        "url": "https://en.wikipedia.org/wiki/Taj_Mahal"
+      },
+      "question": [
+        "Why do the towers lean outwards?",
+        "So they would fall away from the tomb",
+        "The ground sank",
+        "To let in more light"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Flowers made of stone",
+      "parts": [
+        "Walls",
+        "Arches"
+      ],
+      "missing": [],
+      "simple": "The flowers on the walls are not painted. They are small pieces of coloured stone set into the marble.",
+      "school": "The white marble came from Makrana in Rajasthan. Craftsmen cut shapes into it and filled them with 28 kinds of precious and semi-precious stone. Around the great arches are verses from the Qur'an in black stone.",
+      "expert": "This inlay is called pietra dura, or parchin kari. The letters higher up are made slightly larger, so that from below they all seem to be the same size. The main calligrapher, Amanat Khan, signed his work.",
+      "source": {
+        "quote": "In all, 28 types of precious and semi-precious stone were inlaid into the white marble.",
+        "title": "Taj Mahal",
+        "url": "https://en.wikipedia.org/wiki/Taj_Mahal"
+      },
+      "question": [
+        "How were the flowers made?",
+        "With coloured stones set into marble",
+        "With paint",
+        "With paper"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The room inside",
+      "parts": [
+        "Main tomb"
+      ],
+      "missing": [
+        "Tomb chamber"
+      ],
+      "simple": "In the middle room are two beautiful stone boxes. The real graves are in a quiet room below.",
+      "school": "The main chamber has eight sides. The decorated tombs of Mumtaz Mahal and Shah Jahan there are empty. Muslim tradition asks for simple graves, so the bodies lie in a plain room underneath. This model shows the outside.",
+      "expert": "Mumtaz Mahal's cenotaph lies exactly in the centre. Shah Jahan's, added later beside it, is the one clear break in the symmetry. A pierced marble screen with eight sides surrounds both.",
+      "source": {
+        "quote": "The main chamber houses the false sarcophagi of Mumtaz Mahal and Shah Jahan, while the real ones are in the basement.",
+        "title": "Taj Mahal",
+        "url": "https://en.wikipedia.org/wiki/Taj_Mahal"
+      },
+      "question": [
+        "Where are the real graves?",
+        "In a plain room below",
+        "In the garden",
+        "In the dome"
+      ],
+      "checked": true
+    },
+    {
+      "title": "A garden like paradise",
+      "parts": [
+        "Garden",
+        "Pool",
+        "Mosque",
+        "Main gate"
+      ],
+      "missing": [],
+      "simple": "In front is a garden with long pools of water. You can see the Taj Mahal in them.",
+      "school": "Paths and water divide the garden into four parts. It stands for the garden of paradise. On one side of the tomb is a mosque of red sandstone, and on the other a building that looks the same, to keep the balance.",
+      "expert": "Such a four-part garden is called a charbagh. Usually the tomb stands in its middle. Here it stands at the river end. The Mehtab Bagh, a garden across the river, continues the same line.",
+      "source": {
+        "quote": "The complex is set around a large charbagh or Mughal garden.",
+        "title": "Taj Mahal",
+        "url": "https://en.wikipedia.org/wiki/Taj_Mahal"
+      },
+      "question": [
+        "Why is there a second building that matches the mosque?",
+        "To keep the balance",
+        "It is a second tomb",
+        "It was built by mistake"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Keeping it white",
+      "parts": [
+        "Main tomb",
+        "Walls"
+      ],
+      "missing": [],
+      "simple": "Dirty air can turn the white stone yellow. People clean it with special mud.",
+      "school": "The Taj Mahal became a UNESCO World Heritage Site in 1983. Millions of people visit it each year. Air pollution has stained the marble, so cars and factories near it are limited, and experts clean the stone with a clay pack.",
+      "expert": "Soot and dust discolour the surface, and acid gases such as sulphur dioxide attack marble, which is calcium carbonate. A protected zone of about 10,400 square kilometres around the monument has strict limits on emissions.",
+      "source": {
+        "quote": "Since the late 20th century, the monument has been affected by environmental pollution which has turned the Taj Mahal yellow-brown.",
+        "title": "Taj Mahal",
+        "url": "https://en.wikipedia.org/wiki/Taj_Mahal"
+      },
+      "question": [
+        "What can turn the marble yellow?",
+        "Air pollution",
+        "Moonlight",
+        "The river"
+      ],
+      "checked": true
+    }
+  ]
+}

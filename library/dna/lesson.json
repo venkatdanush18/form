@@ -1,0 +1,142 @@
+{
+  "steps": [
+    {
+      "title": "A twisted ladder",
+      "parts": [
+        "Backbone",
+        "Base pairs"
+      ],
+      "missing": [],
+      "simple": "DNA looks like a twisted ladder. It holds the instructions for building a living thing.",
+      "school": "DNA is a long molecule made of two strands that wind round each other. This shape is called a double helix. It is found in nearly every cell of your body and holds the genes.",
+      "expert": "In the common B form, the helix is right-handed and about 2 nanometres wide, with roughly 10.5 base pairs in each turn. The DNA of one human cell would be about 2 metres long if it were stretched out.",
+      "source": {
+        "quote": "Deoxyribonucleic acid (pronunciationⓘ; DNA) is a polymer composed of two polynucleotide chains that coil around each other in a double helical structure.",
+        "title": "DNA",
+        "url": "https://en.wikipedia.org/wiki/DNA"
+      },
+      "question": [
+        "What is the shape of DNA called?",
+        "A double helix",
+        "A cube",
+        "A flat ring"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The sides are sugar and phosphate",
+      "parts": [
+        "Backbone"
+      ],
+      "missing": [],
+      "simple": "The two sides of the ladder are strong chains. They hold the rungs in place.",
+      "school": "Each side is a chain in which a sugar and a phosphate take turns. The links along the chain are strong. The two chains run in opposite directions, like the two lanes of a road.",
+      "expert": "Phosphodiester bonds join the 3-prime carbon of one deoxyribose to the 5-prime carbon of the next. The strands are antiparallel. The phosphates carry negative charge, which is why DNA moves towards the positive end in gel electrophoresis.",
+      "source": {
+        "quote": "The backbone of the DNA strand is made from alternating phosphate and sugar groups.",
+        "title": "DNA",
+        "url": "https://en.wikipedia.org/wiki/DNA"
+      },
+      "question": [
+        "What are the sides of the ladder made of?",
+        "Sugar and phosphate",
+        "Fat and salt",
+        "Protein only"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The rungs are pairs of letters",
+      "parts": [
+        "Base pairs",
+        "Adenine",
+        "Thymine",
+        "Guanine",
+        "Cytosine"
+      ],
+      "missing": [],
+      "simple": "The rungs are made of four letters: A, T, G and C. A always goes with T, and G goes with C.",
+      "school": "The four letters stand for the bases adenine, thymine, guanine and cytosine. Each rung is a pair, A with T or G with C, because only these fit together. So if you know one strand, you know the other.",
+      "expert": "A and T are joined by two hydrogen bonds, and G and C by three. Even so, most of the stability of the helix comes from the stacking of neighbouring bases. DNA rich in G and C needs a higher temperature to separate.",
+      "source": {
+        "quote": "Purines form hydrogen bonds to pyrimidines, with adenine bonding only to thymine in two hydrogen bonds, and cytosine bonding only to guanine in three hydrogen bonds.",
+        "title": "DNA",
+        "url": "https://en.wikipedia.org/wiki/DNA"
+      },
+      "question": [
+        "Which letter pairs with A?",
+        "T",
+        "G",
+        "C"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The order of letters is a code",
+      "parts": [
+        "Base pairs"
+      ],
+      "missing": [],
+      "simple": "The letters are like the letters in a book. Their order spells out what to build.",
+      "school": "A gene is a stretch of DNA that holds the plan for a product, often a protein. The cell copies the gene into RNA. Ribosomes then read it three letters at a time, and each group of three stands for one building block of the protein.",
+      "expert": "Of the 64 codons, 61 stand for 20 amino acids and three mean stop. The human genome has about 3 billion base pairs in one set. Only about 1 to 2 percent of it codes for protein. Part of the rest controls when genes are used.",
+      "source": {
+        "quote": "With some exceptions, a three-nucleotide codon in a nucleic acid sequence specifies a single amino acid.",
+        "title": "Genetic code",
+        "url": "https://en.wikipedia.org/wiki/Genetic_code"
+      },
+      "question": [
+        "How many letters stand for one building block of a protein?",
+        "Three",
+        "One",
+        "Ten"
+      ],
+      "checked": true
+    },
+    {
+      "title": "DNA can copy itself",
+      "parts": [
+        "Backbone",
+        "Base pairs"
+      ],
+      "missing": [],
+      "simple": "The ladder opens like a zip. Each half is used to build a new other half, so there are two copies.",
+      "school": "Before a cell divides, the two strands separate. Enzymes add the matching letter to each open letter. The result is two DNA molecules, each with one old and one new strand.",
+      "expert": "This is semiconservative replication. Helicase opens the helix, and DNA polymerase adds nucleotides in the 5-prime to 3-prime direction only. So one strand is made in one piece and the other in short pieces that are joined later.",
+      "source": {
+        "quote": "During replication, the two strands are separated, and each strand of the original DNA molecule then serves as a template for the production of a complementary counterpart strand, a process referred to as semiconservative replication.",
+        "title": "DNA replication",
+        "url": "https://en.wikipedia.org/wiki/DNA_replication"
+      },
+      "question": [
+        "What does each new DNA molecule have?",
+        "One old strand and one new strand",
+        "Two old strands",
+        "No strands"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Small changes make a difference",
+      "parts": [
+        "Base pairs"
+      ],
+      "missing": [],
+      "simple": "Sometimes a letter is copied wrongly. Most changes do nothing, but some matter.",
+      "school": "A change in the letters is called a mutation. Many have no effect, some cause disease, and a few turn out to be useful. Over many generations, such changes give evolution something to work with.",
+      "expert": "Proofreading by the polymerase and mismatch repair leave roughly one error in a billion copied bases. Ultraviolet light and some chemicals damage DNA too. Changes in egg or sperm cells can be inherited, and changes in other body cells cannot.",
+      "source": {
+        "quote": "In biology, a mutation is an alteration in the nucleic acid sequence of the genome of an organism, virus, or extrachromosomal DNA.",
+        "title": "Mutation",
+        "url": "https://en.wikipedia.org/wiki/Mutation"
+      },
+      "question": [
+        "What is a mutation?",
+        "A change in the letters of DNA",
+        "A new kind of cell wall",
+        "A broken bone"
+      ],
+      "checked": true
+    }
+  ]
+}

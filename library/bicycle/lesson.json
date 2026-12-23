@@ -1,0 +1,125 @@
+{
+  "steps": [
+    {
+      "title": "Your feet push the pedals",
+      "parts": [
+        "Right pedal",
+        "Left pedal",
+        "Right crank arm",
+        "Left crank arm"
+      ],
+      "missing": [],
+      "simple": "You push down on the pedals. The long arms turn your push into a turn.",
+      "school": "Each pedal is at the end of a crank arm. A push on the pedal turns the crank, and a longer arm gives more turning force. When one pedal is up, the other is down, so your legs take turns.",
+      "expert": "Torque is the pedal force across the crank times the crank length, usually about 170 millimetres. It changes through each turn and is smallest when the cranks are upright.",
+      "source": {
+        "quote": "The pedal is the part of a bicycle that the rider pushes with their foot to propel the vehicle.",
+        "title": "Bicycle pedal",
+        "url": "https://en.wikipedia.org/wiki/Bicycle_pedal"
+      },
+      "question": [
+        "Why is one pedal up when the other is down?",
+        "So your legs take turns pushing",
+        "To make the bicycle lighter",
+        "So the pedals do not touch the chain"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The chain carries the pull",
+      "parts": [
+        "Chainring",
+        "Chain",
+        "Rear sprocket"
+      ],
+      "missing": [],
+      "simple": "A big toothed wheel at the pedals pulls a chain. The chain turns another toothed wheel at the back.",
+      "school": "The chain moves the same length over both toothed wheels. The rear sprocket is usually smaller, so it turns more often than the pedals.",
+      "expert": "The ratio of the teeth sets the speed ratio, and torque changes the other way. A clean chain drive is very efficient, often above 95 percent.",
+      "source": {
+        "quote": "A bicycle chain is a roller chain that transfers power from the pedals to the drive-wheel of a bicycle, thus propelling it when actuated by a rider.",
+        "title": "Bicycle chain",
+        "url": "https://en.wikipedia.org/wiki/Bicycle_chain"
+      },
+      "question": [
+        "Why does the rear sprocket turn faster than the pedals?",
+        "It is smaller than the chainring",
+        "It has its own motor",
+        "The chain gets shorter"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The rear wheel pushes the ground",
+      "parts": [
+        "Rear sprocket",
+        "Rear wheel",
+        "Rear tire"
+      ],
+      "missing": [],
+      "simple": "The back wheel turns and its tire pushes against the road. The road pushes back, and you move.",
+      "school": "The sprocket turns the rear wheel. The tire grips the road and pushes backwards on it, and the road pushes the bicycle forwards. Without grip the wheel would only spin.",
+      "expert": "The driving force is static friction at the contact patch. A freewheel lets the wheel run on while the pedals are still. The tire bends and gives back energy, and the part it does not give back is rolling resistance.",
+      "source": {
+        "quote": "The horizontal components, due to friction between the wheels and the ground, including rolling resistance, are in response to propulsive forces, braking forces, and turning forces.",
+        "title": "Bicycle and motorcycle dynamics",
+        "url": "https://en.wikipedia.org/wiki/Bicycle_and_motorcycle_dynamics"
+      },
+      "question": [
+        "What pushes the bicycle forwards?",
+        "The road, through the grip of the tire",
+        "The front wheel",
+        "The air in the tire"
+      ],
+      "checked": true
+    },
+    {
+      "title": "You steer with the front",
+      "parts": [
+        "Handlebar",
+        "Fork",
+        "Front wheel"
+      ],
+      "missing": [],
+      "simple": "You turn the handlebar, and the front wheel turns too. Small turns also keep you from falling.",
+      "school": "The handlebar turns the fork, which holds the front wheel. A rider stays upright by steering slightly towards the side the bicycle starts to fall to.",
+      "expert": "Steering under a fall moves the contact line back under the centre of mass. The steering angle, trail and mass distribution let a moving bicycle do some of this by itself.",
+      "source": {
+        "quote": "Experimentation and mathematical analysis have shown that a bike stays upright when it is steered to keep its center of mass over its wheels, that is in line with the resultant force of gravity and centrifugal force.",
+        "title": "Bicycle and motorcycle dynamics",
+        "url": "https://en.wikipedia.org/wiki/Bicycle_and_motorcycle_dynamics"
+      },
+      "question": [
+        "How does a rider stay upright?",
+        "By steering slightly into the fall",
+        "By sitting very still",
+        "By pedalling backwards"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The frame holds it all",
+      "parts": [
+        "Frame",
+        "Seat post",
+        "Saddle"
+      ],
+      "missing": [],
+      "simple": "The frame is made of tubes in triangles. Triangles are strong, so the frame can be light.",
+      "school": "A triangle cannot change shape unless one of its sides changes length. That is why a frame made of thin tubes can carry a rider.",
+      "expert": "In a diamond frame the tubes carry mostly tension and compression, with little bending. Thin-walled tubes put the material far from the axis, where it resists bending and twisting best.",
+      "source": {
+        "quote": "The diamond frame consists of two triangles, a main triangle and a paired rear triangle.",
+        "title": "Bicycle frame",
+        "url": "https://en.wikipedia.org/wiki/Bicycle_frame"
+      },
+      "question": [
+        "Why is a frame made of triangles?",
+        "They keep their shape",
+        "They look modern",
+        "They are heavier"
+      ],
+      "checked": true
+    }
+  ]
+}

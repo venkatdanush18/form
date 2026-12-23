@@ -1,0 +1,141 @@
+{
+  "steps": [
+    {
+      "title": "Rock melts deep below",
+      "parts": [
+        "Magma chamber"
+      ],
+      "missing": [],
+      "simple": "Deep under the ground it is so hot that some rock melts. Melted rock under the ground is called magma.",
+      "school": "Most of the rock below us is solid, even though it is very hot. It melts only in some places, mostly where the plates of the Earth's crust move apart or where one slides under another.",
+      "expert": "Where plates move apart, hot mantle rises and melts because the pressure on it drops. Above a sinking plate, water driven out of it lowers the melting point of the mantle. Some volcanoes, such as those of Hawaii, are over hotspots far from plate edges.",
+      "source": {
+        "quote": "On Earth, volcanoes are most often found where tectonic plates are diverging or converging, and because most of Earth's plate boundaries are underwater, most volcanoes are found underwater.",
+        "title": "Volcano",
+        "url": "https://en.wikipedia.org/wiki/Volcano"
+      },
+      "question": [
+        "Where are most volcanoes found?",
+        "Where plates meet or move apart",
+        "Only in hot countries",
+        "Only at the poles"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Magma collects and rises",
+      "parts": [
+        "Magma chamber",
+        "Main vent"
+      ],
+      "missing": [],
+      "simple": "Magma is lighter than the rock around it, so it moves up. It can collect in a space under the volcano.",
+      "school": "Magma rises because it is less dense than the solid rock around it. It often gathers in a magma chamber a few kilometres down. A chamber is mostly hot rock and crystal mush with some melt in it, not a big empty cave full of liquid.",
+      "expert": "As magma cools in the chamber, some crystals form first, and the melt that is left becomes richer in silica and gas. New magma from below, or this growing gas pressure, can start an eruption.",
+      "source": {
+        "quote": "After its formation, magma buoyantly rises toward the Earth's surface, due to its lower density than the source rock.",
+        "title": "Magma",
+        "url": "https://en.wikipedia.org/wiki/Magma"
+      },
+      "question": [
+        "Why does magma rise?",
+        "It is less dense than the rock around it",
+        "The Moon pulls it out",
+        "Wind sucks it up"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Gas bubbles drive the eruption",
+      "parts": [
+        "Main vent",
+        "Crater"
+      ],
+      "missing": [],
+      "simple": "Magma has gas in it, like a fizzy drink. Near the top the gas makes bubbles and pushes the magma out.",
+      "school": "Deep down, high pressure keeps the gas dissolved. As the magma rises, the pressure drops and bubbles grow, as when you open a bottle of soda. The growing bubbles push the magma up the vent and out of the crater.",
+      "expert": "The gas is mostly water vapour, then carbon dioxide and sulphur dioxide. If the bubbles cannot escape and grow fast enough, they tear the magma into pieces of ash and pumice.",
+      "source": {
+        "quote": "Magmatic eruptions involve the decompression of gas within magma that propels it forward.",
+        "title": "Volcanic eruption",
+        "url": "https://en.wikipedia.org/wiki/Volcanic_eruption"
+      },
+      "question": [
+        "What pushes the magma out of the vent?",
+        "Growing gas bubbles",
+        "Falling rain",
+        "The weight of the clouds"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Runny or sticky lava",
+      "parts": [
+        "Lava flow"
+      ],
+      "missing": [],
+      "simple": "Runny lava flows down gently. Sticky lava traps gas, and the volcano can explode.",
+      "school": "Lava is magma that has reached the surface. Lava with little silica is runny, and its gas escapes easily, so it flows. Lava with a lot of silica is sticky and holds the gas in, so eruptions can be violent.",
+      "expert": "Basalt, with about 50 percent silica, erupts at roughly 1,100 to 1,200 degrees Celsius. Rhyolite, with over 70 percent, is cooler and very much more viscous. Outside water that meets magma can also cause explosions.",
+      "source": {
+        "quote": "Magma rich in silica is much more viscous than silica-poor magma, and silica-rich magma also tends to contain more dissolved gases.",
+        "title": "Volcano",
+        "url": "https://en.wikipedia.org/wiki/Volcano"
+      },
+      "question": [
+        "Which lava makes explosions more likely?",
+        "Sticky lava with much silica",
+        "Runny lava with little silica",
+        "Lava that has turned cold"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Layers build the mountain",
+      "parts": [
+        "Cone",
+        "Layers of ash and lava",
+        "Side vent"
+      ],
+      "missing": [],
+      "simple": "Each eruption adds a layer. After many eruptions, there is a mountain.",
+      "school": "Lava and ash fall around the vent and pile up. A steep volcano with layers of both is called a stratovolcano. Mount Fuji is one. Runny lava spreads far and builds a wide, gentle shield volcano, such as Mauna Loa.",
+      "expert": "A stratovolcano grows over tens to hundreds of thousands of years, with long quiet times. If a big eruption empties the chamber, the top can fall in and leave a caldera, a wide hollow much larger than a crater.",
+      "source": {
+        "quote": "A stratovolcano, also known as a composite volcano, is a typically conical volcano built up by many alternating layers (strata) of hardened lava and tephra.",
+        "title": "Stratovolcano",
+        "url": "https://en.wikipedia.org/wiki/Stratovolcano"
+      },
+      "question": [
+        "What is a stratovolcano made of?",
+        "Layers of lava and ash",
+        "One single block of rock",
+        "Only ice"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Danger, and good soil",
+      "parts": [
+        "Ash cloud",
+        "Crater"
+      ],
+      "missing": [],
+      "simple": "Hot ash and gas can race down the sides, so people must leave early. Later, old ash can make good soil.",
+      "school": "The deadliest dangers are clouds of hot gas and ash that rush downhill, and mudflows of ash and water. Scientists watch for small earthquakes, gas and swelling ground, which can give a warning. Over time, volcanic rock breaks down into rich soil.",
+      "expert": "Pyroclastic flows can move at more than 100 kilometres an hour at several hundred degrees Celsius. Very large eruptions put sulphur high into the air, where it forms droplets that cool the climate for a year or more, as after Pinatubo in 1991.",
+      "source": {
+        "quote": "A pyroclastic flow, more broadly known as a pyroclastic density current, is a fast-moving current of hot gas and volcanic matter (collectively known as tephra) that flows along the ground away from a volcano.",
+        "title": "Pyroclastic flow",
+        "url": "https://en.wikipedia.org/wiki/Pyroclastic_flow"
+      },
+      "question": [
+        "Which sign can warn of an eruption?",
+        "Swelling ground and small earthquakes",
+        "A full moon",
+        "Loud birds only"
+      ],
+      "checked": true
+    }
+  ]
+}

@@ -1,0 +1,187 @@
+{
+  "steps": [
+    {
+      "title": "A temple for Rama",
+      "parts": [
+        "Temple"
+      ],
+      "missing": [],
+      "simple": "The Ram Mandir is a Hindu temple in Ayodhya, a city in northern India. It is for Rama, who is shown here as a small child.",
+      "school": "The Ram Mandir is dedicated to Rama, one of the main deities of Hinduism. The main statue shows him as a child, called Ram Lalla. Many Hindus believe that Rama was born at this place, so it is very holy to them.",
+      "expert": "Hindus call the site Ram Janmabhoomi, the birthplace of Rama, who is honoured as an avatar of Vishnu. The story of his life is told in the Ramayana. This is a belief of faith.",
+      "source": {
+        "quote": "It is one of the most visited Hindu temples in India, as many Hindus believe that it is located at the site of Ram Janmabhoomi, the mythical birthplace of Rama (a principal deity of Hinduism).",
+        "title": "Ram Mandir",
+        "url": "https://en.wikipedia.org/wiki/Ram_Mandir"
+      },
+      "question": [
+        "Who is the temple dedicated to?",
+        "Rama",
+        "Shah Jahan",
+        "Ashoka"
+      ],
+      "checked": true
+    },
+    {
+      "title": "A place with a long dispute",
+      "parts": [],
+      "missing": [
+        "Babri Masjid"
+      ],
+      "simple": "A mosque stood here for more than 450 years. Hindus and Muslims both cared about this place and disagreed about it.",
+      "school": "A mosque, the Babri Masjid, was built here in about 1529. Many Hindus believed that it stood on the birthplace of Rama. On 6 December 1992 a crowd tore the mosque down. More than 2,000 people were killed in the violence that followed.",
+      "expert": "The mosque is attributed to Mir Baqi, a commander under the Mughal emperor Babur. The dispute was already recorded in the 1800s and went to court several times. In 2019 the Supreme Court of India said that the demolition had been against the law.",
+      "source": {
+        "quote": "The demolition resulted in several months of intercommunal rioting between India's Hindu and Muslim communities across India, causing the death of at least 2,000-3,000 people.",
+        "title": "Demolition of the Babri Masjid",
+        "url": "https://en.wikipedia.org/wiki/Demolition_of_the_Babri_Masjid"
+      },
+      "question": [
+        "What stood here from about 1529 to 1992?",
+        "A mosque, the Babri Masjid",
+        "A royal palace",
+        "A railway station"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The court decides",
+      "parts": [
+        "Temple"
+      ],
+      "missing": [],
+      "simple": "In 2019 the highest court in India decided. A temple could be built here, and land for a new mosque was given in another place.",
+      "school": "In 2019 the Supreme Court of India gave the land to a trust that would build a temple. It also told the government to give five acres of other land in Ayodhya for a mosque. Work on the temple began with a ceremony on 5 August 2020.",
+      "expert": "The disputed land measured 2.77 acres. The court accepted that remains of an older building that was not Islamic lay below the mosque. It also said there was no proof that this building had been torn down in order to build the mosque.",
+      "source": {
+        "quote": "The Court ordered the entire disputed land of area of 2.77 acres to be allocated for the construction of a temple while an alternative piece of land of area of 5 acres be allocated to the Uttar Pradesh Sunni Central Waqf Board for the construction of a mosque at a suitable place within Ayodhya.",
+        "title": "2019 Supreme Court verdict on Ayodhya dispute",
+        "url": "https://en.wikipedia.org/wiki/2019_Supreme_Court_verdict_on_Ayodhya_dispute"
+      },
+      "question": [
+        "What did the court order besides the temple?",
+        "Other land for a mosque",
+        "A new airport",
+        "A second temple in Delhi"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Towers that rise like mountains",
+      "parts": [
+        "Towers",
+        "Flag"
+      ],
+      "missing": [],
+      "simple": "The temple has tall towers with pointed tops. The highest one stands over the most holy room.",
+      "school": "The temple follows the Nagara style of northern India. Its best-known feature is the shikhara, a curved tower that gets narrower towards the top. The temple is about 49 metres high, 76 metres wide and 116 metres long.",
+      "expert": "The design is in the Maru-Gurjara form of Nagara, which grew up in Gujarat and Rajasthan. Smaller towers over the halls lead the eye up to the main shikhara. The architect was Chandrakant Sompura, working with his sons. His first design dates from 1988 and was changed in 2020.",
+      "source": {
+        "quote": "It is designed in the Maru-Gurjara architecture of Nagara style, a type of Hindu temple architecture found primarily in northern India.",
+        "title": "Ram Mandir",
+        "url": "https://en.wikipedia.org/wiki/Ram_Mandir"
+      },
+      "question": [
+        "What is a shikhara?",
+        "The tower of a temple",
+        "A stone lamp",
+        "A kind of boat"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Stone without iron",
+      "parts": [
+        "Walls",
+        "Pillars"
+      ],
+      "missing": [],
+      "simple": "The temple is made of pink stone. The builders used no iron or steel. Pieces of copper hold the blocks together.",
+      "school": "The walls and pillars are made of pink sandstone from Rajasthan. No iron or steel was used. Copper plates join the stone blocks. Iron rusts and swells, and that can crack stone over the years. Copper lasts much better.",
+      "expert": "Stone is strong when it is pressed but weak when it is pulled. So a building like this carries its load down through walls and closely spaced pillars, and the beams between them stay short. About 17,000 cubic metres of sandstone were used.",
+      "source": {
+        "quote": "No iron and steel has been used in the construction of the temple, and the fusing of the stone blocks has required ten thousand copper plates.",
+        "title": "Ram Mandir",
+        "url": "https://en.wikipedia.org/wiki/Ram_Mandir"
+      },
+      "question": [
+        "What joins the stone blocks?",
+        "Copper plates",
+        "Steel bolts",
+        "Wooden pegs"
+      ],
+      "checked": true
+    },
+    {
+      "title": "A strong base",
+      "parts": [
+        "Platform",
+        "Steps"
+      ],
+      "missing": [],
+      "simple": "The temple stands on a high stone platform. Under it is a very thick layer of hard concrete.",
+      "school": "The builders dug out loose earth and filled the place with concrete that was pressed down by rollers. This layer is about 14 metres thick. On top is a granite base about 6 metres high, which keeps damp from the ground away from the sandstone.",
+      "expert": "Roller-compacted concrete is a rather dry mix, spread in thin layers and compacted like a road. It works here as an artificial rock that spreads the weight. Granite takes up much less water than sandstone, so it stops moisture from rising into the walls.",
+      "source": {
+        "quote": "The foundation features a 14-metre (46 ft)-thick roller-compacted concrete layer resembling artificial rock, with a 21-foot (6.4 m) granite plinth for moisture protection, avoiding iron use.",
+        "title": "Ram Mandir",
+        "url": "https://en.wikipedia.org/wiki/Ram_Mandir"
+      },
+      "question": [
+        "What does the granite base keep away?",
+        "Damp from the ground",
+        "Birds",
+        "Sunlight"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Halls and the holy room",
+      "parts": [
+        "Halls",
+        "Pillars"
+      ],
+      "missing": [
+        "Holy room"
+      ],
+      "simple": "Visitors walk through halls with many carved pillars. At the end is the holy room with the statue of the child Rama.",
+      "school": "The temple has three floors and five halls, called mandapas. They lead to the garbhagriha, the most holy room, where the statue of Rama stands. There are more than 360 pillars. A model of the outside does not show these rooms.",
+      "expert": "Garbhagriha means \"womb chamber\". It is usually a small, closed room below the highest tower, while the mandapas in front give space for people and ceremonies. A shrine on the first floor shows Rama with his family and was consecrated in June 2025.",
+      "source": {
+        "quote": "It has five mandapas in the middle of the garbhagriha (sanctum sanctorum) and on the entrance passage.",
+        "title": "Ram Mandir",
+        "url": "https://en.wikipedia.org/wiki/Ram_Mandir"
+      },
+      "question": [
+        "What is a mandapa?",
+        "A hall with pillars",
+        "A holy statue",
+        "A garden"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Opened and finished",
+      "parts": [
+        "Flag",
+        "Temple"
+      ],
+      "missing": [],
+      "simple": "The temple opened in January 2024. In November 2025 a flag was raised on top to show that it was finished.",
+      "school": "The statue was consecrated on 22 January 2024, and visitors came from the next day. Building went on. On 25 November 2025 the temple was declared complete, and a saffron flag with the Sun, the sign Om and a tree was raised above it.",
+      "expert": "Consecration is called prana pratishtha, which means giving life to the statue. In its first two years the temple became one of the most visited places of pilgrimage in India. Around 70 percent of the grounds, about 28 hectares in all, is kept green.",
+      "source": {
+        "quote": "On 25 November 2025, the temple construction was formally completed with an event called Ram Mandir Dhwajarohan marked by hoisting of the saffron flag, Dharma Dhwaja, atop the temple by PM Modi.",
+        "title": "Ram Mandir",
+        "url": "https://en.wikipedia.org/wiki/Ram_Mandir"
+      },
+      "question": [
+        "What was raised when the temple was finished?",
+        "A saffron flag",
+        "A clock",
+        "A new dome of glass"
+      ],
+      "checked": true
+    }
+  ]
+}

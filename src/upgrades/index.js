@@ -2,6 +2,7 @@
 // by install(); everything else, including the panels, lives in this folder.
 import { installTeacher } from '../teacher/index.js';
 import { installLearning } from '../teacher/learning.js';
+import { titled } from '../voices/sentences.js';
 import { installPrint } from '../making/print.js';
 import { Mechanism } from './mechanisms.js';
 import { buildQuiz, buildStory, lessonParts, firstSentences } from './story.js';
@@ -63,7 +64,7 @@ export function install(app) {
   }
   function narrate() {
     const step = app.guideSteps()[app.guideIndex()];
-    if (step) app.speak(`${step.title}. ${step.text}`);
+    if (step) app.speak(titled(step.title, step.text));
   }
   app.narrate = narrate;
   playButton.addEventListener('click', () => {
@@ -305,6 +306,7 @@ export function install(app) {
     /** These parts stay where they are while the others go on. */
     hold: (ids) => { mechanism.held = new Set(ids); },
     moves: () => !!mechanism.rigs?.length,
+    setClock: (time) => { mechanism.time = time; },
     teacher, learning: () => !panel.classList.contains('hidden'),
     teaching: () => !document.querySelector('#howPanel').classList.contains('hidden') && getStory().length > 0,
     motionNote: () => (isSpecial() || !app.components.length ? '' : mechanism.note()),

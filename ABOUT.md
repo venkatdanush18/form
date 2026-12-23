@@ -52,14 +52,15 @@ FORM was made by **Venkat Danush Akula** ([@venkatdanush18](https://github.com/v
 | Realistic models | [Objaverse 1.0](https://huggingface.co/datasets/allenai/objaverse) | List ODC-By 1.0. Each model has its own: CC BY, CC BY-SA or CC0 |
 | Human anatomy | [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html), © The Database Center for Life Science | CC BY 4.0 |
 | Voices | [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M), read through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) | Apache 2.0 and MIT |
+| Story films | [Mediabunny](https://mediabunny.dev) writes the MP4 files | MPL 2.0 |
 | Checking pictures of models | [CLIP](https://huggingface.co/Xenova/clip-vit-base-patch16) | MIT |
-| Surfaces and studio light | [ambientCG](https://ambientcg.com/license), [Poly Haven](https://polyhaven.com/license) | CC0 |
+| Surfaces, studio light and the warehouse behind the object | [ambientCG](https://ambientcg.com/license), [Poly Haven](https://polyhaven.com/license) | CC0 |
 | Facts and history | [Wikipedia](https://en.wikipedia.org), [Wikidata](https://www.wikidata.org) | CC BY-SA 4.0, CC0 |
 | Hand control | [MediaPipe](https://github.com/google-ai-edge/mediapipe) | Apache-2.0 |
 | Local AI, installed separately | [Ollama](https://ollama.com) with Llama 3 and Qwen3-VL 8B | MIT; each model has its own licence |
 | Phone AR files and QR codes | [fflate](https://github.com/101arrowz/fflate), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | MIT |
 
-Optional and off until you set them up: Gemini for concept pictures and a natural voice, Freesound for recordings, and Hunyuan3D for turning one photo into a shape. Hunyuan3D is not part of FORM, and [its licence](https://github.com/Tencent-Hunyuan/Hunyuan3D-2/blob/main/LICENSE) does not cover the European Union, the United Kingdom or South Korea.
+Optional and off until you set them up: Gemini for concept pictures, Freesound for recordings, and Hunyuan3D for turning one photo into a shape. Hunyuan3D is not part of FORM, and [its licence](https://github.com/Tencent-Hunyuan/Hunyuan3D-2/blob/main/LICENSE) does not cover the European Union, the United Kingdom or South Korea.
 
 FORM's own code is under the [GNU GPL, version 3 or later](LICENSE).
 

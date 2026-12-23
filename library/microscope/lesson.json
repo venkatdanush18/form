@@ -1,0 +1,145 @@
+{
+  "steps": [
+    {
+      "title": "Light shines from below",
+      "parts": [
+        "Light source",
+        "Mirror"
+      ],
+      "missing": [],
+      "simple": "A lamp or a mirror sends light up from below. You need light to see something so small.",
+      "school": "In a usual school microscope, light comes from a lamp or a mirror under the stage. It passes through the thing you look at, so that thing must be thin or clear.",
+      "expert": "This is transmitted bright-field light. Solid things such as metal are lit from above instead. Cells are nearly transparent, so they are often stained to give contrast.",
+      "source": {
+        "quote": "Most microscopes, however, have their own adjustable and controllable light source – often a halogen lamp, although illumination using LEDs and lasers are becoming a more common provision.",
+        "title": "Optical microscope",
+        "url": "https://en.wikipedia.org/wiki/Optical_microscope"
+      },
+      "question": [
+        "Why must the sample be thin?",
+        "So that light can pass through it",
+        "So that it weighs less",
+        "So that it stays cold"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The condenser gathers the light",
+      "parts": [
+        "Condenser",
+        "Diaphragm"
+      ],
+      "missing": [],
+      "simple": "A lens under the table collects the light onto the sample. A small opening makes it brighter or dimmer.",
+      "school": "The condenser focuses light on the sample. The diaphragm changes how wide the cone of light is. A narrower opening gives more contrast, but too narrow an opening makes the picture less sharp.",
+      "expert": "The iris diaphragm sets the numerical aperture of the illumination. For the best balance it is usually set a little below the aperture of the objective.",
+      "source": {
+        "quote": "The condenser is a lens designed to focus light from the illumination source onto the sample.",
+        "title": "Optical microscope",
+        "url": "https://en.wikipedia.org/wiki/Optical_microscope"
+      },
+      "question": [
+        "What does the condenser do?",
+        "Focuses light on the sample",
+        "Cools the sample",
+        "Holds your eye"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The stage holds the slide",
+      "parts": [
+        "Stage",
+        "Stage clips",
+        "Slide"
+      ],
+      "missing": [],
+      "simple": "You put the slide on a flat table with a hole in it. Clips keep it still.",
+      "school": "The stage is a platform with a hole, so light can come up through the slide. At high power, a tiny push moves the picture a long way, so better microscopes have knobs that move the slide slowly.",
+      "expert": "The picture is turned round, so the slide seems to move the wrong way. A cover glass, usually about 0.17 millimetres thick, is part of the optical design of strong objectives.",
+      "source": {
+        "quote": "The stage is a platform below the objective lens which supports the specimen being viewed.",
+        "title": "Optical microscope",
+        "url": "https://en.wikipedia.org/wiki/Optical_microscope"
+      },
+      "question": [
+        "Why does the stage have a hole?",
+        "So that light can come through",
+        "So that water can drain",
+        "So that it is lighter"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The objective makes a big picture",
+      "parts": [
+        "Objective lens",
+        "Nosepiece"
+      ],
+      "missing": [],
+      "simple": "The small lens close to the slide makes the first big picture. You can turn to a stronger one.",
+      "school": "The objective lens is close to the sample and makes an enlarged image inside the tube. Several objectives, often 4, 10, 40 and 100 times, sit on a turning nosepiece.",
+      "expert": "The objective decides how much detail can be seen. Its limit is about the wavelength divided by twice its numerical aperture, or about 200 nanometres. Oil between a 100 times lens and the slide raises the aperture.",
+      "source": {
+        "quote": "A compound microscope uses a lens close to the object being viewed to collect light (called the objective lens), which focuses a real image of the object inside the microscope.",
+        "title": "Optical microscope",
+        "url": "https://en.wikipedia.org/wiki/Optical_microscope"
+      },
+      "question": [
+        "Which lens is closest to the sample?",
+        "The objective",
+        "The eyepiece",
+        "The condenser lamp"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The eyepiece makes it bigger again",
+      "parts": [
+        "Eyepiece",
+        "Body tube"
+      ],
+      "missing": [],
+      "simple": "You look through the top lens. It makes the first picture bigger again.",
+      "school": "The eyepiece works like a magnifying glass on the image from the objective. Multiply the two: a 10 times eyepiece with a 40 times objective makes things look 400 times bigger.",
+      "expert": "The eyepiece gives a virtual image that the relaxed eye can see. It adds no new detail. Magnifying beyond about 1,000 times the numerical aperture only makes a larger blur.",
+      "source": {
+        "quote": "For example a 10x eyepiece magnification and a 100x objective lens magnification gives a total magnification of 1,000×.",
+        "title": "Optical microscope",
+        "url": "https://en.wikipedia.org/wiki/Optical_microscope"
+      },
+      "question": [
+        "A 10 times eyepiece and a 40 times objective give…",
+        "400 times",
+        "50 times",
+        "30 times"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Knobs make it sharp",
+      "parts": [
+        "Coarse focus knob",
+        "Fine focus knob",
+        "Arm",
+        "Base"
+      ],
+      "missing": [],
+      "simple": "Turn the big knob to find the picture. Turn the small knob to make it sharp.",
+      "school": "The knobs change the distance between the slide and the objective. Start with the weakest objective and use the coarse knob. With strong objectives, use only the fine knob, so that the lens does not hit the slide.",
+      "expert": "At high power, only a layer about a thousandth of a millimetre thick is sharp at one time. The heavy arm and base keep the parts steady, because every shake is magnified too.",
+      "source": {
+        "quote": "Adjustment knobs move the stage up and down with separate adjustment for coarse and fine focusing.",
+        "title": "Optical microscope",
+        "url": "https://en.wikipedia.org/wiki/Optical_microscope"
+      },
+      "question": [
+        "Which knob do you use with a strong objective?",
+        "The fine one",
+        "The coarse one",
+        "Neither"
+      ],
+      "checked": true
+    }
+  ]
+}

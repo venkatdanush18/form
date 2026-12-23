@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>Set up FORM</title>
+<title>Get more for FORM</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; height: 100vh; padding: 36px 40px 28px; display: flex; flex-direction: column; color: #f5f7fb; background: radial-gradient(70vw 60vh at 0 0, rgb(52 126 204 / .6), transparent 70%), radial-gradient(70vw 60vh at 100% 100%, rgb(34 142 150 / .55), transparent 72%), #101a2e; font: 15px/1.5 -apple-system, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; user-select: none; }
@@ -24,14 +24,14 @@
   button:focus-visible, input:focus-visible { outline: 2px solid #cfe8ff; outline-offset: 2px; }
   [hidden] { display: none !important; }
 </style>
-<h1 id="title">Set up FORM</h1>
-<p id="intro">FORM builds and explains 3D models on this computer. It needs to download its 3D tools once, about 2 GB. This takes about 10 minutes on a fast connection.</p>
+<h1 id="title">Get the 3D tools</h1>
+<p id="intro">With the 3D tools, FORM can build any object you name. They are about 2 GB and take about 10 minutes on a fast connection. You can go on using FORM while they download.</p>
 <div class="panel" id="choices">
   <label><input type="checkbox" id="models"><span>Also download the local AI models<small>About 11 GB. They plan new objects, write lessons, and answer questions. Without them, FORM can still build models from the open library, common machines, and human anatomy.</small></span></label>
   <p id="needsOllama" hidden style="margin:12px 0 0 27px">The AI models run in Ollama, a free app. <button id="getOllama" style="padding:4px 14px">Get Ollama</button></p>
 </div>
 <div class="panel" id="steps" role="status" aria-live="polite"></div>
-<footer><p id="note"></p><button id="go">Set up</button></footer>
+<footer><p id="note"></p><button id="go">Download</button></footer>
 <script>
   const $ = (id) => document.getElementById(id);
   const rows = new Map();
@@ -49,21 +49,23 @@
     row.querySelector('small').textContent = part === undefined ? detail : `${Math.floor(part * 100)}% · ${detail}`;
   }
   async function start() {
-    $('go').disabled = true; $('choices').hidden = true; $('note').textContent = 'Keep this window open.';
+    $('go').disabled = true; $('choices').hidden = true; $('note').textContent = 'Keep this window open. Closing it stops the download.';
     const result = await formSetup.start($('models').checked);
     $('go').disabled = false;
     if (!result.ok) { $('note').textContent = 'Setup stopped. Check your internet connection, then try again.'; $('go').textContent = 'Try again'; if (result.problem) show({ id: 'problem', label: 'Problem', state: 'failed', detail: result.problem }); return; }
-    finished = true; $('go').textContent = 'Open FORM'; $('note').textContent = result.note || 'FORM is ready.';
+    finished = true; $('go').textContent = beside ? 'Restart FORM' : 'Open FORM'; $('note').textContent = result.note || (beside ? 'Done. FORM has to restart. Save your model first.' : 'FORM is ready.');
     if (automatic && !result.note) open();
   }
   function open() { $('go').disabled = true; $('note').textContent = 'Opening FORM…'; formSetup.open(); }
   let automatic = false;
+  let beside = false;
   formSetup.onEvent(show);
   $('go').addEventListener('click', () => (finished ? open() : start()));
   $('getOllama').addEventListener('click', () => formSetup.getOllama());
   async function refresh() {
     const state = await formSetup.state();
-    automatic = state.automatic;
+    automatic = state.automatic; beside = state.beside;
+    if (state.tools && !automatic) { $('title').textContent = 'Get the local AI'; $('intro').textContent = 'The 3D tools are already here. Tick the box to add the local AI. Without the tick, FORM only checks its tools and repairs what is missing.'; }
     $('needsOllama').hidden = state.ollama; $('models').disabled = !state.ollama;
     if (!state.ollama) $('models').checked = false;
     if (state.space && state.space.free < state.space.needed) $('note').textContent = `Only ${(state.space.free / 1e9).toFixed(1)} GB is free on this disk. FORM needs about 4 GB during setup.`;

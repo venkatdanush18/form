@@ -194,11 +194,20 @@ export function installTeacher(app, mechanism) {
     const idOf = new Map(app.components.map((part) => [part.name, part.id]));
     return { ...data, state: 'done', steps: data.steps.map((step) => ({ ...step, text: step.school, parts: step.parts.map((name) => idOf.get(name)).filter(Boolean) })) };
   };
+  /** The lesson that comes with a ready object. It needs no AI and no internet. */
+  async function readyLesson() {
+    const id = app.info()?.assembly?.lesson;
+    if (!id) return null;
+    const response = await fetch(`/library/${id}/lesson.json`).catch(() => null), data = response?.ok ? await response.json().catch(() => null) : null;
+    return data?.steps?.length ? { ...finished(data), ready: true } : null;
+  }
   /** Opens the lesson that was written for this object before, if there is one. It never starts the AI. True when it was found. */
   async function openSavedLesson() {
     if (lesson || heart() || subject.touring || written() || !app.info()?.assembly) return false;
     const model = app.components[0]?.id, name = app.info().name;
     try {
+      const ready = await readyLesson();
+      if (ready && !lesson && app.components[0]?.id === model) { lesson = ready; return true; }
       const response = await askLesson(true), job = response.ok ? await response.json() : null;
       if (job?.state !== 'done' || lesson || app.components[0]?.id !== model || app.info()?.name !== name) return false;
       lesson = finished(job.lesson);
@@ -211,14 +220,15 @@ export function installTeacher(app, mechanism) {
     const mine = lesson = { state: 'running' };
     const read = async (response) => { const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.detail || 'The teacher is not available.'); return data; };
     try {
-      let job = await read(await askLesson(false));
+      const ready = await readyLesson();
+      let job = ready ? { state: 'done' } : await read(await askLesson(false));
       while (job.state === 'running' && lesson === mine) {
         await new Promise((resolve) => { lessonTimer = setTimeout(resolve, 2500); });
         job = await read(await fetch(`/api/lesson/${job.id}`, { cache: 'no-store' }));
       }
       if (lesson !== mine) return;
       if (job.state !== 'done') throw new Error(job.error || 'The lesson could not be written.');
-      Object.assign(mine, finished(job.lesson));
+      Object.assign(mine, ready || finished(job.lesson));
     } catch (error) {
       if (lesson !== mine) return;
       mine.state = 'failed';
@@ -256,7 +266,9 @@ export function installTeacher(app, mechanism) {
       return;
     }
     const unseen = step.missing?.length ? `FORM is not sure which part of this model is the ${list(step.missing.map((name) => name.toLowerCase()))}, so it does not point at one. ` : '';
-    if (step.source) note.replaceChildren(unseen, 'Written by the local AI. Closest sentence FORM found, in ', link(step.source), `: “${step.source.quote}”`);
+    if (step.source && lesson.ready) note.replaceChildren(unseen, 'Checked against ', link(step.source), `: “${step.source.quote}”`);
+    else if (lesson.ready) note.textContent = `${unseen}Not checked: no source was found for this step.`;
+    else if (step.source) note.replaceChildren(unseen, 'Written by the local AI. Closest sentence FORM found, in ', link(step.source), `: “${step.source.quote}”`);
     else note.textContent = unseen + 'Not sure: written by the local AI, and FORM found no matching sentence in the articles it read. Check this step before relying on it.';
     note.classList.toggle('is-unsure', !step.source);
   }
@@ -420,6 +432,12 @@ export function installTeacher(app, mechanism) {
     look, labels, flow, steps, subject, setLevel, level: () => level, guideStep, guideClosed, showLevels, writeLesson, openSavedLesson, describe, startSound, setInside, fly,
     /** The lesson as written, for quizzes and other tools. */
     lesson: () => lesson,
+    boxOf, isHeart: heart, measured: () => app.measured(),
+    /** The articles behind the steps that are shown now. */
+    sources() {
+      const list = heart() || !written() || subject.touring ? (steps() || []).map((step) => step.source) : [written().source];
+      return [...new Map(list.filter((source) => source?.title).map((source) => [source.title, source])).values()];
+    },
     useAnyMachine() { return anyMachine = true; },
     dropSound() { sound = null; writeMotion(); },
     motionChanged: () => writeMotion(),

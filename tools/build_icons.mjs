@@ -1,5 +1,5 @@
 // Makes every icon file in brand/ from the two logo pictures, brand/form-logo.png and brand/form-logo-small.png. Run on a Mac: node tools/build_icons.mjs
-// The logo is a glass bulb with a brass gear inside. tools/logo/bulb.py is the 3D scene both are rendered from.
+// The logo is three metal blades turning into one form. tools/logo/blades.py is the 3D scene both are rendered from.
 // Set CHROME to a Chrome or Chromium program if Google Chrome is not in /Applications.
 import { execFile, execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -22,10 +22,9 @@ async function png(size, { inset = 0, corner = 0.225, simple = size <= 64 } = {}
   // Chrome will not open very small windows, so the picture is taken at 256 pixels or more and its middle is cut out.
   const view = Math.max(size, 256);
   const box = size * (1 - inset * 2);
-  // Small icons use the simpler picture, a little closer, so that the bulb and gear stay clear.
-  const zoom = size <= 48 ? 1.12 : 1;
+  // Small icons use the closer, brighter picture, so that the three blades stay clear.
   const logo = picture(simple ? 'form-logo-small.png' : 'form-logo.png');
-  writeFileSync(page, `<style>html,body{margin:0;overflow:hidden}div{position:absolute;left:${(view - box) / 2}px;top:${(view - box) / 2}px;width:${box}px;height:${box}px;border-radius:${corner * size}px;overflow:hidden}img{display:block;width:100%;height:100%;transform:scale(${zoom})}</style><div><img src="${logo}"></div>`);
+  writeFileSync(page, `<style>html,body{margin:0;overflow:hidden}div{position:absolute;left:${(view - box) / 2}px;top:${(view - box) / 2}px;width:${box}px;height:${box}px;border-radius:${corner * size}px;overflow:hidden}img{display:block;width:100%;height:100%}</style><div><img src="${logo}"></div>`);
   await run(chrome, ['--headless', '--disable-gpu', '--hide-scrollbars', '--allow-file-access-from-files', '--force-device-scale-factor=1', '--default-background-color=00000000', `--user-data-dir=${join(work, `profile-${id}`)}`, `--window-size=${view},${view}`, `--screenshot=${out}`, pathToFileURL(page).href], { timeout: 60000 });
   if (view !== size) execFileSync('sips', ['-c', size, size, out].map(String), { stdio: 'ignore' });
   return readFileSync(out);

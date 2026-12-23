@@ -1,0 +1,123 @@
+{
+  "steps": [
+    {
+      "title": "Current comes in",
+      "parts": [
+        "Terminal box",
+        "Terminal block",
+        "Stator"
+      ],
+      "missing": [],
+      "simple": "Electricity comes in through the box on the side and goes to the coils.",
+      "school": "The supply wires are joined to the terminal block. From there the current flows into the coils of the stator, the part that stays still.",
+      "expert": "Three-phase motors are joined here in star or delta. In star, each winding sees the line voltage divided by the square root of three.",
+      "source": {
+        "quote": "The stator of an induction motor consists of poles carrying supply current to induce a magnetic field that penetrates the rotor.",
+        "title": "Induction motor",
+        "url": "https://en.wikipedia.org/wiki/Induction_motor"
+      },
+      "question": [
+        "Which part stays still?",
+        "The stator",
+        "The rotor",
+        "The shaft"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The magnetic field goes round",
+      "parts": [
+        "Stator"
+      ],
+      "missing": [],
+      "simple": "The coils switch on one after another, so the pull goes round in a circle.",
+      "school": "The current in each group of coils peaks at a slightly different time. Together they make a magnetic field that goes round, although nothing in the stator moves.",
+      "expert": "Synchronous speed is 120 times the frequency divided by the number of poles: 1,500 turns a minute for four poles at 50 hertz.",
+      "source": {
+        "quote": "In the stator a group of fixed windings are so arranged that a two phase current, for example, produces a magnetic field which rotates at an angular velocity determined by the frequency of the alternating current.",
+        "title": "Rotating magnetic field",
+        "url": "https://en.wikipedia.org/wiki/Rotating_magnetic_field"
+      },
+      "question": [
+        "What goes round in the stator?",
+        "Its magnetic field",
+        "Its coils",
+        "Its cooling fan"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The rotor chases it",
+      "parts": [
+        "Stator",
+        "Rotor"
+      ],
+      "missing": [],
+      "simple": "The rotor is pulled round by the field. It never quite catches it.",
+      "school": "The moving field makes currents flow in the metal bars of the rotor. These make the rotor a magnet too, and it is dragged round. It turns a little slower than the field.",
+      "expert": "If the rotor reached the speed of the field, the flux through its bars would not change, and there would be no current and no torque. The difference is called slip, usually a few percent at full load.",
+      "source": {
+        "quote": "The difference, or \"slip,\" between actual and synchronous speed varies from about 0.5% to 5.0% for standard Design B torque curve induction motors.",
+        "title": "Induction motor",
+        "url": "https://en.wikipedia.org/wiki/Induction_motor"
+      },
+      "question": [
+        "Why is the rotor a little slower than the field?",
+        "It needs the difference for a current to flow in it",
+        "It is too heavy",
+        "The fan slows it down"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The shaft does the work",
+      "parts": [
+        "Rotor",
+        "Shaft",
+        "Front bearing",
+        "Rear bearing"
+      ],
+      "missing": [],
+      "simple": "The rotor turns the shaft that sticks out. It can drive a pump, a saw or a lift.",
+      "school": "The rotor is fixed to the shaft, so they turn together. The bearings hold it exactly in the middle, because the gap to the stator is very small.",
+      "expert": "A small air gap lowers the magnetising current. The bearings must hold the rotor to within a fraction of that gap.",
+      "source": {
+        "quote": "The rotor is supported by bearings, which allow the rotor to turn on its axis by transferring the force of axial and radial loads from the shaft to the motor housing.",
+        "title": "Electric motor",
+        "url": "https://en.wikipedia.org/wiki/Electric_motor"
+      },
+      "question": [
+        "What do the bearings do?",
+        "Hold the shaft in the middle and let it turn",
+        "Make electricity",
+        "Stop the shaft"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Air keeps it cool",
+      "parts": [
+        "Shaft",
+        "Cooling fan",
+        "Fan cover",
+        "Housing"
+      ],
+      "missing": [],
+      "simple": "A fan at the back blows air along the outside to cool the motor.",
+      "school": "Some energy becomes heat. The fan turns with the shaft and blows air over the fins of the housing, which give the heat a larger surface to leave from.",
+      "expert": "Losses come from winding resistance, the iron core, friction and the air itself. Insulation life falls quickly with temperature, so cooling sets how much power the motor can give for long.",
+      "source": {
+        "quote": "A heat sink is designed to maximize its surface area in contact with the cooling medium surrounding it, such as the air.",
+        "title": "Heat sink",
+        "url": "https://en.wikipedia.org/wiki/Heat_sink"
+      },
+      "question": [
+        "Why does the housing have fins?",
+        "To give heat more surface to leave from",
+        "To make it stronger only",
+        "To catch the wind"
+      ],
+      "checked": true
+    }
+  ]
+}
