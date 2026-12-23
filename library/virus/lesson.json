@@ -1,0 +1,142 @@
+{
+  "steps": [
+    {
+      "title": "Much smaller than a cell",
+      "parts": [
+        "Virus"
+      ],
+      "missing": [],
+      "simple": "A virus is far too small to see, even with a school microscope. It is much smaller than one of your cells.",
+      "school": "Many viruses are 20 to 300 nanometres across. A thousand of them, each 100 nanometres wide, would make a row only a tenth of a millimetre long. An ordinary light microscope cannot show most of them, so scientists use electron microscopes. The model shows a coronavirus.",
+      "expert": "Most viruses are below the limit of light microscopy, which is about 200 nanometres. The colours of virus models are chosen by the artist. A virus this small has no colour of its own.",
+      "source": {
+        "quote": "Many viruses that have been studied are spherical and have a diameter between 20 and 300 nanometres.",
+        "title": "Virus",
+        "url": "https://en.wikipedia.org/wiki/Virus"
+      },
+      "question": [
+        "Which tool shows most viruses?",
+        "An electron microscope",
+        "A magnifying glass",
+        "A telescope"
+      ],
+      "checked": true
+    },
+    {
+      "title": "It is a message in a coat",
+      "parts": [],
+      "missing": [
+        "Capsid",
+        "Genetic material"
+      ],
+      "simple": "Inside the virus are instructions. Around them is a coat of protein that protects them.",
+      "school": "A virus has genes made of DNA or RNA. A shell of protein, called the capsid, protects them. That is almost all there is: a virus has no parts for making energy or building proteins.",
+      "expert": "The capsid is built from many copies of a few proteins that assemble themselves, often with the symmetry of an icosahedron or a helix. The genome can be DNA or RNA, with one strand or two.",
+      "source": {
+        "quote": "All viruses are also covered with a protein coat to protect the genes.",
+        "title": "Introduction to viruses",
+        "url": "https://en.wikipedia.org/wiki/Introduction_to_viruses"
+      },
+      "question": [
+        "What does the coat of a virus protect?",
+        "Its genes",
+        "Its food",
+        "Its eyes"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Spikes find the right cell",
+      "parts": [
+        "Spikes",
+        "Envelope"
+      ],
+      "missing": [],
+      "simple": "Little spikes stick out of this virus. They fit onto certain cells, like a key in a lock.",
+      "school": "The spikes are proteins that fit certain molecules on the outside of a cell. This is why a virus can infect only some kinds of cell and some kinds of animal. The spikes look a bit like a crown, and corona is Latin for crown. That gave coronaviruses their name. The outer skin is the envelope.",
+      "expert": "Attachment is a specific binding to a receptor. The coronavirus SARS-CoV-2, for example, binds ACE2, and HIV binds CD4 together with a co-receptor. Soap and alcohol break up the fatty envelope, so they work well against enveloped viruses.",
+      "source": {
+        "quote": "They have characteristic club-shaped spikes that project from their surface, which in electron micrographs create an image reminiscent of the stellar corona, from which their name derives.",
+        "title": "Coronavirus",
+        "url": "https://en.wikipedia.org/wiki/Coronavirus"
+      },
+      "question": [
+        "Why can a virus infect only some cells?",
+        "Its surface must fit the surface of the cell",
+        "It chooses the biggest cells",
+        "It can only enter dead cells"
+      ],
+      "checked": true
+    },
+    {
+      "title": "It gets in and takes over",
+      "parts": [
+        "Spikes"
+      ],
+      "missing": [
+        "Genetic material"
+      ],
+      "simple": "The virus gets inside a cell. Its instructions make the cell build more viruses.",
+      "school": "A virus cannot reproduce by itself. When its genes are in the cell, the cell reads them as if they were its own. It then makes the parts of new viruses instead of doing only its normal work.",
+      "expert": "Enveloped viruses fuse with a membrane of the cell, and others enter by endocytosis or inject their genome. Viral proteins are always made by the host's ribosomes. Retroviruses first copy their RNA into DNA, which is built into the host's DNA.",
+      "source": {
+        "quote": "A virus is a submicroscopic infectious agent that replicates only inside the living cells of an organism.",
+        "title": "Virus",
+        "url": "https://en.wikipedia.org/wiki/Virus"
+      },
+      "question": [
+        "What does a virus need in order to make copies?",
+        "A living cell",
+        "Sunlight",
+        "Soil"
+      ],
+      "checked": true
+    },
+    {
+      "title": "New viruses leave",
+      "parts": [
+        "Envelope"
+      ],
+      "missing": [
+        "Capsid"
+      ],
+      "simple": "The new viruses put themselves together and leave the cell. Then they can enter other cells.",
+      "school": "The new parts join up into complete viruses. Some viruses make the cell burst. Others push out through its skin and take a piece of it with them as their envelope. One cell can release a great many viruses.",
+      "expert": "Release by bursting is called lysis, and release through the membrane is called budding. A cell that sheds viruses by budding may live on for some time. The damage in an illness comes partly from the virus and partly from the body's own defence.",
+      "source": {
+        "quote": "Enveloped viruses (e.g., HIV) typically are released from the host cell by budding.",
+        "title": "Virus",
+        "url": "https://en.wikipedia.org/wiki/Virus"
+      },
+      "question": [
+        "How can new viruses leave a cell?",
+        "By bursting it or pushing out through its skin",
+        "By flying with wings",
+        "They never leave"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Your body fights back",
+      "parts": [
+        "Spikes"
+      ],
+      "missing": [],
+      "simple": "Your body learns to know the virus and fights it. A vaccine lets it practise first.",
+      "school": "White blood cells make antibodies that stick to the virus and help to stop it. Some of these cells remember it for next time. A vaccine shows the body a harmless form or a part of the virus. Antibiotics do not work against viruses.",
+      "expert": "Neutralising antibodies often bind the spikes and block attachment, while T cells kill infected cells. RNA viruses such as influenza change fast, so older antibodies may fit less well. That is one reason why flu vaccines are updated.",
+      "source": {
+        "quote": "Antibiotics, which work against bacteria, have no impact, but antiviral drugs can treat life-threatening infections.",
+        "title": "Introduction to viruses",
+        "url": "https://en.wikipedia.org/wiki/Introduction_to_viruses"
+      },
+      "question": [
+        "What do antibiotics do against a virus?",
+        "Nothing",
+        "They kill it at once",
+        "They make it bigger"
+      ],
+      "checked": true
+    }
+  ]
+}

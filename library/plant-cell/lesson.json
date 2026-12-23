@@ -1,0 +1,162 @@
+{
+  "steps": [
+    {
+      "title": "A strong wall outside",
+      "parts": [
+        "Cell wall"
+      ],
+      "missing": [],
+      "simple": "A plant cell has a stiff wall around it, like a box. It helps the plant stand up without bones.",
+      "school": "The cell wall is made mostly of cellulose, a tough material that is also in paper and cotton. It gives the cell its shape and stops it from bursting when it takes in water. Animal cells have no wall.",
+      "expert": "The primary wall is a network of cellulose microfibrils in hemicellulose and pectin. Channels called plasmodesmata pass through the walls and join the cytoplasm of neighbouring cells.",
+      "source": {
+        "quote": "Plant cells have cell walls composed of cellulose, hemicelluloses, and pectin and constructed outside the cell membrane.",
+        "title": "Plant cell",
+        "url": "https://en.wikipedia.org/wiki/Plant_cell"
+      },
+      "question": [
+        "Which of these does an animal cell not have?",
+        "A cell wall",
+        "A nucleus",
+        "Mitochondria"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The membrane chooses what passes",
+      "parts": [
+        "Cell membrane",
+        "Cytoplasm"
+      ],
+      "missing": [],
+      "simple": "Just inside the wall is a thin skin. It decides what comes in and what goes out.",
+      "school": "The cell membrane is a very thin layer inside the wall. Water and some small molecules can pass, but many others need special gates made of protein. Inside is the cytoplasm, where the parts of the cell lie.",
+      "expert": "The membrane is a lipid bilayer with proteins in it, and it is selectively permeable. Proton pumps in a plant cell membrane set up an electrochemical gradient that drives the uptake of ions and sugars.",
+      "source": {
+        "quote": "The cell membrane controls the movement of substances in and out of a cell, being selectively permeable to ions and organic molecules.",
+        "title": "Cell membrane",
+        "url": "https://en.wikipedia.org/wiki/Cell_membrane"
+      },
+      "question": [
+        "What does the cell membrane do?",
+        "Controls what goes in and out",
+        "Makes the cell green",
+        "Stores sunlight"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The nucleus holds the instructions",
+      "parts": [
+        "Nucleus",
+        "Nucleolus"
+      ],
+      "missing": [],
+      "simple": "The nucleus keeps the cell's instructions, called DNA. They say how to build and run the plant.",
+      "school": "DNA in the nucleus holds the genes. The cell makes copies of the genes it needs, and the copies go out into the cytoplasm. There, ribosomes use them to build proteins.",
+      "expert": "Genes are transcribed into RNA, which leaves through pores in the nuclear envelope. The nucleolus makes the parts of ribosomes. Plant cells also have DNA in their chloroplasts and mitochondria.",
+      "source": {
+        "quote": "The cell nucleus contains most of the cell's genetic material in the form of multiple linear DNA molecules organized into chromosomes.",
+        "title": "Cell nucleus",
+        "url": "https://en.wikipedia.org/wiki/Cell_nucleus"
+      },
+      "question": [
+        "What is kept in the nucleus?",
+        "DNA",
+        "Sunlight",
+        "Water for the plant"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Chloroplasts make food from light",
+      "parts": [
+        "Chloroplasts"
+      ],
+      "missing": [],
+      "simple": "The green parts catch sunlight. They use it to make sugar from water and air.",
+      "school": "Chloroplasts hold a green pigment called chlorophyll, which takes in light. With that energy they turn water and carbon dioxide into sugar, and they give off oxygen. This is photosynthesis.",
+      "expert": "In the thylakoid membranes, light energy splits water and makes ATP and NADPH. In the stroma, the Calvin cycle uses them to fix carbon dioxide into sugar. The oxygen comes from the water, not from the carbon dioxide.",
+      "source": {
+        "quote": "Chloroplasts have a high concentration of chlorophyll pigments which capture the energy from sunlight, convert it to chemical energy and decompose water to release oxygen.",
+        "title": "Chloroplast",
+        "url": "https://en.wikipedia.org/wiki/Chloroplast"
+      },
+      "question": [
+        "What do chloroplasts make?",
+        "Sugar",
+        "Bones",
+        "Soil"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Mitochondria release the energy",
+      "parts": [
+        "Mitochondria"
+      ],
+      "missing": [],
+      "simple": "These parts turn sugar into energy the cell can use. They work day and night.",
+      "school": "Plants need mitochondria too. These break down sugar with oxygen and store the energy in a small molecule called ATP, which powers the work of the cell. At night this goes on although photosynthesis stops.",
+      "expert": "Aerobic respiration makes ATP at the inner membrane, whose folds are called cristae. A chain of proteins pumps protons across it, and their flow back drives ATP synthase.",
+      "source": {
+        "quote": "Mitochondria have a double membrane structure and use aerobic respiration to generate adenosine triphosphate (ATP), which is used throughout the cell as a source of chemical energy.",
+        "title": "Mitochondria",
+        "url": "https://en.wikipedia.org/wiki/Mitochondria"
+      },
+      "question": [
+        "Do plant cells need mitochondria?",
+        "Yes, to get usable energy from sugar",
+        "No, only animals have them",
+        "Only in winter"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Water in the vacuole keeps it firm",
+      "parts": [
+        "Vacuole"
+      ],
+      "missing": [],
+      "simple": "A big bag of water pushes on the walls and keeps the plant firm. Without water, the plant droops.",
+      "school": "The large central vacuole holds water, salts and other materials. It often fills most of the cell. The water presses the cell against its wall and keeps leaves and stems stiff. When the vacuoles lose water, the plant wilts.",
+      "expert": "Water enters by osmosis, because the sap in the vacuole holds many dissolved substances. The pressure on the wall is called turgor. It also drives growth: the wall loosens, and turgor stretches the cell.",
+      "source": {
+        "quote": "Aside from storage, the main role of the central vacuole is to maintain turgor pressure against the cell wall.",
+        "title": "Vacuole",
+        "url": "https://en.wikipedia.org/wiki/Vacuole"
+      },
+      "question": [
+        "Why does a plant droop without water?",
+        "Its cells lose the pressure that keeps them firm",
+        "Its walls melt",
+        "Its nucleus gets too big"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Building and packing",
+      "parts": [
+        "Endoplasmic reticulum",
+        "Golgi apparatus",
+        "Ribosomes"
+      ],
+      "missing": [],
+      "simple": "Tiny builders make what the cell needs. Another part packs it and sends it off.",
+      "school": "Ribosomes build proteins. Many of them sit on the folded endoplasmic reticulum. The Golgi apparatus sorts and packs the products into small bubbles, which take them to the right place.",
+      "expert": "Proteins made on the rough endoplasmic reticulum are folded there and move in vesicles to the Golgi. In plant cells the Golgi also makes pectin and hemicellulose for the cell wall.",
+      "source": {
+        "quote": "Part of the endomembrane system in the cytoplasm, it packages proteins into membrane-bound vesicles inside the cell before the vesicles are sent to their destination.",
+        "title": "Golgi apparatus",
+        "url": "https://en.wikipedia.org/wiki/Golgi_apparatus"
+      },
+      "question": [
+        "What do ribosomes build?",
+        "Proteins",
+        "Light",
+        "Water"
+      ],
+      "checked": true
+    }
+  ]
+}

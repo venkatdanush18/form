@@ -1,0 +1,165 @@
+{
+  "steps": [
+    {
+      "title": "A tomb for a king",
+      "parts": [
+        "Pyramid"
+      ],
+      "missing": [],
+      "simple": "This is the biggest pyramid in Egypt. It was built as a tomb for King Khufu, about 4,600 years ago.",
+      "school": "The Great Pyramid stands at Giza, near Cairo. It was built around 2600 BC for the pharaoh Khufu. It is the oldest of the Seven Wonders of the Ancient World and the only one that is still mostly standing.",
+      "expert": "Khufu ruled in the Fourth Dynasty of the Old Kingdom. Workers' marks with his name in closed chambers inside link the pyramid to him. Papyri found at Wadi al-Jarf describe a team that shipped limestone for it.",
+      "source": {
+        "quote": "It was built c. 2600 BC over a period of about 26 years.",
+        "title": "Great Pyramid of Giza",
+        "url": "https://en.wikipedia.org/wiki/Great_Pyramid_of_Giza"
+      },
+      "question": [
+        "Who was the Great Pyramid built for?",
+        "King Khufu",
+        "Cleopatra",
+        "Julius Caesar"
+      ],
+      "checked": true
+    },
+    {
+      "title": "More than two million blocks",
+      "parts": [
+        "Stone blocks",
+        "Pyramid"
+      ],
+      "missing": [],
+      "simple": "It is made of about 2.3 million blocks of stone. Many weigh more than a car.",
+      "school": "Most of the blocks are limestone cut close by. Together they weigh about 6 million tonnes. The heavy granite inside came by boat from Aswan, about 800 kilometres to the south.",
+      "expert": "To finish in about 26 years, builders working ten hours a day would have had to place a block about every two and a half minutes. The largest granite beams weigh tens of tonnes.",
+      "source": {
+        "quote": "The Great Pyramid was built by quarrying an estimated 2.3 million large blocks, weighing 6 million tonnes in total.",
+        "title": "Great Pyramid of Giza",
+        "url": "https://en.wikipedia.org/wiki/Great_Pyramid_of_Giza"
+      },
+      "question": [
+        "About how many blocks are in the pyramid?",
+        "2.3 million",
+        "2,000",
+        "2 billion"
+      ],
+      "checked": true
+    },
+    {
+      "title": "How people built it",
+      "parts": [
+        "Stone blocks"
+      ],
+      "missing": [],
+      "simple": "Workers pulled the stones on sledges and up ramps. They were workers, not slaves as in the films.",
+      "school": "Workers cut stone with copper tools and hard stones, and moved it on sledges and boats. Ramps were almost certainly used, but nobody knows exactly what they looked like. Remains of a town nearby show that the workers got bread, meat and medical care.",
+      "expert": "Straight, zigzag, spiral and inner ramps have all been proposed, and none is proven. Wetting the sand in front of a sledge roughly halves the pull that is needed. The work was probably done by skilled crews with labourers called up in turns.",
+      "source": {
+        "quote": "Archaeologists now believe that the Great Pyramid of Giza (at least) was built by tens of thousands of skilled workers who camped near the pyramids and worked for a salary or as a form of tax payment (corvée) until the construction was completed, pointing to workers' cemeteries discovered in 1990.",
+        "title": "Construction of the Egyptian pyramids",
+        "url": "https://en.wikipedia.org/wiki/Construction_of_the_Egyptian_pyramids"
+      },
+      "question": [
+        "What do we not know for certain?",
+        "The exact shape of the ramps",
+        "Which country it is in",
+        "What it is made of"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Once white and smooth",
+      "parts": [
+        "Outer surface",
+        "Top"
+      ],
+      "missing": [],
+      "simple": "At first it was covered with smooth white stone. It must have shone in the sun.",
+      "school": "The outside was covered with fine white limestone from Tura, across the Nile. Most of it was taken away later for other buildings, so today you see the rough blocks inside. The pyramid lost its top too: it was 146.6 metres high and is now 138.5.",
+      "expert": "A few casing stones are still in place at the base, with joints so fine that they are hard to see. The faces rise at about 51.8 degrees. The capstone is missing.",
+      "source": {
+        "quote": "The white limestone used for the casing was transported by boat across the Nile from the Tura quarries of the Eastern Desert plateau, about 10 km (6.2 mi) south-east of the Giza plateau.",
+        "title": "Great Pyramid of Giza",
+        "url": "https://en.wikipedia.org/wiki/Great_Pyramid_of_Giza"
+      },
+      "question": [
+        "Why does the pyramid look rough today?",
+        "Its smooth outer stones were taken away",
+        "It was never finished",
+        "Rain made holes in it"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Lined up with the stars",
+      "parts": [
+        "Base"
+      ],
+      "missing": [],
+      "simple": "The four sides point almost exactly north, south, east and west.",
+      "school": "The builders had no magnetic compass. They probably used the stars or the Sun to find north. The sides are out of line by only a small part of a degree, and they are almost equally long, about 230 metres.",
+      "expert": "The mean error of alignment is roughly 3 to 4 minutes of arc, or about a sixteenth of a degree. Proposed methods include halving the rising and setting points of a star, pairs of stars, and the shadow of a stick.",
+      "source": {
+        "quote": "The sides of the Great Pyramid's base are closely aligned to the four geographic (not magnetic) cardinal directions",
+        "title": "Great Pyramid of Giza",
+        "url": "https://en.wikipedia.org/wiki/Great_Pyramid_of_Giza"
+      },
+      "question": [
+        "How did the builders probably find north?",
+        "With the stars or the Sun",
+        "With a magnetic compass",
+        "With a phone"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Secret rooms inside",
+      "parts": [
+        "Entrance"
+      ],
+      "missing": [
+        "King's Chamber",
+        "Grand Gallery",
+        "Queen's Chamber"
+      ],
+      "simple": "Inside are narrow passages and three main rooms. The king's room has an empty stone coffin.",
+      "school": "A passage goes down to a room cut in the rock. Another goes up to the Queen's Chamber, which was not for a queen, and through the high Grand Gallery to the King's Chamber. That room is made of granite and holds a stone coffin. This model shows the outside.",
+      "expert": "Five low spaces above the King's Chamber are thought to protect its flat granite roof from the load. In 2017 and 2023, scans with cosmic-ray muons showed a large unknown space and a small corridor behind the north face.",
+      "source": {
+        "quote": "The so-called Queen's Chamber and King's Chamber, which contain a granite sarcophagus, are above ground within the pyramid structure.",
+        "title": "Great Pyramid of Giza",
+        "url": "https://en.wikipedia.org/wiki/Great_Pyramid_of_Giza"
+      },
+      "question": [
+        "What is in the King's Chamber?",
+        "An empty stone coffin",
+        "A golden throne",
+        "A library"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The tallest for 3,700 years",
+      "parts": [
+        "Pyramid",
+        "Top"
+      ],
+      "missing": [],
+      "simple": "For more than 3,700 years, nothing that people built was taller.",
+      "school": "It was the tallest thing people had built for more than 3,700 years. Lincoln Cathedral in England is usually named as the first to pass it, in the 1300s, but not everyone is sure of its height. Robbers probably emptied it in ancient times. Since 1979 it has been part of a UNESCO World Heritage Site.",
+      "expert": "A wide base makes a pyramid very stable, because the load on each layer spreads downwards. Volume grows with the cube of the height, so twice the height needs eight times the stone. That limits how high such a shape can go.",
+      "source": {
+        "quote": "Initially standing at 146.6 metres (481 feet), the Great Pyramid was the world's tallest human-made structure for more than 3,700 years.",
+        "title": "Great Pyramid of Giza",
+        "url": "https://en.wikipedia.org/wiki/Great_Pyramid_of_Giza"
+      },
+      "question": [
+        "For how long was it the tallest thing people had built?",
+        "More than 3,700 years",
+        "About 100 years",
+        "About 20 years"
+      ],
+      "checked": true
+    }
+  ]
+}

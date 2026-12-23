@@ -1,0 +1,164 @@
+{
+  "steps": [
+    {
+      "title": "A soft skin around the cell",
+      "parts": [
+        "Cell membrane"
+      ],
+      "missing": [],
+      "simple": "A thin, soft skin holds the cell together. It decides what comes in and what goes out.",
+      "school": "The cell membrane is made of two layers of fatty molecules with proteins in them. Oxygen and carbon dioxide slip through, but sugar and salts need protein gates. An animal cell has no stiff wall, so it can change shape.",
+      "expert": "The phospholipid bilayer is selectively permeable. Channels, carriers and pumps control what crosses. The sodium-potassium pump, for example, uses ATP to keep sodium outside and potassium inside.",
+      "source": {
+        "quote": "The cell membrane controls the movement of substances in and out of a cell, being selectively permeable to ions and organic molecules.",
+        "title": "Cell membrane",
+        "url": "https://en.wikipedia.org/wiki/Cell_membrane"
+      },
+      "question": [
+        "Why can many animal cells change shape?",
+        "They have no stiff wall",
+        "They have no membrane",
+        "They are full of air"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The nucleus holds the plans",
+      "parts": [
+        "Nucleus",
+        "Nucleolus"
+      ],
+      "missing": [],
+      "simple": "The nucleus is like a library. It keeps the plans, called DNA, for building your body.",
+      "school": "The nucleus holds DNA, which is divided into genes. Nearly every cell of your body has the same DNA, but a skin cell and a nerve cell use different genes. A few cells, such as red blood cells, lose their nucleus.",
+      "expert": "The nuclear envelope is a double membrane with pores that control traffic. DNA is wrapped round histone proteins as chromatin. The nucleolus makes the subunits of ribosomes.",
+      "source": {
+        "quote": "The cell nucleus contains most of the cell's genetic material in the form of multiple linear DNA molecules organized into chromosomes.",
+        "title": "Cell nucleus",
+        "url": "https://en.wikipedia.org/wiki/Cell_nucleus"
+      },
+      "question": [
+        "What does the nucleus hold?",
+        "DNA",
+        "Food",
+        "Blood"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Ribosomes build proteins",
+      "parts": [
+        "Ribosomes",
+        "Endoplasmic reticulum"
+      ],
+      "missing": [],
+      "simple": "Tiny builders read a copy of the plan and make proteins. Proteins do most of the work in the cell.",
+      "school": "A copy of a gene leaves the nucleus as messenger RNA. A ribosome reads it and joins amino acids in the right order to make a protein. Many ribosomes sit on a folded membrane called the endoplasmic reticulum.",
+      "expert": "Translation reads messenger RNA three bases at a time, and transfer RNA brings the matching amino acids. Proteins for membranes or for export are made on the rough endoplasmic reticulum. The smooth part makes lipids.",
+      "source": {
+        "quote": "Ribosomes bind to the messenger RNA molecules and use the RNA's sequence of nucleotides to determine the sequence of amino acids needed to generate a protein.",
+        "title": "Ribosome",
+        "url": "https://en.wikipedia.org/wiki/Ribosome"
+      },
+      "question": [
+        "What does a ribosome make?",
+        "Proteins",
+        "DNA",
+        "Oxygen"
+      ],
+      "checked": true
+    },
+    {
+      "title": "The Golgi packs and sends",
+      "parts": [
+        "Golgi apparatus",
+        "Vesicles"
+      ],
+      "missing": [],
+      "simple": "This part works like a post office. It packs things and sends them where they are needed.",
+      "school": "The Golgi apparatus receives proteins, changes some of them and sorts them. It packs them into small bubbles called vesicles. Some go to other parts of the cell, and some leave the cell, such as hormones.",
+      "expert": "Vesicles from the endoplasmic reticulum join the cis side of the Golgi. Enzymes change the sugar chains on the proteins as they pass through, and the products are sorted at the trans side.",
+      "source": {
+        "quote": "Part of the endomembrane system in the cytoplasm, it packages proteins into membrane-bound vesicles inside the cell before the vesicles are sent to their destination.",
+        "title": "Golgi apparatus",
+        "url": "https://en.wikipedia.org/wiki/Golgi_apparatus"
+      },
+      "question": [
+        "What is the Golgi apparatus most like?",
+        "A post office",
+        "A power station",
+        "A library"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Mitochondria give usable energy",
+      "parts": [
+        "Mitochondria"
+      ],
+      "missing": [],
+      "simple": "These are the cell's power stations. They use food and oxygen to give the cell energy.",
+      "school": "Mitochondria break down sugars and fats with oxygen. They store the energy in ATP, which the rest of the cell uses. Cells that work hard, such as heart muscle cells, have a great many of them.",
+      "expert": "Electrons pass along a chain in the inner membrane and pump protons. Their return through ATP synthase makes ATP. Mitochondria have their own DNA, which is evidence that they came from bacteria that once lived on their own.",
+      "source": {
+        "quote": "Mitochondria have a double membrane structure and use aerobic respiration to generate adenosine triphosphate (ATP), which is used throughout the cell as a source of chemical energy.",
+        "title": "Mitochondria",
+        "url": "https://en.wikipedia.org/wiki/Mitochondria"
+      },
+      "question": [
+        "Which gas do mitochondria need?",
+        "Oxygen",
+        "Nitrogen",
+        "Helium"
+      ],
+      "checked": true
+    },
+    {
+      "title": "Lysosomes clean up",
+      "parts": [
+        "Lysosomes"
+      ],
+      "missing": [],
+      "simple": "These little bags break down waste and old parts, so that the cell can use the pieces again.",
+      "school": "Lysosomes are small bags filled with enzymes that work best in acid. They break down worn-out parts of the cell, and in some white blood cells they help to destroy germs. Useful pieces are used again.",
+      "expert": "The inside of a lysosome has a pH of about 4.5 to 5, kept by proton pumps. The enzymes work poorly at the pH of the cytoplasm, which protects the cell if one leaks. A missing enzyme causes a lysosomal storage disease, such as Tay-Sachs disease.",
+      "source": {
+        "quote": "Lysosomes contain a variety of enzymes that enable the cell to break down various biomolecules it engulfs, including peptides, nucleic acids, carbohydrates, and lipids.",
+        "title": "Lysosome",
+        "url": "https://en.wikipedia.org/wiki/Lysosome"
+      },
+      "question": [
+        "What do lysosomes do?",
+        "Break down waste",
+        "Make light",
+        "Store DNA"
+      ],
+      "checked": true
+    },
+    {
+      "title": "An inner frame holds the shape",
+      "parts": [
+        "Centrioles",
+        "Cytoplasm"
+      ],
+      "missing": [
+        "Cytoskeleton"
+      ],
+      "simple": "Thin threads inside give the cell its shape and work like roads. Loads are moved along them.",
+      "school": "The cytoskeleton is a network of protein threads in the cytoplasm. It holds the cell's shape, moves things around and helps the cell divide. Many of the threads grow from a place near the nucleus that has two small barrels, the centrioles.",
+      "expert": "The cytoskeleton has actin filaments, intermediate filaments and microtubules. Motor proteins walk along microtubules and actin and carry loads. In cell division, a spindle of microtubules pulls the copied chromosomes apart.",
+      "source": {
+        "quote": "Its primary function is to give the cell structural support and mechanical resistance to deformation, allow it to maintain its shape and volume, and through junctioning with neighboring cells and extracellular matrices, it contributes to the stability of entire tissues and colonies.",
+        "title": "Cytoskeleton",
+        "url": "https://en.wikipedia.org/wiki/Cytoskeleton"
+      },
+      "question": [
+        "What gives an animal cell its shape from inside?",
+        "The cytoskeleton",
+        "A cell wall",
+        "The lysosomes"
+      ],
+      "checked": true
+    }
+  ]
+}
