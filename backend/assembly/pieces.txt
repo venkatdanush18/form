@@ -123,6 +123,14 @@ backrest | back, chair back, seat back, headrest | w96 up | lofted y | 76,84,14 
 armrest | arm rest, side rest | l72 up | bent z | 8,34,64 | 50,0,34 50,70,34 50,94,24 50,100,0 / 50,0,34 50,70,34 50,94,44 50,100,100 t26
 headband | head strap, arc band, bow | w100 | bent y | 100,80,10 | 0,0,50 4,50,50 26,92,50 50,100,50 74,92,50 96,50,50 100,0,50 t9
 
+## Animals
+animal body | four-legged body, horse body, dog body, cat body, cow body, animal torso | l80 up | lofted z | 38,46,100 | 0,44,46 9,82,82 28,96,92 50,86,84 76,100,100 92,84,86 100,48,54 r90
+animal neck | neck, horse neck, long neck | l46 out | bent z | 20,62,42 | 50,0,0 50,45,50 50,100,70 t56
+animal head | horse head, dog head, cat head, snout, muzzle | l44 out | lofted z | 28,30,54 | 0,64,70 22,100,100 48,84,82 66,58,56 92,52,48 100,36,34 r80
+animal leg | hind leg, front leg, paw, hoof | l60 up | turned y | 15,64,15 | 84,0 88,8 56,14 48,46 62,66 100,100
+animal tail | bushy tail, horse tail | l46 out | bent z | 10,56,46 | 50,84,0 50,100,34 50,60,76 50,0,100 t18
+pointed ear | animal ear, horn tip | h46 up | lofted y | 14,24,7 | 0,86,100 45,100,80 100,14,30 r70
+
 ## Wings and sails
 wing | aeroplane wing, side wing | l90 | lofted y | 7,110,44 | 0,100,100 55,70,74 100,34,44 r80
 tail fin | fin, rudder, stabiliser, tail | l40 | flat x | 3,60,50 | 0,0 100,0 40,100 4,100 sharp

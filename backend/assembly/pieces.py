@@ -213,6 +213,8 @@ def place(choice: dict, parts: list[dict]) -> dict | None:
         out = [max(0.0, reach[index] * (1.0 if piece["stays"] == "roll" and index == 0 else 0.94) - size[index] / 2) for index in (0, 2)]
         if piece["stays"] == "roll":
             out[0], spot[1] = reach[0] + size[0] * 0.3, home["pos"][1] - reach[1] + size[1] * 0.12
+        if kind == "animal leg":  # it grows out of the body, not from under it
+            out, spot[1] = [out[0] * 0.8, out[1] * 0.86], spot[1] + reach[1] * 0.7
         spots = [[centre[0] + a * out[0], spot[1], centre[2] + b * out[1]] for a in (-1, 1) for b in (-1, 1)]
     elif side == "around" and count > 1:
         part["pattern"], part["ring"] = "ring", f"y{reach[2] + size[2] / 2 * (1 - 2 * SINK):.4g}"
@@ -221,6 +223,12 @@ def place(choice: dict, parts: list[dict]) -> dict | None:
         line = 0 if axis != 0 else 2
         gap = min(size[line] * 1.5, max(0.0, 2 * reach[line] * 0.86 - size[line]) / (count - 1)) or size[line] * 1.1
         spots = [[value + (gap * (index - (count - 1) / 2) if at == line else 0) for at, value in enumerate(spot)] for index in range(count)]
+    if kind == "animal neck":
+        spot = spot + [0, size[1] * 0.42, -size[2] * 0.3]
+    legs = next((part for part in parts if part["kind"] == "animal leg"), None)
+    if kind == "rocker" and legs:  # one under the left feet, one under the right feet
+        ground = legs["spots"][0][1] - legs["size"][1] / 2 - size[1] * 0.3
+        spots = [[side_x, ground, centre[2]] for side_x in sorted({at[0] for at in legs["spots"]})]
     plan = {
         "name": str(choice["name"]).strip()[:48], "system": home["name"] if side == "inside" else str(choice.get("group") or "Body"), "role": str(choice.get("role", "")).strip(), "kind": kind,
         "shape": part["shape"], "axis": part["axis"], "size": size, "pos": [float(value) for value in spot], "material": choice.get("material", "plastic"), "colour": choice.get("colour", "natural"),
@@ -283,6 +291,39 @@ def _in_order(choices: list) -> list:
     return choices
 
 
+ANATOMY = {  # part of an animal: its piece, what it sits on, side, where, how many
+    "head": ("animal head", "neck", "front", "high", 1), "neck": ("animal neck", "", "front", "high", 1), "leg": ("animal leg", "", "corners", "middle", 4),
+    "tail": ("animal tail", "", "back", "high", 1), "ear": ("pointed ear", "head", "top", "back", 2),
+}
+
+
+def _anatomy(answer: dict) -> dict:
+    """On an animal body, also of a toy or a robot, a head is an animal's head and four legs stand at the corners."""
+    if answer["body"].get("kind") != "animal body":
+        return answer
+    found, parts = {}, []
+    for part in [part for part in answer.get("parts", []) if isinstance(part, dict)]:
+        told = re.search(r"(head|neck|leg|tail|ear)s?$", str(part.get("name", "")), re.I)
+        found.setdefault(told[1].lower() if told else str(part.get("name")), []).append(part)
+    for word in ("neck", "head", "ear", "leg", "tail"):
+        if word not in found:
+            continue
+        kind, on, side, where, count = ANATOMY[word]
+        base = next((other for other in parts if on and other["name"] == found.get(on, [{}])[0].get("name")), None)
+        if word == "head" and base:  # it ends the neck
+            side, where = "front", "high"
+        first = found.pop(word)[0] if word != "head" else found["head"][0]
+        if word == "head" and base:
+            first = {**first, "size": "huge"}  # against its neck, which is thin
+        parts.append({**first, "kind": kind, "on": base["name"] if base else answer["body"].get("name"), "side": side, "where": where, "count": count})
+        if word == "neck":
+            found["neck"] = [first]
+    skip, body = {part["name"] for part in parts}, dict(answer["body"])
+    if any(part["kind"] == "animal leg" for part in parts) and len(body.get("size_mm") or []) == 3:  # the height was said of the whole animal
+        body["size_mm"] = [body["size_mm"][0], min(body["size_mm"][1], 0.46 * max(body["size_mm"])), body["size_mm"][2]]
+    return {**answer, "body": body, "parts": parts + [part for group in found.values() for part in group if part.get("name") not in skip]}
+
+
 def meant(answer: dict, name: str) -> dict:
     """The object's own name can say which piece its body is: the "Frame" of a "Tricycle" is a tricycle frame."""
     body = answer.get("body") if isinstance(answer, dict) else None
@@ -297,6 +338,7 @@ def meant(answer: dict, name: str) -> dict:
 def assemble(answer: dict) -> dict | None:
     """The plan of an object, in the form of a ready template, from what the model chose."""
     try:
+        answer = _anatomy(answer)
         parts = [_body(answer["body"])]
     except (KeyError, TypeError, ValueError):
         return None

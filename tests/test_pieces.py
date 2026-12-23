@@ -159,6 +159,16 @@ class Sense(unittest.TestCase):
         self.assertEqual(pieces.meant(answer, "Picture")["body"]["kind"], "open frame")
         self.assertEqual(pieces.meant({}, "Tricycle"), {})
 
+    def test_an_animal_is_put_together_like_one(self):
+        plan = put("animal body", choice("Head", "ball"), choice("Neck", "ball"), choice("Legs", "straight leg", side="bottom"), choice("Tail", "tail fin", side="front"),
+                   choice("Rockers", "rocker", side="bottom", count=2), size=(250, 700, 700))
+        legs, rockers = plan["Legs"], plan["Rockers"]
+        self.assertEqual(len(legs["spots"]), 4)
+        self.assertLess(max(at[1] for at in rockers["spots"]), min(at[1] for at in legs["spots"]))
+        self.assertEqual({round(at[0]) for at in rockers["spots"]}, {round(at[0]) for at in legs["spots"]})
+        self.assertGreater(plan["Head"]["pos"][2], plan["Neck"]["pos"][2])
+        self.assertLess(plan["Tail"]["pos"][2], 0)
+
     def test_the_same_piece_is_not_put_twice_in_one_place(self):
         self.assertNotIn("Lens", put("barrel tube", choice("Front glass", "lens", side="front"), choice("Lens", "lens", side="front")))
 
