@@ -2,6 +2,7 @@
 // soft shade where surfaces meet (which also seats the object on the floor), blur away from the focus, a little
 // glow round bright highlights, and film colour. It only uses depth and colour, so it works for any object.
 import * as THREE from 'three';
+import { SHRINK, GROW } from './glow.js';
 
 const VERTEX = 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 const DEPTH = `
@@ -45,15 +46,19 @@ void main() {
   }
   gl_FragColor = sum / weight;
 }`;
+// Only light that is brighter than white paint in the sun spreads: lamps, screens, flames and the sparkle on polished metal.
+const TAKE = `uniform sampler2D picture; uniform vec2 pixel; varying vec2 at;
+vec3 take(vec2 p) { vec3 c = min(texture2D(picture, p).rgb, vec3(9.)); return c * smoothstep(1.5, 5., max(c.r, max(c.g, c.b))); }
+void main() { vec3 c = take(at + pixel) + take(at - pixel) + take(at + vec2(pixel.x, -pixel.y)) + take(at + vec2(-pixel.x, pixel.y)); gl_FragColor = vec4(c * .25, 1.); }`;
+const STEPS = 5;
 const FINISH = `${DEPTH}${FOCUS}
-uniform sampler2D colour, shade, blurred; uniform float blurring, shading, glow;
+uniform sampler2D colour, shade, blurred, lamps; uniform float blurring, shading;
 void main() {
   vec4 c = texture2D(colour, at), b = texture2D(blurred, at);
   float s = mix(1., texture2D(shade, at).r, shading), d = texture2D(depth, at).r;
   c = mix(c, b, blurring * smoothstep(.0, .6, d >= 1. ? 0. : soft(farness(at))));
   // Shade darkens the object, and on the clear floor it becomes a soft blue shadow.
   c = vec4(c.rgb * mix(vec3(s), vec3(1.), .12 * s) + vec3(.010, .028, .075) * (1. - c.a) * (1. - s), c.a + (1. - c.a) * (1. - s) * .8);
-  c.rgb += max(b.rgb - .95, 0.) * .22 * glow;
   if (c.a > .0005) {
     gl_FragColor = vec4(c.rgb / c.a, 1.);
     #include <tonemapping_fragment>
@@ -65,6 +70,9 @@ void main() {
     vec3 q = gl_FragColor.rgb; q = mix(q, q * q * (3. - 2. * q), .32); // film contrast
     gl_FragColor = vec4(q * c.a, c.a);
   } else gl_FragColor = vec4(0.);
+  // The glow is added as light, so it also shows on the room behind the object.
+  vec3 halo = pow(1. - exp(-max(texture2D(lamps, at).rgb, 0.) * .6), vec3(.8));
+  gl_FragColor.rgb += (1. - gl_FragColor.rgb) * halo;
 }`;
 
 export class Cinema {
@@ -77,16 +85,18 @@ export class Cinema {
     this.sheet.frustumCulled = false;
     this.scene.add(this.sheet);
     this.blurring = 0;
-    const shared = { depth: { value: null }, lens: { value: new THREE.Vector2() }, back: { value: new THREE.Matrix4() }, reach: { value: 0.3 }, scale: { value: 1 }, pixel: { value: new THREE.Vector2() }, colour: { value: null }, shade: { value: null }, blurred: { value: null }, focus: { value: new THREE.Vector2(1, 1) }, size: { value: 8 }, blurring: { value: 0 }, shading: { value: 1 }, glow: { value: 1 } };
+    const shared = { depth: { value: null }, lens: { value: new THREE.Vector2() }, back: { value: new THREE.Matrix4() }, reach: { value: 0.3 }, scale: { value: 1 }, pixel: { value: new THREE.Vector2() }, colour: { value: null }, shade: { value: null }, blurred: { value: null }, focus: { value: new THREE.Vector2(1, 1) }, size: { value: 8 }, blurring: { value: 0 }, shading: { value: 1 }, lamps: { value: null }, picture: { value: null }, tint: { value: new THREE.Color(1, 1, 1) } };
     this.uniforms = shared;
-    const step = (fragmentShader, toneMapped = false) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms: shared, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped });
-    this.steps = { shade: step(SHADE), smooth: step(SMOOTH), blur: step(BLUR), finish: step(FINISH, true) };
+    const step = (fragmentShader, toneMapped = false, blend = { blending: THREE.NoBlending }) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms: shared, depthTest: false, depthWrite: false, toneMapped, ...blend });
+    this.steps = { shade: step(SHADE), smooth: step(SMOOTH), blur: step(BLUR), finish: step(FINISH, true),
+      take: step(TAKE), shrink: step(SHRINK), grow: step(GROW, false, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }) };
+    this.small = [];
   }
 
   fit() {
     const { x, y } = this.renderer.getDrawingBufferSize(this.size);
     if (this.main?.width === x && this.main.height === y) return;
-    for (const item of [this.main, this.rough, this.clean, this.soft]) item?.dispose();
+    for (const item of [this.main, this.rough, this.clean, this.soft, ...this.small]) item?.dispose();
     const depthTexture = new THREE.DepthTexture(x, y, THREE.UnsignedInt248Type);
     depthTexture.format = THREE.DepthStencilFormat;
     // A sharp screen has small pixels already, so edges need less smoothing there. The stencil is kept because an object that is cut open needs it.
@@ -95,6 +105,21 @@ export class Cinema {
     this.rough = new THREE.WebGLRenderTarget(...half, { format: THREE.RedFormat, depthBuffer: false });
     this.clean = new THREE.WebGLRenderTarget(...half, { format: THREE.RedFormat, depthBuffer: false });
     this.soft = new THREE.WebGLRenderTarget(Math.max(1, Math.round(x / 3)), Math.max(1, Math.round(y / 3)), { type: THREE.HalfFloatType, depthBuffer: false });
+    this.small = [];
+    // About 270 lines high on every screen, so the glow is as wide and as cheap everywhere.
+    for (let i = 0, high = Math.min(270, y >> 2), wide = high * x / y; i < STEPS; i++, high /= 2, wide /= 2) this.small.push(new THREE.WebGLRenderTarget(Math.max(1, Math.round(wide)), Math.max(1, Math.round(high)), { type: THREE.HalfFloatType, depthBuffer: false }));
+  }
+
+  /** The light that lamps throw round themselves. */
+  spread() {
+    const { small, uniforms: u, renderer } = this, clear = renderer.autoClear;
+    const from = (target, share) => { u.picture.value = target.texture; u.pixel.value.set(share / target.width, share / target.height); };
+    from(this.main, 1.5); this.run('take', small[0]);
+    for (let i = 1; i < STEPS; i++) { from(small[i - 1], 1); this.run('shrink', small[i]); }
+    renderer.autoClear = false;
+    for (let i = STEPS - 1; i > 0; i--) { from(small[i], 1); u.tint.value.setScalar(1.15); this.run('grow', small[i - 1]); }
+    renderer.autoClear = clear;
+    u.lamps.value = small[0].texture;
   }
 
   /** Builds the programs of all steps on the side. */
@@ -133,9 +158,9 @@ export class Cinema {
       this.run('smooth', this.clean);
     }
     u.shade.value = this.clean.texture;
-    u.glow.value = blur > 0.01 ? 1 : 0;
     if (blur > 0.01) this.run('blur', this.soft);
     u.blurred.value = this.soft.texture;
+    this.spread();
     this.run('finish', null);
     renderer.shadowMap.autoUpdate = shadows;
   }

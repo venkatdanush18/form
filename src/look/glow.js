@@ -9,9 +9,9 @@ const VERTEX = 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(positi
 const TAKE = `uniform sampler2D picture; uniform vec2 pixel; uniform float line; varying vec2 at;
 vec3 take(vec2 p) { vec3 c = texture2D(picture, p).rgb * step(line, p.x); float white = smoothstep(.45, .95, c.r); return c * (.15 + 1.25 * white); }
 void main() { gl_FragColor = vec4((take(at + pixel) + take(at - pixel) + take(at + vec2(pixel.x, -pixel.y)) + take(at + vec2(-pixel.x, pixel.y))) * .25, 1.); }`;
-const SHRINK = `uniform sampler2D picture; uniform vec2 pixel; varying vec2 at;
+export const SHRINK = `uniform sampler2D picture; uniform vec2 pixel; varying vec2 at;
 void main() { vec2 a = pixel, b = vec2(pixel.x, -pixel.y); gl_FragColor = vec4((texture2D(picture, at).rgb * 4. + texture2D(picture, at + a).rgb + texture2D(picture, at - a).rgb + texture2D(picture, at + b).rgb + texture2D(picture, at - b).rgb) / 8., 1.); }`;
-const GROW = `uniform sampler2D picture; uniform vec2 pixel; uniform vec3 tint; varying vec2 at;
+export const GROW = `uniform sampler2D picture; uniform vec2 pixel; uniform vec3 tint; varying vec2 at;
 void main() { vec2 d = pixel; vec3 c = texture2D(picture, at).rgb * 4.;
   c += (texture2D(picture, at + vec2(d.x, 0.)).rgb + texture2D(picture, at - vec2(d.x, 0.)).rgb + texture2D(picture, at + vec2(0., d.y)).rgb + texture2D(picture, at - vec2(0., d.y)).rgb) * 2.;
   c += texture2D(picture, at + d).rgb + texture2D(picture, at - d).rgb + texture2D(picture, at + vec2(d.x, -d.y)).rgb + texture2D(picture, at + vec2(-d.x, d.y)).rgb;

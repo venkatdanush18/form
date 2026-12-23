@@ -99,6 +99,13 @@ export class Place {
       const c = [0, 1, 2].map((k) => (dots.data[i + k] / 255) ** 2.2 * tint[k]), grey = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722, one = ramp(0, 0.34, grey), two = ramp(0.2, 0.82, grey);
       [[0.003, 0.075, 0.94], [0.022, 0.27, 0.975], [0.10, 0.72, 1.03]].forEach(([dark, middle, light], k) => { const film = (dark + (middle - dark) * one) * (1 - two) + light * two, half = grey + (film - grey) * 0.45; dots.data[i + k] = 255 * Math.min(1, c[k] + (half - c[k]) * blue) ** (1 / 2.2); });
     }
+    // A blue room must not turn every object blue: over the whole picture its light is almost white, as a camera sees it.
+    // Blue and warm places inside the picture stay, so metal still reflects the room.
+    const sum = [0, 0, 0];
+    for (let y = 0, i = 0; y < 512; y += 4) for (let x = 0; x < 1024; x += 4) { i = (y * 1024 + x) * 4; const share = Math.sin((y + 0.5) / 512 * Math.PI); for (let k = 0; k < 3; k++) sum[k] += (dots.data[i + k] / 255) ** 2.2 * share; }
+    const even = sum[0] * 0.2126 + sum[1] * 0.7152 + sum[2] * 0.0722, gain = sum.map((value) => (even / Math.max(value, 1e-6)) ** 0.85);
+    const tables = gain.map((by) => Uint8ClampedArray.from({ length: 256 }, (_, value) => 255 * Math.min(1, (value / 255) ** 2.2 * by) ** (1 / 2.2)));
+    for (let i = 0; i < dots.data.length; i += 4) for (let k = 0; k < 3; k++) dots.data[i + k] = tables[k][dots.data[i + k]];
     pen.putImageData(dots, 0, 0);
     this.seen = '';
     this.around = Object.assign(new THREE.CanvasTexture(small), { mapping: THREE.EquirectangularReflectionMapping, colorSpace: THREE.SRGBColorSpace });
