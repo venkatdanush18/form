@@ -87,6 +87,10 @@ Each part shows what is known about it:
 
 Most machine dimensions are estimates. The result is a study model, not manufacturing data, and it does not reproduce a specific product. For an exact product, open the maker's CAD as described under source-backed assemblies.
 
+### Show FORM a real thing
+
+Press the camera button in the search bar, hold one thing in the frame, and take a picture, or choose a photo. The local vision model suggests up to four names. Tap the right one, or type another, and FORM builds it. The picture is not saved and stays on your computer.
+
 ### Image shape
 
 **Image shape (one mesh)** runs Hunyuan3D-2 on one reference image and creates one untextured outer mesh. If you do not upload a photo, FORM first looks for a clearly licensed Wikimedia Commons image, then tries Gemini if a key is configured. The image source and license are kept in the study manifest. **Quick local preview** makes editable illustrative parts with Sculta.
