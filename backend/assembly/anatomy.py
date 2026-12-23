@@ -42,9 +42,13 @@ BLOOD = [
 ]
 
 
+NOT_BONE = re.compile(r"\b(?:fibularis|tibialis|subscapularis|levator scapulae|iliotibial tract)\b", re.I)
+
+
 def revision(name: str) -> str:
     """Added to the cache key, so that a change to one selection does not discard every other build."""
-    return "-vessels" if _query(name) == "heart" else ""
+    query = _query(name)
+    return "-vessels" if query == "heart" else "-bones-only" if set(BY_SYSTEM.get(query, [])) & {"skeletal", "muscular", "connective"} else ""
 
 
 BODY = {"body", "human body", "human", "man", "person", ""}
@@ -60,7 +64,11 @@ MUSCLE_GROUPS = [
 @lru_cache(maxsize=1)
 def load_atlas() -> dict | None:
     try:
-        return json.loads((ATLAS / "atlas.json").read_text(encoding="utf-8"))
+        atlas = json.loads((ATLAS / "atlas.json").read_text(encoding="utf-8"))
+        for part in atlas["parts"]:  # the atlas files these muscles, and one band of tissue, under the bones
+            if part["system"] == "skeletal" and NOT_BONE.search(part["name"]):
+                part["system"] = "connective" if "tract" in part["name"].casefold() else "muscular"
+        return atlas
     except (OSError, ValueError):
         return None
 
