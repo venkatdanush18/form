@@ -83,7 +83,7 @@ export function installChooser({ input, panel, submit }) {
   /** Resolves with { pick }, { style: 'schematic' }, {} to let FORM decide, or { cancelled }. */
   async function choose(name, description, hooks) {
     const result = await search(name, description, hooks);
-    if (result.skip) return {};
+    if (result.skip) return result.pick ? { pick: result.pick } : {};
     if (!result.options.length) {
       if (!result.place) return { style: 'schematic' };
       return { cancelled: true, message: `FORM found no free 3D model of ${name}, so it did not build a wrong one.` };
