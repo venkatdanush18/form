@@ -816,7 +816,7 @@ def _put_together(job: Job, research, work: Path) -> tuple[dict, int] | None:
             job.report(1, 45, "Looking at the result to find what is wrong")
             _, _, answer, found, picture = best
             look = pieces.second_look(job.name, answer, [] if found["recognisable"] else found["others"], found["loose"])
-            answer = pieces.changed(answer, pieces.review(job.model, look, base64.b64encode(picture).decode(), job.cancelled.is_set))
+            answer = pieces.meant(pieces.changed(answer, pieces.review(job.model, look, base64.b64encode(picture).decode(), job.cancelled.is_set)), job.name)
         else:
             job.report(1, 48, "Starting again with other pieces")
             answer = pieces.meant(pieces.ask(job.model, question, job.cancelled.is_set, 0.8), job.name)

@@ -291,6 +291,7 @@ def _in_order(choices: list) -> list:
     return choices
 
 
+ANIMALS = re.compile(r"(?<!hot )\b(animal|horse|pony|donkey|zebra|dog|puppy|cat|kitten|lion|tiger|leopard|cheetah|wolf|fox|bear|panda|cow|bull|ox|buffalo|yak|goat|sheep|lamb|pig|boar|deer|moose|camel|llama|giraffe|elephant|rhino|rhinoceros|hippo|rabbit|unicorn|dinosaur|dragon)$", re.I)
 ANATOMY = {  # part of an animal: its piece, what it sits on, side, where, how many
     "head": ("animal head", "neck", "front", "high", 1), "neck": ("animal neck", "", "front", "high", 1), "leg": ("animal leg", "", "corners", "middle", 4),
     "tail": ("animal tail", "", "back", "high", 1), "ear": ("pointed ear", "head", "top", "back", 2),
@@ -327,6 +328,8 @@ def _anatomy(answer: dict) -> dict:
 def meant(answer: dict, name: str) -> dict:
     """The object's own name can say which piece its body is: the "Frame" of a "Tricycle" is a tricycle frame."""
     body = answer.get("body") if isinstance(answer, dict) else None
+    if isinstance(body, dict) and ANIMALS.search(name.strip()):
+        return {**answer, "body": {**body, "kind": "animal body", "stands": "stands upright"}}
     if isinstance(body, dict):
         said = f"{name} {body.get('name', '')}".casefold()
         kind = next((kind for kind, piece in library().items() if any(" " in word and said.endswith(word) for word in [kind, *piece["words"]])), "")
@@ -406,7 +409,7 @@ def _listed() -> str:
 
 def schema() -> dict:
     kinds = {"type": "string", "enum": list(library())}
-    bodies = {"type": "string", "enum": [kind for kind, piece in library().items() if piece["group"] in BODIES]}
+    bodies = {"type": "string", "enum": [kind for kind, piece in library().items() if piece["group"] in BODIES and kind != "armrest" or kind == "animal body"]}
     body = {**SAID, "kind": bodies, "stands": {"type": "string", "enum": ["stands upright", "lies pointing to the front", "lies from left to right"]}, "size_mm": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 1}}, **SKIN}
     part = {**SAID, "kind": kinds, "on": WORD, "side": {"type": "string", "enum": [*SIDES, "both sides", "corners", "around", "inside"]}, "where": {"type": "string", "enum": ["middle", "high", "low", "front", "back", "left", "right"]}, "size": {"type": "string", "enum": list(SIZES)}, "count": {"type": "integer", "minimum": 1, "maximum": 12}, **SKIN}
     entry = lambda fields: {"type": "object", "properties": fields, "required": list(fields)}

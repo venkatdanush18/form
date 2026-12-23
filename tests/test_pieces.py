@@ -157,6 +157,8 @@ class Sense(unittest.TestCase):
         answer = {"body": {"name": "Frame", "kind": "open frame"}}
         self.assertEqual(pieces.meant(answer, "Tricycle")["body"]["kind"], "bike frame")
         self.assertEqual(pieces.meant(answer, "Picture")["body"]["kind"], "open frame")
+        self.assertEqual(pieces.meant({"body": {"name": "Seat", "kind": "armrest"}}, "Rocking horse")["body"]["kind"], "animal body")
+        self.assertEqual(pieces.meant({"body": {"name": "Roll", "kind": "egg"}}, "Hot dog")["body"]["kind"], "egg")
         self.assertEqual(pieces.meant({}, "Tricycle"), {})
 
     def test_an_animal_is_put_together_like_one(self):
