@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { slide, standOn } from '../src/explore/walk.js';
 import { storyPlan, trim } from '../src/explore/story-plan.js';
+
+const vendor = new URL('../vendor/three/three.module.js', import.meta.url).href;
+registerHooks({ resolve: (name, context, next) => (name === 'three' ? { url: vendor, shortCircuit: true } : next(name, context)) });
+const { slide, standOn } = await import('../src/explore/walk.js');
 
 test('a wall stops a step, and a person slides along it', () => {
   const wall = (from, x) => x > 0;

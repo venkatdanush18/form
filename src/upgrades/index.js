@@ -3,6 +3,7 @@
 import { installTeacher } from '../teacher/index.js';
 import { installLearning } from '../teacher/learning.js';
 import { installExplore } from '../explore/index.js';
+import { titled } from '../voices/sentences.js';
 import { installPrint } from '../making/print.js';
 import { Mechanism } from './mechanisms.js';
 import { buildQuiz, buildStory, lessonParts, firstSentences } from './story.js';
@@ -64,7 +65,7 @@ export function install(app) {
   }
   function narrate() {
     const step = app.guideSteps()[app.guideIndex()];
-    if (step) app.speak(`${step.title}. ${step.text}`);
+    if (step) app.speak(titled(step.title, step.text));
   }
   app.narrate = narrate;
   playButton.addEventListener('click', () => {

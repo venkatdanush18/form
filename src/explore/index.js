@@ -1,6 +1,7 @@
 // Walk inside a place, and a guided story with a voice and a moving camera.
 import * as THREE from 'three';
 import { Walk } from './walk.js';
+import { titled } from '../voices/sentences.js';
 import { sayTime, storyPlan } from './story-plan.js';
 
 const make = (html) => { const holder = document.createElement('template'); holder.innerHTML = html.trim(); return holder.content.firstElementChild; };
@@ -75,7 +76,7 @@ export function installExplore(app, teacher, getSteps) {
     telling = index;
     const step = told()[index], text = textOf(step);
     say(step.title, text, (index + 1) / told().length);
-    app.speak(`${step.title}. ${text}`);
+    app.speak(titled(step.title, text));
   }
   /** One point to press on each part the source says something about. */
   function drawPins() {
@@ -121,7 +122,7 @@ export function installExplore(app, teacher, getSteps) {
     const { plan, at } = story, part = plan[at];
     if (part.step != null) app.showStep(part.step); else teacher.fly(null);
     say(part.title, part.text, (at + 1) / plan.length);
-    app.speak(`${part.title}. ${part.text}`);
+    app.speak(titled(part.title, part.text));
     // When no voice can be played, there is still time to read.
     story.wait = sayTime(`${part.title}. ${part.text}`) * 1.6 + 6;
   }

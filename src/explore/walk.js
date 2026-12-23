@@ -1,7 +1,7 @@
 // Walk through a place at the height of a person's eyes. Distances are real when the model's size is known.
 import * as THREE from 'three';
 
-const EYE = 1.6, STEP = 0.55, BODY = 0.35; // metres
+const EYE = 1.6, STEP = 0.55, BODY = 1, DROP = 2.5; // metres
 const UP = new THREE.Vector3(0, 1, 0);
 const KEYS = { w: 'forward', arrowup: 'forward', s: 'back', arrowdown: 'back', a: 'left', arrowleft: 'turnLeft', d: 'right', arrowright: 'turnRight', shift: 'fast' };
 
@@ -76,9 +76,18 @@ export class Walk {
     this.speed = Math.max(1.4 * unit, Math.max(size.x, size.z) / 30);
     const away = camera.position.clone().sub(centre).setY(0).normalize();
     if (!away.lengthSq()) away.set(0, 0, 1);
-    const reach = Math.min(size.x / 2 / Math.max(1e-6, Math.abs(away.x)), size.z / 2 / Math.max(1e-6, Math.abs(away.z)));
-    this.feet = centre.clone().addScaledVector(away, reach * 0.94);
-    this.feet.y = this.stand(this.feet.x, this.feet.z);
+    // Start at the edge, from the side the camera is on, or a little round from there when a tower stands in the way.
+    let reach = 0, best = -1;
+    const seen = away.clone();
+    for (const turn of [0, 0.35, -0.35, 0.7, -0.7]) {
+      const way = seen.clone().applyAxisAngle(UP, turn), far = Math.min(size.x / 2 / Math.max(1e-6, Math.abs(way.x)), size.z / 2 / Math.max(1e-6, Math.abs(way.z)));
+      const feet = centre.clone().addScaledVector(way, far * 0.94);
+      feet.y = this.stand(feet.x, feet.z);
+      const clear = this.hits(feet.clone().setY(feet.y + EYE * unit), way.clone().negate(), far)[0]?.distance ?? far;
+      if (clear <= best * 1.2) continue;
+      best = clear; reach = far; away.copy(way); this.feet = feet;
+      if (clear > far * 0.35) break;
+    }
     this.eye = this.feet.y;
     this.yaw = Math.atan2(away.x, away.z);
     this.pitch = Math.min(0.5, Math.atan2(size.y * 0.35, reach));
@@ -120,18 +129,20 @@ export class Walk {
   }
 
   move(x, z) {
-    const { unit } = this;
+    const { unit } = this, climb = STEP * unit + Math.hypot(x, z); // a slope of 45 degrees, also in one long stride
+    const below = (at) => this.hits(new THREE.Vector3(at.x, this.feet.y + climb, at.z), new THREE.Vector3(0, -1, 0), this.feet.y - this.box.min.y + climb + unit).find((hit) => this.flat(hit))?.point.y ?? this.box.min.y;
     const blocked = (from, dx, dz) => {
       const way = new THREE.Vector3(dx, 0, dz), long = way.length();
       way.normalize();
-      return [STEP + 0.1, 1.4].some((height) => this.hits(new THREE.Vector3(from.x, from.y + height * unit, from.z), way, long + BODY * unit).length > 0);
+      if ([climb + 0.1 * unit, Math.max(climb + 0.1 * unit, 1.4 * unit)].some((height) => this.hits(new THREE.Vector3(from.x, from.y + height, from.z), way, long + BODY * unit).length > 0)) return true;
+      // Nobody walks off a roof, or through the edge of the land.
+      return from.y - below({ x: from.x + dx, z: from.z + dz }) > DROP * unit;
     };
     const [dx, dz] = slide(this.feet, x, z, blocked);
     if (!dx && !dz) return;
     const next = new THREE.Vector3(this.feet.x + dx, this.feet.y, this.feet.z + dz), edge = this.box.clone().expandByVector(new THREE.Vector3(1, 0, 1).multiplyScalar(Math.max(8 * unit, this.box.getSize(new THREE.Vector3()).length() * 0.15)));
     if (next.x < edge.min.x || next.x > edge.max.x || next.z < edge.min.z || next.z > edge.max.z) return;
-    const below = this.hits(new THREE.Vector3(next.x, this.feet.y + STEP * unit, next.z), new THREE.Vector3(0, -1, 0), this.feet.y - this.box.min.y + 2 * unit).find((hit) => this.flat(hit));
-    next.y = below ? below.point.y : this.box.min.y;
+    next.y = below(next);
     this.feet.copy(next);
   }
 
