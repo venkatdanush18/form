@@ -35,7 +35,7 @@
       "identity": "-",
       "hardenedRuntime": false,
       "extendInfo": {
-        "NSCameraUsageDescription": "FORM uses the camera for hand gestures. The video stays on this computer.",
+        "NSCameraUsageDescription": "FORM uses the camera for hand gestures, and to see a thing you hold up. The pictures stay on this computer.",
         "NSMicrophoneUsageDescription": "FORM uses the microphone when you ask a question by voice.",
         "NSLocalNetworkUsageDescription": "FORM shares a model with phones on your Wi-Fi when you press Share."
       }
