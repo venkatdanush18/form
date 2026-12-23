@@ -65,15 +65,21 @@ function updateStudio() {
   return next.build;
 }
 
+/** Closing the channel makes setup stop the step that is running, and then itself. */
+function stopSetup() { if (setupProcess?.connected) setupProcess.disconnect(); }
+
 function runSetup(args, report) {
   return new Promise((done) => {
-    const child = spawn(process.execPath, [join(studio, 'tools', 'setup.mjs'), '--json', ...args], { cwd: studio, env: nodeEnvironment(), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const child = spawn(process.execPath, [join(studio, 'tools', 'setup.mjs'), '--json', ...args], { cwd: studio, env: nodeEnvironment(), stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true });
     setupProcess = child;
     let problem = '';
     child.stderr.on('data', (chunk) => { problem = (problem + chunk).slice(-1200); });
     createInterface({ input: child.stdout }).on('line', (line) => { try { report(JSON.parse(line)); } catch (error) { /* not a progress line */ } });
     child.once('error', (error) => done({ ok: false, problem: error.message }));
-    child.once('close', (code) => { setupProcess = null; done({ ok: code === 0, problem }); });
+    const ended = (code) => { if (setupProcess === child) setupProcess = null; done({ ok: code === 0, problem }); };
+    child.once('close', ended);
+    // Node sends no `close` after the channel was closed from this side. The wait lets the last lines arrive.
+    child.once('exit', (code) => setTimeout(ended, 500, code));
   });
 }
 
@@ -178,7 +184,7 @@ async function openSetup(automatic) {
   updating = automatic;
   openLinksOutside(setupWindow);
   // Closing the window stops the download. What is finished is kept, so it goes on from there next time.
-  setupWindow.once('closed', () => { setupWindow = null; setupProcess?.kill(); if (!main && !quitting) app.quit(); });
+  setupWindow.once('closed', () => { setupWindow = null; stopSetup(); if (!main && !quitting) app.quit(); });
   await setupWindow.loadFile(join(here, 'setup.html'));
 }
 function handleSetup(build) {
@@ -238,7 +244,7 @@ else {
   app.on('will-quit', () => {
     // Closing the channel makes the server stop the Python engine and then itself.
     if (server?.connected) server.disconnect();
-    setupProcess?.kill();
+    stopSetup();
     ollama?.kill();
   });
   app.whenReady().then(async () => {
