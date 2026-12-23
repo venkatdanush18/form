@@ -45,7 +45,7 @@ void main() {
   colour *= .84 + .16 * step(.35, fract(vHeight * 26. - time * .35));
   gl_FragColor = vec4(colour, (.62 + .38 * edge) * strength);
 }`;
-const EDGE_ANGLE = 38, EDGE_MESH = 60_000, EDGE_TOTAL = 400_000, EDGE_TIME = 5; // triangles, triangles, milliseconds a frame
+const EDGE_ANGLE = 38, EDGE_MESH = 60_000, EDGE_TOTAL = 400_000, EDGE_TIME = 5, EDGE_HERE = 2_500; // triangles, triangles, milliseconds a frame, triangles
 
 export class Hologram {
   constructor(root) {
@@ -57,6 +57,7 @@ export class Hologram {
     this.time = 0;
     this.edgeMaterial = new THREE.LineBasicMaterial({ color: 0xf2faff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     this.swapped = [];
+    this.asked = new Map(); // question number -> the mesh whose edges a worker is looking for
   }
 
   twin(source) {
@@ -86,7 +87,32 @@ export class Hologram {
     this.lines.set(mesh, null);
     if (mesh.isSkinnedMesh || mesh.isInstancedMesh || !triangles || triangles > EDGE_MESH || this.spent + triangles > EDGE_TOTAL) return;
     this.spent += triangles;
-    const line = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, EDGE_ANGLE), this.edgeMaterial);
+    if (triangles > EDGE_HERE && this.askWorker(mesh, index, attributes.position)) return;
+    this.addLine(mesh, new THREE.EdgesGeometry(mesh.geometry, EDGE_ANGLE));
+  }
+
+  /** Large meshes take up to a quarter of a second, so a worker does them. False when it cannot. */
+  askWorker(mesh, index, position) {
+    if (this.worker === null || position.isInterleavedBufferAttribute || !(position.array instanceof Float32Array) || position.itemSize !== 3) return false;
+    try {
+      if (!this.worker) {
+        this.worker = new Worker(new URL('./edges.worker.js', import.meta.url), { type: 'module' });
+        this.worker.onmessage = ({ data }) => {
+          const waiting = this.asked.get(data.id);
+          this.asked.delete(data.id);
+          if (waiting && data.edges.length) this.addLine(waiting, new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(data.edges, 3)));
+        };
+        this.worker.onerror = () => { this.worker = null; this.asked.clear(); }; // the hologram also works without these lines
+      }
+      const id = this.question = (this.question || 0) + 1, points = position.array.slice(), faces = index?.array.slice();
+      this.worker.postMessage({ id, points, faces, angle: EDGE_ANGLE }, faces ? [points.buffer, faces.buffer] : [points.buffer]);
+      this.asked.set(id, mesh);
+      return true;
+    } catch { this.worker = null; return false; }
+  }
+
+  addLine(mesh, geometry) {
+    const line = new THREE.LineSegments(geometry, this.edgeMaterial);
     line.userData.isHologramShell = true; // the exporters leave these out
     line.raycast = () => {};
     line.visible = false;
@@ -125,6 +151,7 @@ export class Hologram {
 
   /** The model was replaced. */
   forget() {
+    this.asked.clear();
     for (const line of this.lines.values()) if (line) { line.parent?.remove(line); line.geometry.dispose(); }
     for (const material of this.used) material.dispose();
     this.lines.clear();
