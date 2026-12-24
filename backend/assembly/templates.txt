@@ -182,7 +182,8 @@ Stem|Base|Holds the bulb up and hides the wire.|turned y|60,200,60|ceramic blue|
 Neck|Light|Joins the holder to the stem.|cylinder y|12,40,12|brass|0,240,0
 Bulb holder|Light|Holds the bulb and feeds it electricity.|turned y|34,46,34|brass|0,276,0|70,0 100,20 100,80 80,100 top
 Bulb|Light|Turns electricity into light.|turned y|60,96,60|glass|0,336,0|42,0 46,20 80,45 100,68 80,90 30,100
-Shade ring|Shade|Carries the shade on the holder.|torus y|60,3,60|steel|0,300,0
+Shade ring|Shade|Carries the shade on the holder.|torus y|42,4,42|steel|0,297,0
+Shade arms|Shade|Join the shade to its ring.|bent x|228,3,3|steel|0,299,0|0,50,50 100,50,50 sharp t90
 Shade|Shade|Spreads the light and keeps it out of your eyes.|turned y|250,170,250|fabric cream|0,350,0|100,0 62,100 both sharp
 Switch|Electrical|Joins or breaks the circuit.|box z|14,8,12|plastic black|0,276,20
 Cable|Electrical|Brings electricity from the wall.|bent x|180,8,120|rubber black|-150,5,-60|100,50,100 70,20,60 40,20,70 0,50,0 t5
@@ -194,8 +195,9 @@ Pole|Pole|Raises the light above the reader and hides the wire.|cylinder y|22,13
 Bulb holder|Light|Holds the bulb.|cylinder y|40,60,40|brass|0,1410,0
 Bulb|Light|Turns electricity into light.|turned y|64,100,64|glass|0,1480,0|42,0 46,20 80,45 100,68 80,90 30,100
 Shade|Shade|Spreads the light downwards and upwards.|turned y|400,260,400|fabric cream|0,1480,0|100,0 70,100 both sharp
-Shade arms|Shade|Carry the shade.|bent x|330,4,4|steel|0,1420,0|0,50,50 50,50,50 100,50,50 sharp t90
+Shade arms|Shade|Carry the shade.|bent x|330,4,4|steel|0,1420,0|0,50,50 100,50,50 sharp t90
 Foot switch|Electrical|Turns the lamp on with a foot.|lofted x|70,20,36|plastic black|200,10,120|0,60,60 50,100,100 100,60,60 r80
+Cable|Electrical|Brings electricity from the wall.|bent x|340,8,200|rubber black|170,6,100|0,50,0 30,50,45 59,50,60 100,50,100 t6
 
 # Candle | wax candle
 = Wax that melts, rises in the wick and burns as a gas.
@@ -783,7 +785,7 @@ Lock|Front|Only the postal worker has the key.|turned z|40,40,16|brass|100,640,2
 = A valve on the water main with outlets for fire hoses.
 Barrel|Body|Water rises in it when the valve is opened.|turned y|210,480,210|painted-metal red|0,300,0|100,0 100,4 84,6 82,90 100,93 100,100
 Base flange|Body|Bolted to the pipe in the ground.|turned y|320,60,320|painted-metal red|0,30,0|100,0 100,60 72,70 70,100
-Flange bolts|Body|Hold it to the pipe.|bolt y|28,40,28|steel|0,76,0 y130*8
+Flange bolts|Body|Hold it to the pipe.|bolt y|28,40,28|steel|0,50,0 y130*8
 Bonnet|Top|Covers the valve rod.|turned y|230,150,230|painted-metal red|0,612,0|100,0 100,14 90,40 60,76 30,100
 Operating nut|Top|Turned with a big wrench to open the water.|bolt y|56,70,56|brass|0,715,0
 Side outlets|Outlets|Fit the fire hoses.|cylinder x|350,110,110|painted-metal red|0,420,0
@@ -815,7 +817,7 @@ Legs|Tower|Carry the heavy tank.|cylinder y|420,16800,420|steel|0,8400,0 y3500*6
 Lower ring|Tower|Ties the legs together.|torus y|7400,260,7400|steel|0,5500,0
 Upper ring|Tower|Ties the legs together.|torus y|7400,260,7400|steel|0,11000,0
 Riser pipe|Pipes|Water goes up and comes down in it.|cylinder y|900,15500,900|painted-metal blue|0,7750,0
-Walkway|Tank|For checking the tank.|turned y|10000,160,10000|steel|0,17700,0|100,0 100,100 98,50 both
+Walkway|Tank|For checking the tank.|tube y|10000,160,10000|steel|0,17700,0
 Railing|Tank|Keeps people from falling.|torus y|10000,120,10000|steel|0,18800,0;0,18300,0
 Footings|Tower|Spread the load over the ground.|turned y|1300,600,1300|concrete|0,300,0 y3500*6|100,0 100,40 60,60 56,100
 Vent|Tank|Lets air in as the water leaves.|turned y|900,700,900|painted-metal blue|0,20900,0|60,0 60,40 100,50 20,100

@@ -22,6 +22,9 @@ const MADE = {
   rubber: { grain: 0.5, wear: 0.4 }, wood: { wear: 0.6 }, leather: { wear: 0.6 },
 };
 
+// A plain colour in somebody else's file: FORM cannot know the material, so it only gets worn edges and a very fine grain.
+const GUESSED = { metal: { wear: 0.4 }, plain: { grain: 0.12, wear: 0.25 } };
+
 /** What a material needs. Pure, so it can be tested. */
 export function surfaceKind(material, living = false) {
   if (!material?.isMeshStandardMaterial || material.isMeshBasicMaterial) return null;
@@ -39,8 +42,8 @@ const RECIPES = {
   detailed: { shine: 1, uneven: 0.18, bump: 0, size: 1, tone: 0.05 },
   living: { shine: 0.62, uneven: 0.5, bump: 0.16, size: 16, tone: 0.2, deep: 0.88 },
   pictured: { shine: 0.95, uneven: 0.4, bump: 0.03, size: 30, tone: 0.06 },
-  metal: { shine: 0.85, uneven: 0.45, bump: 0.025, size: 34, tone: 0.06 },
-  plain: { shine: 0.8, uneven: 0.35, bump: 0.02, size: 40, tone: 0.07 },
+  metal: { shine: 0.85, uneven: 0.35, bump: 0, size: 1, tone: 0.05 },
+  plain: { shine: 0.8, uneven: 0.3, bump: 0, size: 1, tone: 0.06 },
   made: { shine: 1, uneven: 0.3, bump: 0, size: 1, tone: 0.04 },
   glass: { shine: 1, uneven: 0, bump: 0, size: 1, tone: 0 },
 };
@@ -75,7 +78,7 @@ const FINE = (tile, { lines = 0, marks = 0, ripple = 0, grain = 0, wear = 0, bar
             float mark = (smoothstep(.83, .9, grain(vec3(a.x * 2.1, a.y * 120., 11.))) + smoothstep(.85, .92, grain(vec3(b.x * 2.7, b.y * 140., 17.)))) * smoothstep(.45, .7, patchy) * (1. - smoothstep(.004, .02, step1));
             roughnessFactor += mark * ${number(marks * 0.3)}; diffuseColor.rgb *= 1. + mark * ${number(marks * 0.2)};` : ''}
             ${ripple ? `h += grain(vSurfaceAt * 11.) * ${number(ripple * 0.012)};` : ''}
-            ${grain ? `float near = 1. - smoothstep(.25, .9, length(fwidth(vSurfaceAt * 62.))); h += grain(vSurfaceAt * 62.) * ${number(grain * 0.006)} * near;` : ''}
+            ${grain ? `float near = 1. - smoothstep(.25, .9, length(fwidth(vSurfaceAt * 105.))); h += grain(vSurfaceAt * 105.) * ${number(grain * 0.0022)} * near;` : ''}
             ${weave ? `vec2 cell = on * 17., in1 = fract(cell); float over = mod(floor(cell.x) + floor(cell.y), 4.) < 2. ? 1. : 0., cloth = 1. - smoothstep(.12, .5, step1 * 17.);
             float thread = over > .5 ? in1.y : in1.x, strand = abs(sin((over > .5 ? in1.x : in1.y) * 18.85));
             diffuseColor.rgb *= mix(1., (over > .5 ? 3.4 : .6) * (.75 + .25 * strand), cloth); roughnessFactor *= mix(1., over > .5 ? .8 : 1.25, cloth); h += sin(thread * 3.1416) * .0022 * cloth;` : ''}
@@ -112,7 +115,7 @@ export class Surfaces {
     const kind = surfaceKind(material, this.living);
     if (!kind) return;
     const { shine, uneven, bump, size, tone, deep = 1 } = RECIPES[kind], before = material.onBeforeCompile, key = material.customProgramCacheKey();
-    const made = !this.living && kind !== 'glass' && !material.transparent && MADE[material.userData.surface];
+    const made = !this.living && kind !== 'glass' && !material.transparent && (MADE[material.userData.surface] || GUESSED[kind]);
     material.onBeforeCompile = (shader, renderer) => {
       before.call(material, shader, renderer);
       shader.uniforms.finely = FINELY;

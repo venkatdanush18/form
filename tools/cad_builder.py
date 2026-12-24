@@ -804,10 +804,14 @@ def painted(surface, material: PBRMaterial, tile: float):
     """Smooth shading, and a box projection in real metres, so every part shows its texture at one consistent scale.
     The texture runs along the part, as wood grain and the lines on brushed metal do."""
     mesh = trimesh.graph.smooth_shade(surface, angle=math.radians(32))
-    dominant = np.abs(mesh.vertex_normals).argmax(axis=1)
+    # Each face looks straight at one side of the box. A corner between two sides needs one copy for each, or the texture smears there.
+    facing = np.repeat(np.abs(mesh.face_normals).argmax(axis=1), 3)
+    keys, corners = np.unique(mesh.faces.reshape(-1) * 3 + facing, return_inverse=True)
+    points, normals = mesh.vertices[keys // 3], mesh.vertex_normals[keys // 3]
     order = np.argsort(-mesh.extents, kind="stable")
-    pairs = np.array([[axis for axis in order if axis != facing] for facing in range(3)])[dominant]
-    mesh.visual = trimesh.visual.TextureVisuals(uv=np.take_along_axis(mesh.vertices, pairs, axis=1) / tile, material=material)
+    pairs = np.array([[axis for axis in order if axis != side] for side in range(3)])[keys % 3]
+    mesh = trimesh.Trimesh(points, corners.reshape(-1, 3), vertex_normals=normals, process=False)
+    mesh.visual = trimesh.visual.TextureVisuals(uv=np.take_along_axis(points, pairs, axis=1) / tile, material=material)
     return mesh
 
 
