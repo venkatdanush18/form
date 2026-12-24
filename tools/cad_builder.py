@@ -34,7 +34,7 @@ FALLBACK = {  # base colour, metallic, roughness, texture tile in metres
     "plastic": ((62, 72, 80), 0.0, 0.42, 0.15), "rubber": ((26, 27, 29), 0.0, 0.85, 0.15), "glass": ((170, 210, 220), 0.0, 0.08, 1.0),
     "wood": ((150, 104, 66), 0.0, 0.65, 0.6), "concrete": ((150, 150, 146), 0.0, 0.9, 1.5), "stone": ((130, 124, 116), 0.0, 0.9, 1.5),
     "fabric": ((92, 100, 112), 0.0, 0.95, 0.2), "leather": ((104, 68, 46), 0.0, 0.7, 0.3), "ceramic": ((236, 236, 230), 0.0, 0.16, 0.4),
-    "titanium": ((172, 167, 160), 1.0, 0.36, 0.25), "chrome": ((232, 234, 238), 1.0, 0.07, 0.25), "black-chrome": ((44, 46, 51), 1.0, 0.1, 0.25),
+    "titanium": ((146, 139, 130), 1.0, 0.42, 0.25), "chrome": ((232, 234, 238), 1.0, 0.07, 0.25), "black-chrome": ((44, 46, 51), 1.0, 0.1, 0.25),
     "gunmetal": ((98, 104, 113), 1.0, 0.34, 0.25), "anodized": ((52, 104, 176), 1.0, 0.36, 0.25), "carbon-fiber": ((26, 27, 30), 0.0, 0.32, 0.1),
     "composite": ((206, 209, 211), 0.0, 0.5, 0.2), "marble": ((232, 230, 225), 0.0, 0.2, 0.5), "frosted-glass": ((208, 226, 232), 0.0, 0.62, 1.0),
     "crystal": ((128, 194, 255), 0.0, 0.07, 0.3), "energy": ((58, 158, 255), 0.0, 0.5, 0.3),
@@ -814,8 +814,8 @@ def painted(surface, material: PBRMaterial, tile: float):
 def textured_mesh(shape, part: dict, textures: Path, cache: dict):
     size = max(part["size"])
     thin = part["shape"] in {"cage", "lattice", "cable", "torus", "bikeframe", "handlebar"}
-    smooth = part["shape"] in {"sphere", "coil"} or (part.get("drawing") or {}).get("make") == "turned"
-    vertices, faces = shape.tessellate(max(size * (0.006 if thin else 0.0015), 0.01), 0.5 if thin else 0.15 if smooth else 0.22)
+    smooth = part["shape"] == "sphere" or (part.get("drawing") or {}).get("make") == "turned"
+    vertices, faces = shape.tessellate(max(size * (0.006 if thin else 0.0015), 0.01), 0.5 if thin else 0.4 if part["shape"] == "coil" else 0.15 if smooth else 0.22)
     points = np.array([[p.X, p.Y, p.Z] for p in vertices])
     # Faces are meshed one by one, so weld their shared edges before checking the surface. The small shift keeps
     # round numbers, where most edges lie, away from the border between two rounding steps.

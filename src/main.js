@@ -5747,6 +5747,7 @@ look = installLook({
   controls, studying: () => !$('#howPanel').classList.contains('hidden') || !$('#gestureHud').classList.contains('hidden') || xrayEnabled,
   centred: () => pepperGhostEnabled || clipRecorder?.state === 'recording',
   light: (place, lit = 1) => { realisticView.setPlace(place); realisticView.setLit(lit); },
+  chooseLight: (light) => realisticView.setChosen(light),
 });
 installFilm({
   button: $('#explainerVideoButton'), scene, renderer, modelRoot, components, geometryById, info: () => projectInfo,

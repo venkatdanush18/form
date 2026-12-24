@@ -12,6 +12,7 @@ export function createRealisticView(scene, renderer) {
   let loading = null;
   let active = false;
   let lit = 1; // lower while the lights of the room are down
+  let chosen = null; // the light a person chose (src/look/light.js), or null for the light of the place
   let place = null; // a photographed place around the object lights it instead of the studio
 
   const lights = new THREE.Group();
@@ -56,21 +57,27 @@ export function createRealisticView(scene, renderer) {
   }
 
   function apply() {
-    key.intensity = (place ? place.about.sun[1] : strength.key) * level * (0.42 + 0.58 * lit);
-    key.color.setHex(place ? place.about.sun[0] : 0xffe6c4);
-    rim.intensity = strength.rim * level * (0.8 + 0.2 * lit);
-    fill.intensity = strength.fill * level * lit;
+    const own = chosen?.key ? chosen : null;
+    key.intensity = (own ? own.key[1] : place ? place.about.sun[1] : strength.key) * level * (0.42 + 0.58 * lit);
+    key.color.setHex(own ? own.key[0] : place ? place.about.sun[0] : 0xffe6c4);
+    key.position.fromArray(own ? own.key[2] : [-5.6, 5.6, 4.4]);
+    rim.intensity = (own ? own.rim[1] : strength.rim) * level * (0.8 + 0.2 * lit);
+    rim.color.setHex(own ? own.rim[0] : 0xb9d4ff);
+    rim.position.fromArray(own ? own.rim[2] : [3.2, 2.6, -6.5]);
+    fill.intensity = (own ? own.fill : strength.fill) * level * lit;
     for (const light of tinted) light.visible = !active;
     lights.visible = active;
-    const around = place?.around || studio;
+    const around = (own?.studio && studio) || place?.around || studio;
     scene.environment = active && around ? around : plainEnvironment;
-    scene.environmentIntensity = active && around ? (place ? place.about.light : 0.62) * level * (0.1 + 0.9 * lit) : plainIntensity;
+    scene.environmentIntensity = active && around ? (own ? own.around : place ? place.about.light : 0.62) * level * (0.1 + 0.9 * lit) : plainIntensity;
     renderer.toneMapping = active ? THREE.NeutralToneMapping : plainTone;
   }
 
   return {
     /** The place that lights the object, or null for the studio. */
     setPlace(next) { if (next !== place) { place = next; apply(); } },
+    /** The light a person chose. */
+    setChosen(next) { if (next !== chosen) { chosen = next; apply(); } },
     /** How much of the room's light is on, from 0 to 1. */
     setLit(next) { if (next !== lit) { lit = next; apply(); } },
     set(enabled) {

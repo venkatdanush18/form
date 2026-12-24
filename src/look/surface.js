@@ -1,6 +1,7 @@
 // Real things are never perfectly even. This adds small changes in shine, colour and surface to any material while it
 // is drawn. The model's own files and exports stay as they were. Materials with their own detail maps get less of it.
 const NOISE = `
+uniform float finely;
 varying vec3 vSurfaceAt; varying vec2 vAlongAt;
 float grainHash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float grain(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
@@ -56,13 +57,15 @@ const INSIDE = `#ifdef ENVMAP_TYPE_CUBE_UV
 #endif`;
 // Something that gives light is brightest where one looks straight into it, and never quite even.
 const ENERGY = `{ float face = abs(dot(normalize(vViewPosition), normal)), stream = grain(vSurfaceAt * 4.) * .6 + grain(vSurfaceAt * 13.) * .4;
-            totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(dot(totalEmissiveRadiance, vec3(.4))) + totalEmissiveRadiance, face * face * .5) * (.55 + .9 * stream); }`;
+            totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(dot(totalEmissiveRadiance, vec3(.4))) + totalEmissiveRadiance, face * face * .24) * (.3 + .65 * stream); }`;
 // Glass itself is clear, but its reflections are not: they are as bright as on any other shiny thing.
 const CLEAR = (base) => `#include <opaque_fragment>
           { vec3 shine = max(outgoingLight - totalDiffuse, 0.) * min(1., diffuseColor.a / ${number(base)}); float body = diffuseColor.a, all = min(1., body + max(shine.r, max(shine.g, shine.b)));
             gl_FragColor = vec4((totalDiffuse * body + shine) / max(all, .001), all); }`;
+/** The fine surface costs the most, so a slow computer leaves it out (see Views.render). One number for all materials. */
+export const FINELY = { value: 1 };
 const FINE = (tile, { lines = 0, marks = 0, ripple = 0, grain = 0, wear = 0, bare = 0, weave = 0, veins = 0 }) => `#include <normal_fragment_maps>
-          { vec2 on = vAlongAt * ${number(tile)}; float step1 = max(length(fwidth(on)), 1e-5), h = 0.;
+          if (finely > .5) { vec2 on = vAlongAt * ${number(tile)}; float step1 = max(length(fwidth(on)), 1e-5), h = 0.;
             vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition), nx = dFdx(normal), ny = dFdy(normal);
             float patchy = grain(vSurfaceAt * 2.3), size = max(dot(sx, sx) + dot(sy, sy), 1e-9);
             float bend = -(dot(nx, sx) + dot(ny, sy)) / size; // above zero on an outside edge, below zero in a corner
@@ -73,9 +76,9 @@ const FINE = (tile, { lines = 0, marks = 0, ripple = 0, grain = 0, wear = 0, bar
             roughnessFactor += mark * ${number(marks * 0.3)}; diffuseColor.rgb *= 1. + mark * ${number(marks * 0.2)};` : ''}
             ${ripple ? `h += grain(vSurfaceAt * 11.) * ${number(ripple * 0.012)};` : ''}
             ${grain ? `float near = 1. - smoothstep(.25, .9, length(fwidth(vSurfaceAt * 62.))); h += grain(vSurfaceAt * 62.) * ${number(grain * 0.006)} * near;` : ''}
-            ${weave ? `vec2 cell = on * 26., in1 = fract(cell); float over = mod(floor(cell.x) + floor(cell.y), 4.) < 2. ? 1. : 0., cloth = 1. - smoothstep(.12, .5, step1 * 26.);
+            ${weave ? `vec2 cell = on * 17., in1 = fract(cell); float over = mod(floor(cell.x) + floor(cell.y), 4.) < 2. ? 1. : 0., cloth = 1. - smoothstep(.12, .5, step1 * 17.);
             float thread = over > .5 ? in1.y : in1.x, strand = abs(sin((over > .5 ? in1.x : in1.y) * 18.85));
-            diffuseColor.rgb *= mix(1., (over > .5 ? 1.7 : .7) * (.75 + .25 * strand), cloth); roughnessFactor *= mix(1., over > .5 ? .8 : 1.25, cloth); h += sin(thread * 3.1416) * .0022 * cloth;` : ''}
+            diffuseColor.rgb *= mix(1., (over > .5 ? 3.4 : .6) * (.75 + .25 * strand), cloth); roughnessFactor *= mix(1., over > .5 ? .8 : 1.25, cloth); h += sin(thread * 3.1416) * .0022 * cloth;` : ''}
             ${veins ? `vec3 m = vSurfaceAt * 1.4; m += vec3(grain(m * 1.7), grain(m * 1.9 + 5.), grain(m * 2.3 + 9.)) * 1.6;
             float vein = pow(1. - abs(sin(m.x * 1.7 + m.y * 1.1 + grain(m * 3.) * 2.)), 9.) * .75 + pow(1. - abs(sin(m.y * 3.1 - m.z * 2.3 + grain(m * 5.) * 2.)), 14.) * .35;
             diffuseColor.rgb = mix(diffuseColor.rgb * (.94 + .1 * grain(m)), diffuseColor.rgb * vec3(.30, .31, .34), clamp(vein, 0., 1.) * smoothstep(.2, .7, patchy));` : ''}
@@ -112,6 +115,7 @@ export class Surfaces {
     const made = !this.living && kind !== 'glass' && !material.transparent && MADE[material.userData.surface];
     material.onBeforeCompile = (shader, renderer) => {
       before.call(material, shader, renderer);
+      shader.uniforms.finely = FINELY;
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSurfaceAt; varying vec2 vAlongAt;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurfaceAt = position * length(modelMatrix[0].xyz); vAlongAt = uv * length(modelMatrix[0].xyz);');
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>${NOISE}`)

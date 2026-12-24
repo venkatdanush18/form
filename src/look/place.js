@@ -12,7 +12,7 @@ export const PLACES = {
 };
 
 const SHOW = `
-varying vec2 at; uniform sampler2D picture; uniform int many; uniform mat4 back, turned; uniform vec3 eye, centre, tint; uniform vec3 air; uniform float lit, size, night, rimmed, lift, high, reach, turn, blue, soft, wide, ready, bright, film;
+varying vec2 at; uniform sampler2D picture; uniform int many; uniform mat4 back, turned; uniform vec3 eye, centre, tint; uniform vec3 air; uniform float lit, size, night, rimmed, lift, high, reach, turn, blue, soft, wide, ready, bright, film; uniform vec4 sheet;
 vec3 look(vec3 d, float blur) {
   float a = atan(d.z, d.x) / 6.2831853 + .5 + turn; vec2 uv = vec2(a, asin(clamp(d.y, -1., 1.)) / 3.14159265 + .5);
   return textureLod(picture, uv, blur).rgb;
@@ -53,6 +53,12 @@ void main() {
     on *= mix(.75 + .25 * step(.5, fract(lit * 23. + floor(away) * .37)), 1., on * on);
     colour *= mix(vec3(.045, .06, .095) + vec3(.46, .45, .43) * pool * (.35 + lit), vec3(1.), on);
   }
+  if (sheet.a > 0.) { // a plain backdrop that curves up from the floor, with a soft pool of light under the object
+    float away = length(hit.xz) / size, up = smoothstep(-.35, .5, way.y), pool = exp(-away * away * .28);
+    vec3 plain = sheet.rgb * mix(.62 + .75 * pool, .55 + .55 * exp(-dot(at - vec2(.5, .62), at - vec2(.5, .62)) * 5.), up);
+    plain += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) * .008 * (.05 + plain);
+    colour = plain * (.12 + .88 * lit);
+  }
   colour = pow(clamp(colour, 0., 1.), vec3(1. / 2.2));
   gl_FragColor = vec4(mix(vec3(.04, .16, .42), colour, ready), 1.);
 }`;
@@ -73,7 +79,7 @@ export class Place {
     this.scene = new THREE.Scene();
     this.flat = new THREE.Camera();
     const uniform = (value) => ({ value });
-    this.uniforms = { picture: uniform(null), back: uniform(new THREE.Matrix4()), turned: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), centre: uniform(new THREE.Vector3()), tint: uniform(new THREE.Vector3()), high: uniform(1), reach: uniform(10), turn: uniform(0), blue: uniform(0), soft: uniform(1), wide: uniform(4096), ready: uniform(0), bright: uniform(1), film: uniform(0), many: uniform(20), air: uniform(new THREE.Vector3()), lit: uniform(1), size: uniform(1), night: uniform(0), rimmed: uniform(0), lift: uniform(0) };
+    this.uniforms = { picture: uniform(null), back: uniform(new THREE.Matrix4()), turned: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), centre: uniform(new THREE.Vector3()), tint: uniform(new THREE.Vector3()), high: uniform(1), reach: uniform(10), turn: uniform(0), blue: uniform(0), soft: uniform(1), wide: uniform(4096), ready: uniform(0), bright: uniform(1), film: uniform(0), many: uniform(20), air: uniform(new THREE.Vector3()), lit: uniform(1), size: uniform(1), night: uniform(0), rimmed: uniform(0), lift: uniform(0), sheet: uniform(new THREE.Vector4()) };
     const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: SHOW, depthTest: false }));
     sheet.frustumCulled = false;
     this.scene.add(sheet);
@@ -112,9 +118,11 @@ export class Place {
     this.around = Object.assign(new THREE.CanvasTexture(small), { mapping: THREE.EquirectangularReflectionMapping, colorSpace: THREE.SRGBColorSpace });
   }
 
-  /** 'light' is the place by day, 'dark' is the place at night. */
-  setMode(mode) {
-    this.about = { ...this.base, ...this.base[mode] };
+  /** 'light' is the place by day, 'dark' is the place at night. chosen is the light from light.js. */
+  setMode(mode, chosen = this.chosen) {
+    this.chosen = chosen;
+    this.about = { ...this.base, ...this.base[mode], ...chosen?.room };
+    this.uniforms.sheet.value.set(...(chosen?.sheet || [0, 0, 0]), chosen?.sheet ? 1 : 0);
     this.seen = '';
     if (this.image) this.lightFrom(this.image);
   }

@@ -79,30 +79,29 @@ def _fluted(shape, part: dict):
 
 def _sliced(shape, part: dict, axis: int, places: list[float], wide: float, deep: float, shrunk, keep=None):
     """Grooves of an even depth that follow the surface, whatever its shape."""
-    skin = shape - shrunk(shape, 1 - 2 * deep)
-    slabs = []
+    core, slabs = shrunk(shape, 1 - 2 * deep), []
     for place in places:
         size, middle = [value * 1.2 for value in part["size"]], [0.0, 0.0, 0.0]
         size[axis], middle[axis] = wide, place
         if keep:
             for index, (at, room) in keep.items():
                 size[index], middle[index] = room, at
-        slabs.append(Pos(*middle) * Box(*size))
-    return shape - [skin & slab for slab in slabs]
+        slabs.append(Pos(*middle) * Box(*size) - core)
+    return shape - slabs
 
 
 def _ribbed(shape, part: dict, shrunk):
     """Rings on a soft grip, so it does not slip."""
     axis = int(np.argmax(part["size"]))
     length = part["size"][axis]
-    return _sliced(shape, part, axis, [length * (index / 8 - 0.5) * 0.72 for index in range(9)], length * 0.014, 0.03, shrunk)
+    return _sliced(shape, part, axis, [length * (index / 5 - 0.5) * 0.68 for index in range(6)], length * 0.014, 0.03, shrunk)
 
 
 def _slotted(shape, part: dict, shrunk):
     """A row of air slots low on each side of a case that gets warm."""
     wide = 0 if part["size"][0] <= part["size"][2] else 2
     room, tall = part["size"][2 - wide], part["size"][1]
-    return _sliced(shape, part, 1, [-tall * 0.3 + tall * 0.05 * index for index in range(6)], tall * 0.018, 0.035, shrunk, {2 - wide: (0.0, room * 0.5)})
+    return _sliced(shape, part, 1, [-tall * 0.3 + tall * 0.055 * index for index in range(5)], tall * 0.018, 0.035, shrunk, {2 - wide: (0.0, room * 0.5)})
 
 
 def _screwed(shape, part: dict):
