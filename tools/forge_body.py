@@ -140,12 +140,12 @@ BODIES = {
     "drum": (900, [(0, .2, .2, 0, 2), (.03, .225, .225, 0, 2), (.97, .225, .225, 0, 2), (1, .2, .2, 0, 2)], False, True, (10, 5)),
     "saucer": (260, [(0, .13, .13, 0, 2), (.16, .27, .27, 0, 2), (.42, .5, .5, 0, 2), (.52, .5, .5, 0, 2), (.72, .33, .33, 0, 2), (1, .15, .15, 0, 2)], True, False, (16, 4)),
     "ball": (800, [(0, .02, .02, 0, 2), (.05, .174, .174, 0, 2), (.15, .286, .286, 0, 2), (.3, .367, .367, 0, 2), (.5, .4, .4, 0, 2), (.7, .367, .367, 0, 2), (.85, .286, .286, 0, 2), (.95, .174, .174, 0, 2), (1, .02, .02, 0, 2)], True, False, (10, 6)),
-    "box": (760, [(0, .4, .3, 0, 12), (.015, .41, .31, 0, 12), (.985, .41, .31, 0, 12), (1, .4, .3, 0, 12)], True, True, (4, 3)),
+    "box": (760, [(0, .4, .3, 0, 26), (.015, .41, .31, 0, 26), (.985, .41, .31, 0, 26), (1, .4, .3, 0, 26)], True, True, (4, 3)),
     "cylinder": (900, [(0, .25, .25, 0, 2), (.02, .27, .27, 0, 2), (.98, .27, .27, 0, 2), (1, .25, .25, 0, 2)], True, True, (8, 4)),
     "tank": (900, [(0, .1, .1, 0, 2), (.06, .22, .22, 0, 2), (.16, .27, .27, 0, 2), (.84, .27, .27, 0, 2), (.94, .22, .22, 0, 2), (1, .1, .1, 0, 2)], True, False, (8, 6)),
     "tower": (1000, [(0, .2, .2, 0, 7), (.3, .165, .165, 0, 7), (.7, .13, .13, 0, 6), (1, .11, .11, 0, 6)], True, False, (4, 12)),
     "round tower": (1000, [(0, .19, .19, 0, 2), (.25, .15, .15, 0, 2), (.7, .125, .125, 0, 2), (1, .13, .13, 0, 2)], True, False, (10, 10)),
-    "house": (560, [(0, .5, .38, 0, 14), (1, .5, .38, 0, 14)], True, True, (4, 2)),
+    "house": (560, [(0, .5, .38, 0, 40), (1, .5, .38, 0, 40)], True, True, (4, 2)),
     "rocket": (1000, [(0, .085, .085, 0, 2), (.05, .092, .092, 0, 2), (.62, .092, .092, 0, 2), (.8, .074, .074, 0, 2), (.93, .036, .036, 0, 2), (1, .006, .006, 0, 2)], True, False, (8, 9)),
     "torso": (400, [(0, .1, .072, 0, 3), (.14, .108, .076, 0, 3), (.36, .094, .07, 0, 3), (.68, .162, .104, .006, 3.2), (.9, .168, .096, 0, 3.2), (1, .105, .066, 0, 3)], True, False, (8, 4)),
     "slab": (70, [(0, .49, .29, 0, 9), (.2, .5, .3, 0, 9), (.8, .5, .3, 0, 9), (1, .49, .29, 0, 9)], True, True, (4, 1)),
@@ -163,7 +163,7 @@ class Whole:
         length, stations, up, straight, self.grid = BODIES[kind]
         stretch = self.given.get("stretch", 1.0)
         self.kind = kind
-        self.body = Body(length * stretch, [(v, a * 1000, b * 1000, c * 1000, n) for v, a, b, c, n in stations], up, straight, 0.45 if kind == "ship" else 0)
+        self.body = Body(length * stretch, [(v, a * 1000 * self.given.get("squeeze", 1.0), b * 1000, c * 1000, n) for v, a, b, c, n in stations], up, straight, 0.45 if kind == "ship" else 0)
         self.skin, self.metal, self.trim, self.glow = design.skin, design.metal, design.trim, design.glow
         self.look = self.given.get("look", "industrial")
         self.wide, self.high = (max(self.body.table[:, column]) for column in (1, 2))
@@ -264,10 +264,9 @@ def _span(w: Whole, v: float) -> tuple[float, float, float]:
 
 def wheels(w: Whole, wish: dict) -> None:
     count = wish.get("count") or 4
-    size = wish.get("scale", 1.0)
     length = w.body.length if not w.body.up else w.high * 2
     rows = math.ceil(count / 2)
-    radius = min(length * (0.088 if w.kind == "car" else 0.105 if not w.body.up else 0.16), length * 0.62 / max(rows, 2) / 2 * 0.95 + 20) * size
+    radius = min(length * (0.088 if w.kind == "car" else 0.105 if not w.body.up else 0.16), length * 0.62 / max(rows, 2) / 2 * 0.95 + 20)
     wide = radius * (0.62 if w.look == "smooth" else 0.8)
     for index, (v, side) in enumerate(_pairs(count)):
         half, z, floor = _span(w, v)
@@ -439,7 +438,7 @@ def struts(w: Whole, wish: dict) -> None:
     """Fixed legs with flat feet."""
     count = wish.get("count") or 4
     reach = {"slab": .85}.get(w.kind, .8)
-    drop = (w.wide * 1.35 if w.kind == "slab" else max(w.wide, w.high) * .75) * wish.get("scale", 1)
+    drop = (w.wide * 1.35 if w.kind == "slab" else max(w.wide, w.high) * .75)
     for index in range(count):
         angle = math.radians(360 / count * (index + .5))
         corner = 1 / max(abs(math.cos(angle)), abs(math.sin(angle))) if count == 4 else 1
@@ -465,7 +464,7 @@ def struts(w: Whole, wish: dict) -> None:
 
 def arms(w: Whole, wish: dict) -> None:
     count = wish.get("count") or 2
-    unit = w.body.length if w.kind == "torso" else min(w.body.length if w.body.up else 1e9, max(w.wide, w.high) * 1.5)
+    unit = w.body.length if w.kind == "torso" else min(w.body.length if w.body.up else 1e9, max(w.wide, w.high) * (1.5 if w.body.up else 2.6))
     for index in range(count):
         side = 1 if index % 2 == 0 else -1
         row = index // 2
@@ -539,19 +538,14 @@ def _wing(part: Part, place, span: float, root: float, tip: float, sweep: float,
 
 def wings(w: Whole, wish: dict) -> None:
     count = wish.get("count") or 2
-    long = w.body.length if not w.body.up else w.wide * 2.4
+    long = w.body.length if not w.body.up else max(w.body.length, w.wide * 2) * 1.5
     rows = max(1, count // 2)
     for row in range(rows):
         for side in (1, -1):
             v = .52 - row * .24
-            spot = w.body.points(-8 if side > 0 else 188, v if not w.body.up else .5)
-            frame = np.eye(4)
-            frame[:3, 0], frame[:3, 1], frame[:3, 2] = (0, 0, 1), (0, side, 0), (side, 0, 0)
-            if side < 0:
-                frame[:3, 1] = (0, 1, 0)
-                frame[:3, 0] = (0, 0, 1)
+            spot = w.body.points(-8 if side > 0 else 188, v) if not w.body.up else w.body.points(-52 if side > 0 else 232, .72 - row * .2)
             span, root, tip = long * .48 * (1 - .4 * row), long * .25 * (1 - .4 * row), long * .09
-            pose = at(spot[0] - side * long * .02, spot[1], spot[2])
+            pose = at(spot[0] - side * long * .02, spot[1], spot[2]) @ (turn("z", side * 28) @ turn("x", -70) if w.body.up else np.eye(4))
             wing = w.part(f"{_side(side)} wing" + (f" {row + 1}" if rows > 1 else ""), "Wings", "Its shape makes the air lift it.", w.skin, pose, "wings")
             place = facing((0, 0, 0), (side, 0, 0), (0, 1, 0))  # z out, y up, x to the back or front
             flip = place @ (turn("z", 180) @ np.diag([1, -1, 1, 1]) if place[2, 0] < 0 else np.eye(4))
@@ -648,7 +642,8 @@ def propeller(w: Whole, wish: dict) -> None:
     count = wish.get("count") or 1
     ship = w.kind == "ship"
     size = w.body.length * (.05 if ship else .15) if not w.body.up else w.wide * .7
-    places = [w.body.spot("back" if ship or w.body.up else "front")] if count == 1 else [at((i - (count - 1) / 2) * w.body.length * .36, w.body.points(0, .55)[1], w.body.points(0, .62)[2] + w.body.length * .1) for i in range(count)]
+    behind = ship or w.body.up or wish.get("back")
+    places = [w.body.spot("back" if behind else "front")] if count == 1 else [at((i - (count - 1) / 2) * w.body.length * .36, w.body.points(0, .55)[1], w.body.points(0, .62)[2] + w.body.length * .1) for i in range(count)]
     for index, place in enumerate(places):
         name = w.named(wish, "Propeller", index, count)
         if count > 1:
@@ -918,7 +913,7 @@ def antenna(w: Whole, wish: dict) -> None:
 def dish(w: Whole, wish: dict) -> None:
     along = w.room_on_top(1)
     place = at(*(w.body.spot("top", along)[:3, 3])) if not w.body.up else at(0, w.top, 0)
-    r = max(min(w.wide, w.high) * .8, 60) * wish.get("scale", 1)
+    r = max(min(w.wide, w.high) * .8, 60)
     foot = w.part("Dish mount", "Signals", "Turns the dish to face the signal.", "gunmetal", place, "dish")
     foot.add(kit.cone(r * .34, r * .16, r * .5, r * .02), "gunmetal", at(0, r * .22, 0) @ turn("x", -90)).add(kit.gear(r * .3, 40, r * .06, r * .1), "steel", at(0, r * .46, 0) @ turn("x", 90))
     for s in (1, -1):
@@ -1046,7 +1041,7 @@ def controls(w: Whole, wish: dict) -> None:
         part.add(w.body.patch(u - 30, u + 30, v - .12, v + .1, 6, 10, 3, .05), "gunmetal")
     else:
         part.add(w.body.patch(u - 22, u + 22, v - .1, v + .1, 6, 10, 3, .05), "gunmetal")
-    count = wish.get("count") or 12
+    count = wish["count"] if wish.get("count", 1) > 1 else 12
     colors = ["glow-red", w.glow, "glow-green", "white-paint", "glow-orange"]
     for i in range(count):
         row, column = divmod(i, 6)
@@ -1060,12 +1055,18 @@ def controls(w: Whole, wish: dict) -> None:
 
 def camera(w: Whole, wish: dict) -> None:
     place = w.body.spot("front", .6) if w.body.up else w.body.spot("front")
-    size = min(w.wide, w.high) * (.42 if w.body.up else .34) * wish.get("scale", 1)
+    size = min(w.wide, w.high) * (.42 if w.body.up else .34)
     if not w.body.up:
         size = max(size, w.body.size(.95)[1] * .5)
         place = w.body.spot("front") @ at(0, 0, 0)
-    part = w.part(wish.get("name") or "Lens", "Optics", "Gathers light and makes a sharp picture.", "black-chrome", place, "camera")
-    r = size
+    count = wish.get("count") or 1
+    size *= 1 if count == 1 else 1.3 / count
+    for index in range(count):
+        _lens(w, w.named(wish, "Lens", index, count), place @ at((index - (count - 1) / 2) * size * 2.3, 0, 0), size)
+
+
+def _lens(w: Whole, name: str, place, r: float) -> None:
+    part = w.part(name, "Optics", "Gathers light and makes a sharp picture.", "black-chrome", place, "camera")
     part.add(kit.lathe([(r * .7, -r * .2), (r * 1.05, -r * .2), (r * 1.05, r * .1), (r * .98, r * .14), (r * .98, r * .6), (r, r * .64), (r, r * .8), (r * .9, r * .84), (r * .86, r * .8), (r * .8, r * .5), (r * .7, r * .4)], 80), "black-chrome")
     part.add(kit.hoop(r * 1.0, r * .9, r * .03, 1, 80), w.glow, at(0, 0, r * .66))
     ridge = kit.box(r * .05, r * .06, r * .3, r * .012)
@@ -1075,6 +1076,15 @@ def camera(w: Whole, wish: dict) -> None:
 
 
 def handle(w: Whole, wish: dict) -> None:
+    if (wish.get("count") or 1) > 1:  # one on each side
+        for side, word in ((1, "right"), (-1, "left")):
+            place = w.body.spot(word, .5)
+            r = min(w.wide, w.high) * .07
+            long = (w.body.length if w.body.up else w.high * 2) * .22
+            part = w.part(f"{word} handle".capitalize(), "Handle", "Hold it here.", "rubber", place, "handle")
+            path = kit.curve([(0, -long, -r), (0, -long, r * 3), (0, -long * .8, r * 4.4), (0, long * .8, r * 4.4), (0, long, r * 3), (0, long, -r)], 8)
+            part.add(kit.pipe(path, r * .7, 18), w.metal).add(kit.pipe(path[12:-12], r, 20), "rubber").add(kit.rod(r * 1.7, r * .8, r * .1, 28), "gunmetal", at(0, -long, r * .8), at(0, long, r * .8))
+        return
     part = w.part(wish.get("name") or "Handle", "Handle", "Hold it here.", "rubber", None, "handle")
     if w.body.up:
         r = min(w.wide, w.high) * .07
@@ -1432,11 +1442,27 @@ def hydraulics(w: Whole, wish: dict) -> None:
             part.add(kit.box(r * 1.6, r * 2.6, r * 2.6, r * .2), "gunmetal", facing(end - normal * r * 1.5, normal))
 
 
+def backrest(w: Whole, wish: dict) -> None:
+    high, z = w.wide * 1.35, -w.high * .92
+    part = w.part(wish.get("name") or "Backrest", "Seat", "Supports the back.", w.skin, at(0, w.top - 8, z) @ turn("x", -8), "backrest")
+    for x in (-.88, .88):
+        part.add(kit.box(w.wide * .11, high, w.wide * .1, 8), w.skin, at(x * w.wide, high / 2, 0))
+    part.add(kit.box(w.wide * 1.7, high * .16, w.wide * .08, 8), w.skin, at(0, high * .93, 0), at(0, high * .25, 0))
+    part.add(kit.box(w.wide * .1, high * .56, w.wide * .045, 5), w.skin, [at(x * w.wide, high * .58, 0) for x in (-.6, -.3, 0, .3, .6)])
+
+
+def cushion(w: Whole, wish: dict) -> None:
+    part = w.part(wish.get("name") or "Cushion", "Seat", "Soft, so sitting is comfortable.", "leather", at(0, w.top, 0), "cushion")
+    size = w.wide * .12
+    part.add(kit.loft([(kit.rounded(w.wide * a, w.high * b, w.high * .3, 8), h * size) for a, b, h in ((1.7, 1.62, -.1), (1.78, 1.72, .3), (1.78, 1.72, .65), (1.6, 1.54, .95), (1.2, 1.1, 1.08))], 50), "leather", turn("x", -90))
+
+
 FEATURES = {
     "wheels": wheels, "tracks": tracks, "legs": legs, "arms": arms, "head": head, "wings": wings, "tail": tail, "rotors": rotors, "propeller": propeller, "thrusters": thrusters, "jets": jets,
     "cockpit": cockpit, "windows": windows, "doors": doors, "lights": lights, "vents": vents, "antenna": antenna, "dish": dish, "solar": solar, "pipes": pipes, "tanks": tanks, "chimney": chimney,
     "screen": screen, "controls": controls, "camera": camera, "handle": handle, "dome": dome, "spire": spire, "columns": columns, "roof": roof, "stairs": stairs, "balcony": balcony, "boom": boom,
     "rings": rings, "gears": gears, "core": core, "base": base, "speaker": speaker, "fan": fan, "masts": masts, "deckhouse": deckhouse, "railing": railing, "hydraulics": hydraulics,
+    "backrest": backrest, "cushion": cushion,
 }
 LATER = ["antenna", "chimney", "hydraulics", "spire"]  # these need to know what else is there
 

@@ -227,7 +227,8 @@ def write_glb(design, path: Path, textures: Path, metres: float) -> dict[str, in
             for place in places:
                 whole = part.pose @ place
                 turned = whole[:3, :3]
-                by_material.setdefault(material, []).append((points @ turned.T + whole[:3, 3], normals @ turned.T, faces, points, normals))
+                aim = normals @ np.linalg.inv(turned)  # also right for a part that was stretched
+                by_material.setdefault(material, []).append((points @ turned.T + whole[:3, 3], aim / np.maximum(np.linalg.norm(aim, axis=1, keepdims=True), 1e-9), faces, points, normals))
         primitives, total = [], 0
         for material, items in by_material.items():
             if material not in material_at:

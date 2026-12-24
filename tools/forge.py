@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mesh_kit as kit  # noqa: E402
 from forge_body import on_a_body  # noqa: E402
-from forge_parts import Part, arm_link, bearing_house, bolts, bounds, cylinder_between, limb_hand, motor, write_glb  # noqa: E402
+from forge_parts import LIGHT, Part, arm_link, bearing_house, bolts, bounds, cylinder_between, limb_hand, motor, write_glb  # noqa: E402
 from mesh_kit import at, facing, turn  # noqa: E402
 
 
@@ -245,18 +245,18 @@ def centred(design: Design) -> None:
     given, big = design.given, 1000.0
     rings, core, glass, arms = (design.feature(what) for what in ("rings", "core", "panels", "arms"))
     gears, hydraulics = design.feature("gears"), design.feature("hydraulics")
-    count = int(rings["count"]) if rings else 0
+    count = int(rings.get("count") or 3) if rings else 0
     has_frame = bool(glass or arms or gears or hydraulics or design.feature("frame")) or not count
     sectors = 8
     frame = None
     if has_frame:
-        if arms and int(arms["count"]) not in (2, 4, 8):
-            sectors = int(arms["count"]) * (1 if int(arms["count"]) > 5 else 2)
+        if arms and int(arms.get("count") or 4) not in (2, 4, 8):
+            sectors = int(arms.get("count") or 4) * (1 if int(arms.get("count") or 4) > 5 else 2)
         frame = cage(design, big, sectors, glass, False)
     # The rings, from the outside in. Each one hangs on two bearings in the ring outside it, a quarter turn from that ring's own.
-    edge, heart = big * 0.925, big * (0.26 if count > 3 else 0.32)
+    edge, heart = big * 0.925, big * (0.26 if count > 3 else 0.32) * min(max((core or {}).get("scale", 1.0), 0.5), 1.6)
     pitch = (edge - heart * 1.36) / max(count, 1)
-    thick = min(pitch * 0.42, big * 0.075)
+    thick = min(pitch * 0.42, big * 0.075) * min(max((rings or {}).get("scale", 1.0), 0.5), 1.3)
     holder, inside, pose = frame, big * 0.945, np.eye(4)
     tilts = [26, -36, 40, 44, 34, -22, 40, 26, 34, -30, 30, 20]
     speeds = [0.10, -0.14, 0.17, -0.21, 0.25, -0.30, 0.34, -0.38, 0.42, -0.46, 0.5, -0.54]
@@ -269,7 +269,7 @@ def centred(design: Design) -> None:
         tilted = pose @ (turn("y", tilts[index % 12]) if along else turn("x", tilts[index % 12]))
         label = f"{own_name} {index + 1}"
         about = "outermost" if index == 0 else "innermost" if index == count - 1 else "next one inwards"
-        part = Part(label, "Rings", (rings.get("role") or f"The {about}. It turns on its own axle, at its own speed.") if index in (0, count - 1) else f"Turns on its own axle inside {own_name.lower()} {index}.", rings.get("material") or design.metal, tilted, "rings")
+        part = Part(label, "Rings", (rings.get("role") or f"The {about}. It turns on its own axle, at its own speed.") if index in (0, count - 1) else f"Turns on its own axle inside {own_name.lower()} {index}.", _material_of(rings) or design.metal, tilted, "rings")
         ring(part, outer, thick, wide, STYLES[index % len(STYLES)], part.material, design.trim, design.glow)
         line = (0, 1, 0) if along else (1, 0, 0)
         part.spin(line, speeds[index % 12], made[-1] if made else None)
@@ -309,7 +309,7 @@ def centred(design: Design) -> None:
                 grip.add(kit.rod(size * 0.09, max(spare - start, 1) + thick * 0.3, size * 0.01, 24), "chrome", flip @ at(0, 0, (start + spare) / 2))
                 bearing_house(grip, flip @ at(0, 0, spare - size * 0.02) @ turn("x", 180), size * 0.13, size * 0.1, "gunmetal", design.trim)
     if arms and frame is not None:
-        limbs(design, frame, big, int(arms["count"]), sectors, bool(hydraulics), arms)
+        limbs(design, frame, big, int(arms.get("count") or 4), sectors, bool(hydraulics), arms)
     elif frame is not None:
         pedestal(design, frame, big)
 
@@ -404,6 +404,58 @@ def limbs(design: Design, frame: Part, big: float, count: int, sectors: int, flu
 SCHEMES = {"centred": centred, "body": on_a_body}
 
 
+def _material_of(wish: dict) -> str:
+    material, colour = wish.get("material", ""), {"cyan": "blue"}.get(wish.get("colour", ""), wish.get("colour", ""))
+    if material == "glass":
+        return "tint"
+    if not material:
+        return {"gold": "gold", "silver": "aluminium", "white": "white-paint"}.get(colour) or (f"painted-metal#{colour}" if colour else "")
+    return f"{material}#{colour}" if colour and colour != material and material in {"titanium", "steel", "aluminium", "plastic", "leather", "fabric", "ceramic", "wood"} else material
+
+
+def personal(design: Design) -> None:
+    """The wishes about single features: their own colour or material, and their size. Nothing else in the object changes."""
+    rng = np.random.default_rng(2)
+    main = design.parts[0]
+    ground = surface(main, 1500, rng)
+    for wish in design.given.get("features", []):
+        mine = [part for part in design.parts if part.wish == wish["what"]]
+        if not mine:
+            continue
+        surface_name, glows = _material_of(wish), wish["what"] in {"core", "lights"}
+        for part in mine:
+            if glows and wish.get("colour") in LIGHT:
+                part.pieces = [(piece, name.split("-")[0] + "-" + wish["colour"] if name.startswith(("glow-", "crystal-")) and part.name != "Rear lights" else name, places) for piece, name, places in part.pieces]
+            elif surface_name and not glows:
+                old = {part.material, design.skin} - {"rubber", "tint", "glass"} if part.material not in {"gunmetal", "dark-metal"} else {design.skin, design.metal}
+                part.pieces = [(piece, surface_name if name in old else name, places) for piece, name, places in part.pieces]
+                part.material = surface_name if part.material in old else part.material
+        scale, long = wish.get("scale", 1.0), wish.get("long", 1.0)
+        if abs(scale - 1) < 0.01 and abs(long - 1) < 0.01:
+            continue
+        if design.given["scheme"] == "centred" and wish["what"] in {"rings", "core", "gears", "panels"}:
+            continue  # these fit inside each other, so the plan itself uses the size
+        left = {part.name: part for part in mine}
+        while left:  # what hangs together is changed together, from the place where it is fixed
+            group = [left.pop(next(iter(left)))]
+            for part in group:
+                for name in [name for name, other in left.items() if name in part.joins or part.name in other.joins]:
+                    group.append(left.pop(name))
+            points = np.concatenate([surface(part, 900, rng) for part in group])
+            gap = np.linalg.norm(points[:, None] - ground[None], axis=2).min(1)
+            root = points[gap <= gap.min() + 3].mean(0)
+            change = np.eye(4)
+            way = np.abs(np.ptp(points, axis=0)).argmax()
+            sizes = np.full(3, scale)
+            sizes[way] *= long
+            change[:3, :3] = np.diag(sizes)
+            change = at(*root) @ change @ at(*-root)
+            for part in group:
+                part.pose = change @ part.pose
+                if part.moves and "pivot" in part.moves:
+                    part.moves["pivot"] = (change @ [*part.moves["pivot"], 1])[:3].tolist()
+
+
 def finished(design: Design) -> float:
     """Scale to the asked size and put the object on the ground. Returns millimetres per drawn unit."""
     lows, highs = zip(*(bounds(part) for part in design.parts))
@@ -463,12 +515,16 @@ def fasten(design: Design) -> list[str]:
 
 
 def main() -> int:
+    print(json.dumps({"part": "the design", "done": 0, "total": 3}), flush=True)
     began = time.monotonic()
     given, output, textures = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")), Path(sys.argv[2]), Path(sys.argv[3])
     design = Design(given)
     SCHEMES[given["scheme"]](design)
+    print(json.dumps({"part": f"{len(design.parts)} separate parts", "done": 1, "total": 3}), flush=True)
+    personal(design)
     fixed = fasten(design)
     factor = finished(design)
+    print(json.dumps({"part": "surfaces and materials", "done": 2, "total": 3}), flush=True)
     triangles = write_glb(design, output / "model.glb", textures, factor / 1000)
     report = []
     for part in design.parts:
