@@ -240,14 +240,14 @@ Sculta is pinned to [`sculta-3d` 0.4.7](https://github.com/wrong-nebula/sculta) 
 
 ## Logo and icons
 
-The FORM logo is three metal blades, blue, white and gold, turning into one form. The files are in `brand/`:
+The FORM logo is one glossy metal tube tied in a knot, with its colour flowing from blue through pink to gold. The files are in `brand/`:
 
 - `form-logo.png`: the full picture, used for the larger icons
 - `form-logo-small.png`: a closer, brighter version, used for icons of 64 pixels and below
 - `form-icon-1024.png` and `form-icon.png`: the app icon with rounded corners, large and small
 - `form.icns` for macOS, `form.ico` for Windows, and `favicon.png` and `apple-touch-icon.png` for browsers and phones
 
-Both pictures are 3D renders. To change them, edit `tools/logo/blades.py` and render it with Blender, using the two commands at the top of that file. Afterwards run `node tools/build_icons.mjs` on a Mac with Google Chrome to remake the icons.
+Both pictures are 3D renders. To change them, edit `tools/logo/knot.py` and render it with Blender, using the two commands at the top of that file. Afterwards run `node tools/build_icons.mjs` on a Mac with Google Chrome to remake the icons.
 
 ## License
 
