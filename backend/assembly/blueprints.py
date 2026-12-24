@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 
+from . import templates
 from .research import terms
 
 DESK_FAN = """mm
@@ -234,6 +235,11 @@ def _row(item: dict) -> dict:
 
 
 def find_blueprint(name: str) -> dict | None:
+    """The ready layout for a name: one written by hand, or one of the templates."""
+    return by_hand(name) or templates.find(name)
+
+
+def by_hand(name: str) -> dict | None:
     if not terms(name):
         return None
     for pattern, table, summary in BLUEPRINTS:

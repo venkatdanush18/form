@@ -14,11 +14,9 @@ from pathlib import Path
 from PIL import Image
 
 SIZE = 512
-# Painted metal stays a clean flat colour: the available scans are chipped and rusty.
+# Metals, paint, plastic and glaze are drawn by src/look/surface.js: a photo of them repeats, and most are chipped or scratched.
 MATERIALS = {
-    "steel": "Metal032", "dark-metal": "Metal009", "aluminium": "Metal036",
-    "plastic": "Plastic006", "rubber": "Rubber004", "wood": "Wood051", "concrete": "Concrete034",
-    "stone": "Rock030", "fabric": "Fabric030", "leather": "Leather026", "ceramic": "Porcelain001",
+    "rubber": "Rubber004", "wood": "Wood051", "concrete": "Concrete034", "stone": "Rock030", "fabric": "Fabric030", "leather": "Leather026",
 }
 
 

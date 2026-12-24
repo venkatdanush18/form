@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { lines, spoken } from '../src/look/names.js';
@@ -6,6 +7,7 @@ import { ringLayout } from '../src/look/ring.js';
 import { guideSteps } from '../src/look/guide.js';
 import { Cloth, Shape, unknownShape } from '../src/look/cloth.js';
 import { surfaceKind } from '../src/look/surface.js';
+import { LIGHTS, lightNamed } from '../src/look/light.js';
 
 const vendor = new URL('../vendor/three/three.module.js', import.meta.url).href;
 registerHooks({ resolve: (name, context, next) => (name === 'three' ? { url: vendor, shortCircuit: true } : next(name, context)) });
@@ -50,6 +52,8 @@ test('every kind of material gets a surface, and ready-made detail is mostly lef
   assert.equal(surfaceKind({ ...standard, map: {} }), 'pictured');
   assert.equal(surfaceKind({ ...standard, metalness: 1 }), 'metal');
   assert.equal(surfaceKind(standard), 'plain');
+  assert.equal(surfaceKind({ ...standard, userData: { surface: 'titanium' } }), 'made');
+  assert.equal(surfaceKind({ ...standard, map: {}, userData: { surface: 'wood' } }), 'pictured');
   assert.equal(surfaceKind({ isMeshBasicMaterial: true }), null);
   assert.equal(surfaceKind({ ...standard, userData: { glass: 0.2 } }), 'glass');
 });
@@ -113,4 +117,29 @@ test('the cloth covers any shape, never goes through it, and comes off completel
     for (let i = 1; i <= 114; i += 1) { const t = i / 60; cloth.carry(5.2 * t * t, shape.high * 0.55 * Math.sin(Math.min(1, t / 1.1) * Math.PI), 0); cloth.step(); }
     assert.ok(points.every(([x]) => x > wide / 2), `${name}: some of the cloth is still on it`);
   }
+});
+
+test('every light has all its numbers, and an unknown one is the warehouse', () => {
+  assert.equal(Object.keys(LIGHTS).length, 8);
+  for (const [key, light] of Object.entries(LIGHTS)) {
+    assert.ok(light.name, key);
+    if (key === 'room') continue; // the room gives its own light
+    for (const lamp of [light.key, light.rim]) { assert.equal(lamp.length, 3); assert.equal(lamp[2].length, 3); assert.ok(lamp[1] > 0 && lamp[1] < 10, key); }
+    assert.equal(light.film.length, 5);
+    assert.ok(['light', 'dark'].includes(light.mode) && light.around > 0 && light.fill >= 0 && light.shade >= 0, key);
+    assert.ok(!light.studio === !light.sheet, `${key}: a plain backdrop goes with the reflections of a studio`);
+  }
+  assert.equal(lightNamed('nothing'), LIGHTS.room);
+  assert.equal(lightNamed('toString'), LIGHTS.room);
+});
+
+test('everything FORM ships is in the credits, with a licence that fits', () => {
+  const here = (path) => new URL(`../${path}`, import.meta.url), credits = JSON.parse(readFileSync(here('src/credits.json'), 'utf8'));
+  const fits = ['MIT', 'Apache-2.0', 'MPL-2.0', 'GPL-3.0-or-later', 'ODC-By-1.0', 'CC-BY-4.0', 'CC0-1.0', 'OFL-1.1'], files = credits.flatMap((entry) => entry.files);
+  for (const entry of credits) { assert.ok(fits.includes(entry.licence), entry.name); assert.match(entry.link, /^https:/); assert.ok(entry.credit && entry.use, entry.name); }
+  for (const folder of readdirSync(here('vendor'))) assert.ok(files.some((file) => file.startsWith(`vendor/${folder}`)), folder);
+  for (const picture of readdirSync(here('brand/places')).filter((name) => !name.endsWith('.md'))) assert.ok(files.includes(`brand/places/${picture}`), picture);
+  const textures = [...readFileSync(here('tools/fetch_textures.py'), 'utf8').matchAll(/"([a-z-]+)": "([A-Z][a-z]+\d+)"/g)];
+  assert.equal(textures.length, 6);
+  for (const [, name, asset] of textures) assert.ok(credits.some((entry) => entry.name === asset && entry.files.includes(`textures/${name}`)), name);
 });

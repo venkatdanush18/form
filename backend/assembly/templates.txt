@@ -1,0 +1,1030 @@
+# Teapot | tea pot
+= A pot for brewing tea, with its lid, spout, handle and strainer as separate parts.
+Body|Pot|Holds the hot water while the tea brews.|turned y|170,120,170|ceramic white|0,64,0|48,0 78,12 98,35 100,52 88,76 60,93 42,100 top
+Foot ring|Pot|Keeps the hot base off the table.|turned y|92,10,92|ceramic white|0,5,0|100,0 96,60 90,100 both sharp
+Lid|Lid|Keeps the heat in.|turned y|84,22,84|ceramic white|0,131,0|100,0 98,14 80,45 45,80 16,100
+Lid knob|Lid|Lifts the hot lid.|turned y|22,22,22|ceramic gold|0,151,0|45,0 40,25 90,55 100,75 60,100
+Spout|Pouring|Guides the tea into the cup in a thin stream.|bent z|22,86,82|ceramic white|0,84,108|50,0,0 50,22,42 50,62,62 50,100,100 t26
+Handle|Handling|Keeps the hand away from the hot pot.|bent z|18,92,62|ceramic white|0,76,-104|50,95,100 50,100,40 50,60,0 50,20,30 50,0,100 t20
+Strainer|Brewing|Holds back the leaves.|turned y|64,60,64|steel|0,92,0|70,0 85,10 100,100 top
+
+# Mug | coffee mug, cup, coffee cup, tea cup, teacup
+= A thick-walled cup with one handle.
+Body|Cup|Holds the hot drink.|turned y|84,96,84|ceramic white|0,48,0|86,0 97,5 100,20 100,100 top
+Handle|Handling|Keeps the fingers away from the heat.|bent x|36,66,14|ceramic white|56,50,0|0,100,50 60,98,50 100,60,50 70,12,50 0,0,50 t20
+Coffee|Drink|The drink, which cools from its surface.|turned y|72,6,72|water brown|0,78,0|98,0 100,100 98,99
+
+# Wine glass | goblet, wineglass, champagne glass
+= A stemmed glass. The stem keeps the warm hand away from the wine.
+Bowl|Glass|Holds the wine and gathers its smell.|turned y|84,100,84|glass|0,160,0|10,0 60,10 96,32 100,45 88,75 74,100 top
+Stem|Glass|Keeps the warm hand away from the bowl.|turned y|18,104,18|glass|0,60,0|100,0 45,12 36,50 45,90 80,100
+Foot|Glass|Stops the glass from tipping over.|turned y|76,10,76|glass|0,5,0|100,0 98,20 50,50 20,100
+Wine|Drink|The wine, poured to the widest place.|turned y|74,34,74|water red|0,134,0|15,0 65,28 95,75 100,100
+
+# Bottle | glass bottle, wine bottle
+= A narrow-necked bottle with its stopper and label.
+Bottle|Glass|Holds the liquid and keeps air out.|turned y|76,290,76|glass green|0,145,0|94,0 100,3 100,58 92,65 50,74 38,80 36,96 42,97 42,100 top
+Cork|Closure|Seals the neck but can be pulled out.|turned y|22,45,22|wood|0,276,0|96,0 100,50 98,100 94,99
+Label|Label|Says what is inside.|turned y|77,80,77|fabric cream|0,90,0|100,0 100,100 99,50 both
+Liquid|Contents|Fills the bottle to just below the neck.|turned y|66,170,66|water red|0,92,0|96,0 100,4 100,94 98,100
+
+# Water bottle | plastic bottle, plastic water bottle, drinking bottle
+= A light bottle with a screw cap. The ribs stop its thin wall from folding.
+Bottle|Bottle|Holds the water in a thin plastic wall.|turned y|66,200,66|glass blue|0,100,0|88,0 98,4 100,20 92,27 100,34 92,41 100,48 92,55 100,62 100,72 60,88 36,92 36,100 top
+Cap|Closure|Screws down to seal the neck.|turned y|30,18,30|plastic blue|0,204,0|100,0 100,85 90,100 sharp
+Neck ring|Closure|Stays behind when the seal is broken.|turned y|34,4,34|plastic blue|0,191,0|100,0 100,100 90,99 both
+Water|Contents|The water inside.|turned y|58,130,58|water|0,70,0|94,0 100,4 100,97 98,100
+
+# Thermos | vacuum flask, thermos flask, flask
+= A flask with two walls. The empty gap between them keeps heat from crossing.
+Outer case|Case|Protects the inner bottle.|turned y|84,250,84|painted-metal red|0,125,0|98,0 100,3 100,86 88,94 70,100 top
+Inner bottle|Vacuum bottle|Shiny wall that reflects heat back into the drink.|turned y|68,226,68|steel|0,130,0|60,0 95,8 100,18 100,80 66,94 60,100 top
+Stopper|Closure|Closes the narrow neck, where most heat escapes.|turned y|40,34,40|plastic black|0,250,0|86,0 90,50 100,60 100,100 sharp
+Cup lid|Closure|Covers the stopper and is also the cup.|turned y|76,62,76|steel|0,282,0|100,0 98,70 88,96 70,100 bottom
+Handle|Handling|Lets one hand pour.|bent z|18,130,40|plastic black|0,140,-56|50,100,100 50,96,10 50,6,10 50,0,100 t38
+Base|Case|Rubber foot that stops slipping.|turned y|86,12,86|rubber|0,6,0|96,0 100,40 100,100
+
+# Frying pan | pan, skillet, fry pan
+= A wide shallow pan with a long handle.
+Pan|Pan|Spreads the heat under the food.|turned y|260,46,260|dark-metal|0,27,0|78,0 84,6 94,60 100,100 top
+Base plate|Pan|Thick disc that evens out the heat.|turned y|200,5,200|aluminium|0,2.5,0|97,0 100,50 100,100 97,99
+Handle|Handling|Stays cool because it is long and a poor conductor.|bent z|26,44,190|plastic black|0,58,222|50,0,0 50,50,40 50,90,80 50,100,100 t60
+Handle bracket|Handling|Joins the handle to the pan.|lofted z|34,22,30|steel|0,40,132|0,100,100 50,70,80 100,60,70 r60
+Rivets|Handling|Hold the bracket for good.|sphere|7,7,7|steel|9,44,122;-9,44,122
+
+# Cooking pot | saucepan, stockpot, pot, stew pot, casserole
+= A deep pot with two handles and a lid.
+Pot|Pot|Holds the food and heats it from the base and sides.|turned y|240,140,240|steel|0,74,0|92,0 98,4 100,12 100,96 103,100 top
+Base|Pot|Thick layered base that spreads the heat.|turned y|216,8,216|aluminium|0,4,0|96,0 100,40 100,100
+Lid|Lid|Traps the steam, so the food cooks faster.|turned y|246,30,246|steel|0,158,0|100,0 100,14 80,55 40,90 10,100 bottom
+Lid knob|Lid|Lifts the hot lid.|turned y|42,28,42|plastic black|0,186,0|40,0 38,30 95,55 100,80 70,100
+Left handle|Handling|Loop for lifting with both hands.|bent x|44,14,96|steel|-138,116,0|100,50,0 20,50,8 0,50,50 20,50,92 100,50,100 t24
+Right handle|Handling|Loop for lifting with both hands.|bent x|44,14,96|steel|138,116,0|0,50,0 80,50,8 100,50,50 80,50,92 0,50,100 t24
+Steam vent|Lid|Lets a little steam out, so the lid does not rattle.|cylinder y|8,5,8|steel|62,170,0
+
+# Pressure cooker | cooker
+= A sealed pot. Trapped steam raises the pressure, so water boils at a higher temperature.
+Pot|Pot|Thick wall that withstands the pressure.|turned y|220,150,220|aluminium|0,80,0|88,0 97,6 100,20 100,96 104,100 top
+Base|Pot|Spreads the heat of the flame.|turned y|180,8,180|steel|0,4,0|96,0 100,40 100,100
+Lid|Lid|Locks under the rim and holds the steam in.|turned y|226,42,226|aluminium|0,174,0|100,0 100,20 86,40 60,70 30,92 12,100 bottom
+Gasket|Lid|Rubber ring that makes the lid steam-tight.|torus y|218,9,218|rubber|0,152,0
+Vent pipe|Safety|Steam leaves through it under the weight.|turned y|14,26,14|steel|0,204,0|100,0 70,20 60,100
+Pressure weight|Safety|Lifts when the pressure is right and whistles.|turned y|34,40,34|steel|0,226,0|70,0 100,15 100,60 60,70 60,92 40,100
+Safety valve|Safety|Opens by itself if the vent is blocked.|turned y|18,14,18|brass|52,190,28|100,0 100,40 60,50 60,100 sharp
+Pot handle|Handling|Long handle of the pot.|lofted z|32,28,170|plastic black|0,132,192|0,70,80 20,100,100 80,80,85 100,60,60 r60
+Lid handle|Handling|Lines up with the pot handle when the lid is locked.|lofted z|32,24,170|plastic black|0,166,192|0,70,80 20,100,100 80,80,85 100,60,60 r60
+Helper handle|Handling|Second grip for lifting a full cooker.|bent z|90,16,44|plastic black|0,130,-128|0,50,100 8,50,20 50,50,0 92,50,20 100,50,100 t36
+
+# Bowl | soup bowl, mixing bowl, salad bowl
+= A round open bowl on a small foot.
+Bowl|Bowl|Holds the food. The curved wall lets a spoon reach everything.|turned y|170,72,170|ceramic white|0,42,0|34,0 60,14 86,48 100,100 top
+Foot ring|Bowl|Keeps the hot base off the table.|turned y|66,10,66|ceramic white|0,5,0|100,0 95,60 92,100 both sharp
+
+# Spoon | tablespoon, teaspoon
+= A small shallow bowl on a handle.
+Bowl|Spoon|Scoops and holds the liquid.|lofted z|42,10,64|steel|0,8,70|0,30,55 25,85,95 55,100,100 85,66,75 100,20,30 r90 top
+Neck|Spoon|Joins the bowl to the handle.|bent z|7,10,40|steel|0,12,24|50,100,0 50,60,50 50,0,100 t70
+Handle|Spoon|A long lever that is easy to hold.|lofted z|18,4,110|steel|0,16,-46|0,70,100 12,100,100 60,60,100 100,36,100 r80
+
+# Fork | table fork, dinner fork
+= A handle with four pointed tines.
+Head|Fork|Joins the tines.|flat y|26,3,32|steel|0,8,54|0,0 100,0 98,30 84,70 68,100 32,100 16,70 2,30
+Tines|Fork|Pierce and hold the food.|lofted z|3.4,3,48|steel|-11.2,8,92;-3.8,8,92;3.8,8,92;11.2,8,92|0,100,100 75,85,90 100,20,40 r40
+Handle|Fork|A long lever that is easy to hold.|lofted z|18,4,120|steel|0,8,-18|0,70,100 12,100,100 60,55,100 100,40,100 r80
+
+# Kitchen knife | knife, chef knife, chefs knife, butter knife
+= A blade that narrows to a thin edge, held by a riveted handle.
+Blade|Blade|Thin hard steel that is ground to a sharp edge.|flat x|3,46,200|steel|0,27,110|0,0 70,4 90,25 100,60 80,78 45,96 0,100
+Bolster|Handle|Thick collar that balances the knife and guards the fingers.|lofted z|16,36,18|steel|0,32,4|0,100,90 100,40,100 r40
+Tang|Handle|The blade steel runs on inside the handle.|box z|3,18,110|steel|0,34,-58
+Left handle scale|Handle|One half of the grip.|lofted z|9,30,122|wood brown|-6,32,-65|0,80,90 15,100,100 50,90,80 80,100,92 100,70,80 r60
+Right handle scale|Handle|The other half of the grip.|lofted z|9,30,122|wood brown|6,32,-65|0,80,90 15,100,100 50,90,80 80,100,92 100,70,80 r60
+Rivets|Handle|Clamp both halves to the steel.|cylinder x|23,6,6|brass|0,33,-25;0,33,-65;0,33,-105
+
+# Whisk | egg whisk, egg beater
+= Wire loops that beat air into eggs or cream.
+Handle|Handle|Fits the hand and holds the wires.|turned z|26,26,120|steel|0,60,-60|60,0 90,10 80,45 100,80 70,100
+Wide loops|Wires|Drag through the mix and pull in air.|bent z|84,8,170|steel|0,60,82|42,50,0 10,50,45 5,50,75 50,50,100 95,50,75 90,50,45 58,50,0 t30
+Upright loops|Wires|Cross the wide loops, so more wires pass each point.|bent z|8,84,170|steel|0,60,82|50,42,0 50,10,45 50,5,75 50,50,100 50,95,75 50,90,45 50,58,0 t30
+Inner loop|Wires|A smaller loop that works in the middle.|bent z|52,8,150|steel|0,60,72|40,50,0 5,50,55 20,50,85 50,50,100 80,50,85 95,50,55 60,50,0 t30
+Hanging ring|Handle|Hangs the whisk on a hook.|torus x|4,26,26|steel|0,60,-131
+
+# Funnel | kitchen funnel
+= A wide cone that leads into a thin tube.
+Cone|Funnel|Catches the liquid and leads it to the middle.|turned y|120,80,120|plastic blue|0,130,0|18,0 92,88 100,92 100,100 both sharp
+Stem|Funnel|Fits inside the neck of a bottle.|turned y|22,90,22|plastic blue|0,46,0|70,0 80,40 100,100 both
+Handle ring|Handling|Hangs the funnel on a hook.|torus y|30,5,30|plastic blue|74,166,0
+
+# Rolling pin | dough roller
+= A heavy roller that turns on its axle while the handles stay still.
+Roller|Roller|Its weight presses the dough flat.|turned x|250,58,58|wood|0,29,0|90,0 100,3 100,97 90,100
+Left handle|Handles|Stays still in the hand while the roller turns.|turned x|90,30,30|wood red|-176,29,0|50,0 80,10 100,40 70,85 50,100
+Right handle|Handles|Stays still in the hand while the roller turns.|turned x|90,30,30|wood red|176,29,0|50,0 70,15 100,60 80,90 50,100
+Axle|Roller|Steel rod through the roller.|cylinder x|400,9,9|steel|0,29,0
+
+# Mortar and pestle | mortar, pestle, okhli
+= A heavy bowl and a club for crushing spices.
+Mortar|Bowl|Heavy bowl that does not slide while you pound.|turned y|140,110,140|stone grey|0,55,0|62,0 70,8 50,20 60,30 92,60 100,100 top
+Pestle|Pestle|Crushes the spices against the bowl.|turned y|40,170,40|stone grey|18,120,0|70,0 100,10 80,25 50,45 48,75 70,92 50,100
+Spices|Contents|Ground into powder between two hard surfaces.|turned y|70,12,70|organic orange|0,47,0|70,0 100,40 60,80 10,100
+
+# Blender | mixer, mixer grinder, food blender, juicer, mixie
+= A jar with fast blades in its base, driven by a motor below.
+Motor base|Base|Houses the motor and keeps the blender steady.|lofted y|180,150,180|plastic black|0,82,0|0,100,100 20,98,98 70,80,80 100,66,66 r45 shell
+Feet|Base|Rubber feet that take up the shaking.|cylinder y|24,12,24|rubber|66,6,66;-66,6,66;66,6,-66;-66,6,-66
+Motor|Drive|Turns the blades up to 300 times a second.|windings y|84,70,84|copper|0,72,0|n12
+Motor shaft|Drive|Carries the turning force up to the blades.|shaft y|12,120,12|steel|0,110,0
+Coupling|Drive|Lets the jar lift off the motor.|gear y|34,14,34|rubber|0,163,0|n12
+Speed knob|Controls|Chooses how fast the blades turn.|turned z|42,42,20|plastic silver|0,70,96|100,0 100,40 80,55 76,100 sharp
+Jar|Jar|Clear jar that sends the food back down to the blades.|turned y|140,210,140|glass|0,276,0|66,0 70,8 96,90 100,100 top
+Jar collar|Jar|Holds the blades and seals the jar.|turned y|104,30,104|plastic black|0,180,0|100,0 100,60 92,100 both sharp
+Blades|Drive|Cut the food and pull it down in a whirl.|blades y|64,16,64|steel|0,202,0|n4
+Handle|Jar|Grip for pouring.|bent x|52,150,26|plastic black|88,288,0|0,100,50 80,96,50 100,70,50 90,20,50 0,0,50 t60
+Lid|Lid|Stops splashing.|turned y|146,22,146|plastic black|0,388,0|94,0 100,20 100,70 80,100
+Lid cap|Lid|Opens a hole for adding food.|turned y|50,24,50|glass|0,408,0|80,0 80,60 100,65 100,100 sharp
+
+# Coffee maker | coffee machine, drip coffee maker
+= Heats water, lifts it by its own steam bubbles and drips it through ground coffee.
+Back column|Body|Holds the water tank and carries the top.|lofted y|180,300,90|plastic black|0,170,-75|0,100,100 100,100,96 r25 shell sharp
+Base|Body|Carries the hot plate.|lofted y|190,36,250|plastic black|0,18,5|0,100,100 100,96,96 r25 shell sharp
+Top|Body|Holds the filter above the jug.|lofted y|184,60,230|plastic black|0,345,0|0,96,96 60,100,100 100,92,92 r25 shell
+Water tank|Water|Holds the cold water.|box y|150,220,60|glass blue|0,180,-75
+Heating element|Water|Boils the water in its tube and warms the plate.|bent y|120,14,110|copper|0,28,40|0,50,0 5,50,80 50,50,100 95,50,80 100,50,0 t11
+Rising tube|Water|Steam bubbles push the hot water up through it.|bent y|14,300,70|rubber|55,185,-40|50,0,100 50,12,20 50,90,0 50,100,60 t16
+Filter basket|Brewing|Holds the ground coffee.|turned y|110,66,110|plastic|0,282,45|42,0 50,8 96,92 100,100 top sharp
+Hot plate|Brewing|Keeps the jug warm.|turned y|132,6,132|dark-metal|0,39,50|100,0 100,70 94,100 sharp
+Jug|Jug|Catches the coffee.|turned y|136,140,136|glass|0,114,50|78,0 98,14 100,40 80,82 66,92 70,100 top
+Coffee|Jug|Hot water that has taken flavour from the grounds.|turned y|122,60,122|water brown|0,78,50|82,0 98,30 100,100
+Jug handle|Jug|Keeps the hand off the hot glass.|bent z|18,96,46|plastic black|0,118,134|50,100,0 50,96,80 50,40,100 50,0,20 t36
+Switch|Controls|Starts the heating.|box z|24,14,8|plastic red|70,20,132
+
+# Corkscrew | wine opener
+= A steel worm that grips the cork, and two wings that lever it out.
+Worm|Worm|Screws into the cork and grips it.|coil y|12,70,12|steel|0,40,0|n6
+Rack shaft|Lift|Toothed rod that the wings lift.|cylinder y|13,110,13|steel|0,118,0
+Turning handle|Handle|Turns the worm.|torus z|40,40,8|steel|0,190,0|
+Frame|Frame|Stands on the bottle neck and guides the rod.|turned y|34,66,34|steel|0,76,0|100,0 96,30 70,60 62,100 both
+Left wing|Wings|Lever that lifts the cork as it is pushed down.|flat z|22,110,6|steel|-26,90,0|80,100 100,86 60,60 40,10 20,0 0,10 20,60 50,100
+Right wing|Wings|Lever that lifts the cork as it is pushed down.|flat z|22,110,6|steel|26,90,0|20,100 0,86 40,60 60,10 80,0 100,10 80,60 50,100
+Pivot pins|Wings|The wings turn about them.|cylinder z|6,6,18|brass|-18,134,0;18,134,0
+
+# Salt shaker | pepper shaker, shaker
+= A small jar with holes in its cap.
+Jar|Jar|Holds the salt.|turned y|44,66,44|glass|0,33,0|96,0 100,6 84,60 74,90 74,100 top
+Salt|Contents|Dry grains that flow through the holes.|turned y|34,36,34|ceramic white|0,24,0|96,0 100,10 92,96 60,100
+Cap|Cap|Screws on. Its small holes let out a little at a time.|turned y|38,20,38|steel|0,74,0|100,0 100,50 80,80 40,100 bottom
+Holes|Cap|Set how fast the salt comes out.|cylinder y|2.6,3,2.6|dark-metal black|0,82.5,0 y8*6
+
+# Table lamp | lamp, bedside lamp, night lamp
+= A shaded lamp. The shade spreads the light and hides the bright bulb.
+Base|Base|Heavy foot that stops the lamp from falling.|turned y|140,30,140|ceramic blue|0,15,0|100,0 100,20 80,55 40,85 26,100
+Stem|Base|Holds the bulb up and hides the wire.|turned y|60,200,60|ceramic blue|0,126,0|40,0 60,12 100,38 80,60 36,80 24,92 30,100
+Neck|Light|Joins the holder to the stem.|cylinder y|12,40,12|brass|0,240,0
+Bulb holder|Light|Holds the bulb and feeds it electricity.|turned y|34,46,34|brass|0,276,0|70,0 100,20 100,80 80,100 top
+Bulb|Light|Turns electricity into light.|turned y|60,96,60|glass|0,336,0|42,0 46,20 80,45 100,68 80,90 30,100
+Shade ring|Shade|Carries the shade on the holder.|torus y|42,4,42|steel|0,297,0
+Shade arms|Shade|Join the shade to its ring.|bent x|228,3,3|steel|0,299,0|0,50,50 100,50,50 sharp t90
+Shade|Shade|Spreads the light and keeps it out of your eyes.|turned y|250,170,250|fabric cream|0,350,0|100,0 62,100 both sharp
+Switch|Electrical|Joins or breaks the circuit.|box z|14,8,12|plastic black|0,276,20
+Cable|Electrical|Brings electricity from the wall.|bent x|180,8,120|rubber black|-150,5,-60|100,50,100 70,20,60 40,20,70 0,50,0 t5
+
+# Floor lamp | standing lamp
+= A tall lamp that lights a corner of a room.
+Base|Base|Wide heavy disc that keeps the tall lamp standing.|turned y|280,28,280|dark-metal|0,14,0|100,0 100,40 90,75 12,100
+Pole|Pole|Raises the light above the reader and hides the wire.|cylinder y|22,1380,22|dark-metal|0,700,0
+Bulb holder|Light|Holds the bulb.|cylinder y|40,60,40|brass|0,1410,0
+Bulb|Light|Turns electricity into light.|turned y|64,100,64|glass|0,1480,0|42,0 46,20 80,45 100,68 80,90 30,100
+Shade|Shade|Spreads the light downwards and upwards.|turned y|400,260,400|fabric cream|0,1480,0|100,0 70,100 both sharp
+Shade arms|Shade|Carry the shade.|bent x|330,4,4|steel|0,1420,0|0,50,50 100,50,50 sharp t90
+Foot switch|Electrical|Turns the lamp on with a foot.|lofted x|70,20,36|plastic black|200,10,120|0,60,60 50,100,100 100,60,60 r80
+Cable|Electrical|Brings electricity from the wall.|bent x|340,8,200|rubber black|170,6,100|0,50,0 30,50,45 59,50,60 100,50,100 t6
+
+# Candle | wax candle
+= Wax that melts, rises in the wick and burns as a gas.
+Candle|Wax|Fuel for the flame. It melts, climbs the wick and burns.|turned y|60,130,60|organic cream|0,83,0|96,0 100,3 100,90 97,97 82,100 70,96
+Wick|Wick|Cotton string that lifts the melted wax to the flame.|bent y|5,24,5|fabric black|0,154,0|50,0,50 50,60,50 90,100,50 t60
+Flame|Flame|Wax gas that burns with oxygen and gives light and heat.|turned y|18,52,18|glass orange|0,184,0|20,0 80,16 100,34 60,66 4,100
+Holder plate|Holder|Catches the drips.|turned y|120,16,120|brass|0,8,0|70,0 74,30 90,50 100,100 top
+Holder cup|Holder|Keeps the candle upright.|turned y|70,26,70|brass|0,25,0|90,0 92,80 100,100 top
+Finger ring|Holder|For carrying the candle safely.|torus z|34,34,6|brass|72,17,0
+
+# Lantern | kerosene lamp, oil lamp, hurricane lamp
+= A flame sheltered by glass, fed with oil by a wick.
+Oil tank|Fuel|Holds the oil.|turned y|150,64,150|painted-metal red|0,32,0|92,0 100,12 100,70 70,92 40,100 shell
+Oil|Fuel|Climbs the wick to the flame.|turned y|130,30,130|water orange|0,22,0|97,0 100,20 100,100
+Filler cap|Fuel|Closes the opening for oil.|turned y|26,16,26|brass|46,66,20|100,0 100,70 80,100 sharp
+Burner|Flame|Holds the wick and lets air in from below.|turned y|66,34,66|brass|0,78,0|80,0 100,30 90,60 40,100
+Wick|Flame|Cotton band that lifts the oil.|box y|16,50,4|fabric white|0,80,0
+Flame|Flame|Burning oil vapour.|turned y|20,44,20|glass orange|0,122,0|20,0 80,16 100,34 60,66 4,100
+Glass globe|Shelter|Keeps the wind off the flame and draws air upwards.|turned y|112,130,112|glass|0,152,0|56,0 90,22 100,42 80,75 58,100 both
+Hood|Shelter|Lets hot gas out and keeps rain off.|turned y|110,60,110|painted-metal red|0,244,0|70,0 76,30 100,40 60,70 40,100 bottom
+Left tube|Frame|Brings fresh air back to the burner.|bent y|42,210,12|painted-metal red|-78,150,0|80,0,50 10,12,50 0,50,50 10,88,50 80,100,50 t30
+Right tube|Frame|Brings fresh air back to the burner.|bent y|42,210,12|painted-metal red|78,150,0|20,0,50 90,12,50 100,50,50 90,88,50 20,100,50 t30
+Carrying handle|Frame|Wire loop for carrying the lantern.|bent y|170,110,5|steel|0,290,0|0,0,50 10,60,50 50,100,50 90,60,50 100,0,50 t4
+Wick knob|Flame|Raises or lowers the wick to change the light.|turned x|34,14,14|brass|46,80,0|30,0 30,65 100,68 100,100 sharp
+
+# Flashlight | torch, torchlight, hand torch, electric torch
+= A battery, a switch and a bulb in one circuit, with a mirror that throws the light forwards.
+Tube|Body|Holds the batteries and carries the current back.|turned z|38,38,130|aluminium black|0,28,-30|100,0 100,14 92,17 92,26 100,29 100,71 92,74 92,83 100,86 100,100 both
+Head|Head|Holds the lens and the mirror.|turned z|56,56,56|aluminium black|0,28,60|68,0 72,20 96,55 100,100 both
+Tail cap|Body|Closes the tube and presses on the batteries.|turned z|40,40,22|aluminium black|0,28,-102|90,0 100,25 100,100 top
+Batteries|Power|Push the current round the circuit.|cell z|24,24,50|steel green|0,28,-62;0,28,-8
+Spring|Power|Keeps the batteries pressed together.|coil z|22,22,16|steel|0,28,-90|n4
+Reflector|Head|Curved mirror that turns the light into a beam.|turned z|50,50,34|steel|0,28,60|16,0 56,20 84,55 100,100 both
+Bulb|Head|Turns the current into light.|turned z|10,10,16|glass|0,28,50|60,0 60,40 100,70 50,100
+Lens|Head|Clear window that protects the bulb.|turned z|52,52,4|glass|0,28,84|100,0 100,60 90,100
+Switch|Controls|Joins or breaks the circuit.|lofted z|14,8,26|rubber red|0,49,-10|0,60,50 50,100,100 100,60,50 r80
+
+# Bucket | pail, water bucket
+= An open bucket with a swinging handle.
+Bucket|Bucket|Holds the water. It is wider at the top, so buckets stack.|turned y|280,260,280|plastic blue|0,130,0|72,0 74,3 97,92 100,94 100,100 top sharp
+Handle|Handle|Swings up, so the load hangs straight below the hand.|bent y|290,160,8|steel|0,320,0|0,0,50 4,30,50 25,82,50 50,100,50 75,82,50 96,30,50 100,0,50 t5
+Grip|Handle|Thick sleeve that protects the fingers.|turned x|100,24,24|plastic white|0,398,0|80,0 100,15 100,85 80,100
+Handle ears|Handle|The handle turns in them.|turned x|14,30,30|plastic blue|-140,238,0;140,238,0|100,0 100,60 70,100
+
+# Broom | jhadu, sweeping brush
+= Stiff bristles on a long handle.
+Handle|Handle|Long, so you can sweep without bending.|cylinder y|26,1200,26|wood|0,860,0
+Socket|Head|Holds the handle in the head.|turned y|44,70,44|plastic red|0,300,0|100,0 90,40 70,100
+Head|Head|Carries the bristles.|lofted y|330,70,60|plastic red|0,242,0|0,100,100 60,92,90 100,30,70 r50
+Bristles|Head|Bend and flick the dust along.|lofted y|360,215,90|organic yellow|0,107,0|0,100,100 100,88,55 r20
+Stitching|Head|Keeps the bristles flat and together.|lofted y|348,8,72|fabric red|0,170,0;0,140,0|0,100,100 100,98,97 r20
+
+# Vase | flower vase, flower pot, pot plant
+= A vase with flowers in water.
+Vase|Vase|Heavy base and narrow neck keep the flowers upright.|turned y|140,240,140|ceramic blue|0,120,0|52,0 56,3 92,30 100,45 80,68 42,86 46,95 60,100 top
+Water|Water|Travels up the stems to the flowers.|turned y|110,90,110|water|0,60,0|66,0 90,55 100,100
+Stems|Flowers|Carry water up to the flowers.|bent y|90,330,40|organic green|-38,265,12|100,0,0 90,45,10 60,80,40 0,100,100 t10
+Second stem|Flowers|Carries water up to its flower.|bent y|100,350,40|organic green|50,275,-12|0,0,100 10,45,90 40,80,60 100,100,0 t9
+Third stem|Flowers|Carries water up to its flower.|bent y|20,390,20|organic green|0,295,0|50,0,50 60,50,50 50,100,50 t20
+Flowers|Flowers|Bright petals that attract insects.|turned y|90,46,90|organic red|-75,440,26;100,460,-28;0,505,0|16,0 50,20 90,60 100,85 70,100 40,80
+Flower centres|Flowers|Hold the pollen.|sphere|26,26,26|organic yellow|-75,458,26;100,478,-28;0,523,0
+
+# Table | dining table, wooden table, kitchen table, coffee table
+= A flat top on four legs, held square by rails.
+Table top|Top|Flat surface that carries the load to the frame.|lofted y|1400,34,800|wood|0,743,0|0,97,96 40,100,100 100,99.5,99 r6 sharp
+Long rails|Frame|Stop the top from sagging and the legs from leaning.|box x|1150,90,24|wood|0,680,330;0,680,-330
+Short rails|Frame|Join the legs across the table.|box z|24,90,600|wood|600,680,0;-600,680,0
+Legs|Legs|Carry the weight to the floor.|lofted y|74,725,74|wood|600,362,320;-600,362,320;600,362,-320;-600,362,-320|0,60,60 80,100,100 100,100,100 r12 sharp
+Corner braces|Frame|Keep every corner square.|flat y|110,30,110|wood|535,700,265;-535,700,-265|0,100 100,0 100,24 24,100
+Foot pads|Legs|Protect the floor.|cylinder y|36,6,36|rubber|600,3,320;-600,3,320;600,3,-320;-600,3,-320
+
+# Chair | dining chair, wooden chair, kitchen chair
+= A seat on four legs with a back.
+Seat|Seat|Carries the sitter. Its hollow spreads the weight.|lofted y|430,34,420|wood|0,440,0|0,92,92 50,100,100 100,97,97 r24
+Front legs|Legs|Carry the weight to the floor.|lofted y|42,425,42|wood|175,212,165;-175,212,165|0,62,62 100,100,100 r30
+Back legs|Legs|Run up to carry the backrest as well.|bent y|34,930,110|wood|175,465,-210;-175,465,-210|50,0,20 50,47,80 50,60,75 50,100,0 t34
+Side rungs|Legs|Stop the legs from spreading.|cylinder z|22,22,350|wood|175,190,0;-175,190,0
+Cross rung|Legs|Ties both sides together.|cylinder x|340,22,22|wood|0,190,0
+Top rail|Back|Supports the shoulders.|bent x|390,80,40|wood|0,880,-245|0,50,100 25,50,40 50,50,0 75,50,40 100,50,100 t90
+Back slats|Back|Support the back and flex a little.|lofted y|44,400,12|wood|-95,665,-215;0,665,-225;95,665,-215|0,80,100 50,100,100 100,80,100 r40
+Lower rail|Back|Holds the lower ends of the slats.|box x|330,40,20|wood|0,480,-195
+
+# Stool | bar stool, wooden stool
+= A round seat on splayed legs.
+Seat|Seat|Round hollowed seat.|turned y|340,44,340|wood|0,638,0|86,0 100,35 100,70 92,100 50,92 0,84
+Front left leg|Legs|Leans outwards, so the stool is hard to tip.|bent y|110,620,110|wood|-120,310,120|0,0,100 100,100,0 t32
+Front right leg|Legs|Leans outwards, so the stool is hard to tip.|bent y|110,620,110|wood|120,310,120|100,0,100 0,100,0 t32
+Back left leg|Legs|Leans outwards, so the stool is hard to tip.|bent y|110,620,110|wood|-120,310,-120|0,0,0 100,100,100 t32
+Back right leg|Legs|Leans outwards, so the stool is hard to tip.|bent y|110,620,110|wood|120,310,-120|100,0,0 0,100,100 t32
+Front and back rungs|Legs|Tie the legs together and hold the feet.|cylinder x|270,22,22|wood|0,200,138;0,200,-138
+Side rungs|Legs|Tie the legs together.|cylinder z|22,22,250|wood|-130,260,0;130,260,0
+
+# Sofa | couch, settee
+= A padded seat for two or three people on a wooden frame.
+Base frame|Frame|Carries the load to the feet.|lofted y|1900,170,800|fabric grey|0,200,0|0,99,98 50,100,100 100,100,100 r8 shell
+Seat cushions|Seat|Foam that spreads the weight.|lofted y|760,160,640|fabric grey|-385,355,60;385,355,60|0,94,93 25,100,100 75,100,100 100,88,86 r24
+Springs|Seat|Push back gently under the cushions.|coil y|90,80,90|steel|-560,230,60;-190,230,60;190,230,60;560,230,60|n5
+Backrest|Back|Supports the back.|lofted y|1560,560,200|fabric grey|0,560,-300|0,100,100 60,98,92 90,95,70 100,90,40 r24
+Back cushions|Back|Soft filling behind the back.|lofted z|740,400,170|fabric grey|-385,600,-140;385,600,-140|0,90,90 45,100,100 100,86,84 r30
+Left arm|Arms|Supports the arm and closes the frame.|lofted z|190,540,800|fabric grey|-930,385,0|0,96,98 10,100,100 90,100,100 100,94,97 r40
+Right arm|Arms|Supports the arm and closes the frame.|lofted z|190,540,800|fabric grey|930,385,0|0,96,98 10,100,100 90,100,100 100,94,97 r40
+Feet|Frame|Lift the sofa off the floor.|turned y|60,116,60|wood|-880,58,330;880,58,330;-880,58,-330;880,58,-330|56,0 100,100 60,2 sharp
+
+# Bed | double bed, single bed, cot
+= A mattress on slats in a wooden frame.
+Side rails|Frame|Carry the slats along both sides.|box z|36,180,1980|wood|730,290,0;-730,290,0
+Headboard|Frame|Supports the back when sitting up.|flat z|1500,820,50|wood|0,560,-1010|0,0 100,0 100,82 84,92 50,100 16,92 0,82
+Footboard|Frame|Closes the frame at the feet.|flat z|1500,420,46|wood|0,350,1010|0,0 100,0 100,84 50,100 0,84
+Slats|Support|Bend a little and let air through to the mattress.|box x|1430,18,80|wood|0,300,-850;0,300,-600;0,300,-350;0,300,-100;0,300,150;0,300,400;0,300,650;0,300,880
+Mattress|Bedding|Springs and foam that fit the body.|lofted y|1420,220,1950|fabric white|0,420,0|0,97,98 15,100,100 85,100,100 100,97,98 r10
+Blanket|Bedding|Traps warm air.|lofted y|1450,130,1350|fabric blue|0,480,300|0,100,100 70,100,100 100,97,98 r8
+Pillows|Bedding|Keep the head and neck in line.|lofted y|600,140,400|fabric white|-340,585,-740;340,585,-740|0,72,70 50,100,100 100,66,62 r45
+Feet|Frame|Carry the bed.|cylinder y|70,200,70|wood|700,100,930;-700,100,930;700,100,-930;-700,100,-930
+
+# Bookshelf | bookcase, shelf, book shelf
+= Shelves between two sides. The back panel keeps it square.
+Sides|Frame|Carry the load of every shelf to the floor.|box y|24,1700,290|wood|-390,850,0;390,850,0
+Shelves|Shelves|Carry the books. Short shelves sag less.|box x|756,24,280|wood|0,60,0;0,460,0;0,860,0;0,1260,0;0,1688,0
+Back panel|Frame|Thin sheet that stops the frame from leaning.|panel z|790,1690,8|wood|0,850,-147
+Skirting|Frame|Closes the gap under the lowest shelf.|box x|756,48,18|wood|0,24,120
+Red books|Books|Bound pages.|box y|40,240,180|leather red|-340,592,0;-250,592,0;180,1392,0;-60,992,0
+Blue books|Books|Bound pages.|box y|46,270,190|leather blue|-296,607,0;120,1407,0;-10,1007,0;300,207,0
+Green books|Books|Bound pages.|box y|36,210,170|leather green|-206,577,0;225,1377,0;40,977,0;250,177,0
+Vase|Decoration|Pottery between the books.|turned y|110,210,110|ceramic white|220,577,0|50,0 92,30 100,48 50,78 40,90 56,100 top
+
+# Door | wooden door
+= A panel that turns on hinges and is held shut by a latch.
+Frame sides|Frame|Fixed to the wall. They carry the hinges and the latch plate.|box y|70,2080,110|wood white|-475,1040,0;475,1040,0
+Frame top|Frame|Joins both sides.|box x|1020,70,110|wood white|0,2115,0
+Door leaf|Leaf|Swings to open and close the way.|box y|870,2060,40|wood|0,1040,10
+Upper panels|Leaf|Thin panels that let the wood swell without cracking.|lofted z|300,800,58|wood brown|-200,1520,10;200,1520,10|0,84,94 25,100,100 75,100,100 100,84,94 r4 sharp
+Lower panels|Leaf|Thin panels that let the wood swell without cracking.|lofted z|300,640,58|wood brown|-200,640,10;200,640,10|0,84,92 25,100,100 75,100,100 100,84,92 r4 sharp
+Hinges|Hardware|The leaf turns about their pins.|cylinder y|22,110,22|brass|-438,300,38;-438,1040,38;-438,1800,38
+Handle rose|Hardware|Covers the hole for the spindle.|turned z|56,56,12|brass|385,1000,36|100,0 100,40 70,100
+Door handle|Hardware|A lever that pulls the latch back.|bent x|130,24,56|brass|330,1000,68|100,50,0 100,50,90 80,50,100 0,40,100 t70
+Lock case|Hardware|Holds the latch and the bolt inside the leaf.|box y|80,170,20|steel|385,980,10
+Keyhole plate|Hardware|Guides the key.|lofted z|34,60,6|brass|385,900,33|0,100,100 100,86,90 r90
+
+# Window | glass window
+= Panes of glass in a frame that opens on hinges.
+Outer frame top and bottom|Frame|Fixed in the wall.|box x|1200,60,100|white-paint|0,30,0;0,1170,0
+Outer frame sides|Frame|Fixed in the wall.|box y|60,1080,100|white-paint|-570,600,0;570,600,0
+Middle post|Frame|Both windows close against it.|box y|50,1080,90|white-paint|0,600,0
+Sash rails|Sash|Hold the glass above and below.|box x|500,55,46|white-paint|-285,95,10;285,95,10;-285,1105,10;285,1105,10
+Sash stiles|Sash|Hold the glass at its sides.|box y|50,1010,46|white-paint|-510,600,10;-55,600,10;55,600,10;510,600,10
+Glass panes|Glass|Two sheets with still air between them keep heat in.|panel z|420,970,4|glass|-283,600,2;283,600,2;-283,600,18;283,600,18
+Handles|Hardware|Turn to lock the window.|bent y|18,120,44|aluminium|-48,560,52;48,560,52|50,100,0 50,100,80 50,85,100 50,0,100 t40
+Hinges|Hardware|The windows turn about them.|cylinder y|18,70,18|aluminium|-540,250,38;-540,950,38;540,250,38;540,950,38
+Sill|Frame|Leads the rain away from the wall.|flat x|1300,40,190|stone|0,-18,50|0,0 100,0 100,60 0,100
+
+# Ladder | wooden ladder, step ladder, stepladder
+= Two hinged frames that stand by themselves.
+Front left rail|Front|Carries the steps.|bent y|60,1800,470|aluminium|-200,900,235|0,0,100 100,100,0 t10
+Front right rail|Front|Carries the steps.|bent y|60,1800,470|aluminium|200,900,235|100,0,100 0,100,0 t10
+Back left leg|Back|Props the ladder up.|bent y|50,1790,470|aluminium|-200,895,-235|0,0,0 100,100,100 t8
+Back right leg|Back|Props the ladder up.|bent y|50,1790,470|aluminium|200,895,-235|100,0,0 0,100,100 t8
+Lower steps|Front|Flat treads for the feet.|box x|430,26,90|aluminium|0,330,384
+Second step|Front|Flat tread for the feet.|box x|418,26,90|aluminium|0,660,298
+Third step|Front|Flat tread for the feet.|box x|406,26,90|aluminium|0,990,212
+Fourth step|Front|Flat tread for the feet.|box x|394,26,90|aluminium|0,1320,126
+Top platform|Top|Holds tools. Not for standing on.|lofted y|440,50,240|plastic orange|0,1815,0|0,96,94 40,100,100 100,97,95 r24
+Back braces|Back|Keep the back legs apart.|cylinder x|400,20,20|aluminium|0,420,-360;0,1000,-208
+Spreader bars|Safety|Lock both frames at a safe angle.|box z|8,20,440|steel|-208,900,0;208,900,0
+Feet|Safety|Rubber that grips the floor.|box y|50,40,60|rubber|-230,20,460;230,20,460;-225,20,-460;225,20,-460
+
+# Clothes iron | iron, electric iron, steam iron
+= A hot flat plate that presses creases out of cloth.
+Soleplate|Heat|Hot smooth plate that presses the cloth.|flat y|116,12,250|steel|0,6,0|0,100 100,100 100,45 85,22 50,0 15,22 0,45
+Heating element|Heat|Gets hot when current flows through it.|bent y|70,8,170|copper|0,16,-10|0,50,0 8,50,60 50,50,100 92,50,60 100,50,0 t10
+Body|Body|Keeps the heat away from the hand and holds the water.|lofted y|108,70,236|plastic blue|0,48,-4|0,100,100 50,88,92 100,56,74 r60
+Handle|Handling|Grip far from the hot plate.|bent z|34,64,190|plastic blue|0,106,-10|50,0,2 50,70,4 50,100,20 50,96,70 50,50,96 50,0,100 t74
+Temperature dial|Controls|Sets the heat for each kind of cloth.|turned y|44,12,44|plastic white|0,86,-14|100,0 100,70 90,100 sharp
+Steam button|Controls|Lets water drip on the hot plate, which turns to steam.|cylinder y|16,12,16|plastic red|0,140,38
+Water filler|Water|Opening for the steam water.|turned y|26,12,26|glass|0,80,72|100,0 90,100
+Cable|Electrical|Brings electricity to the element.|bent z|60,40,130|rubber black|0,120,-160|50,0,100 50,50,60 80,100,30 100,100,0 t17
+
+# Mirror | hand mirror, looking glass
+= Glass with a thin metal layer behind it that sends the light back.
+Frame|Frame|Protects the edge of the glass.|torus z|170,170,16|wood brown|0,230,0
+Glass|Mirror|Smooth clear front that keeps the metal layer flat and clean.|cylinder z|150,150,4|glass|0,230,4
+Silver layer|Mirror|Thin metal that reflects the light.|cylinder z|148,148,2|steel|0,230,0
+Back|Frame|Covers the metal layer.|turned z|156,156,8|wood brown|0,230,-6|80,0 100,60 100,100
+Handle|Handle|For holding it.|lofted y|34,150,20|wood brown|0,75,0|0,70,80 15,100,100 60,62,85 100,90,80 r80
+
+# Dustbin | trash can, garbage bin, bin, waste bin, rubbish bin, trash bin, garbage can
+= A bin whose pedal lifts the lid, so hands stay clean.
+Outer bin|Bin|Holds the inner bucket.|turned y|290,400,290|steel|0,215,0|97,0 100,3 100,97 98,100 top
+Inner bucket|Bin|Lifts out for emptying.|turned y|256,360,256|plastic grey|0,215,0|84,0 97,96 100,100 top sharp
+Lid|Lid|Keeps the smell in and flies out.|turned y|296,60,296|steel|0,442,0|100,0 100,25 88,60 55,90 10,100 bottom
+Base ring|Bin|Keeps the metal off the wet floor.|turned y|298,30,298|plastic black|0,15,0|100,0 100,80 97,100
+Pedal|Opening|A lever: pushing down here lifts the lid.|lofted z|90,14,80|plastic black|0,14,176|0,70,100 60,100,100 100,86,60 r50
+Push rod|Opening|Carries the movement of the pedal up to the lid.|cylinder y|8,390,8|steel|0,225,-138
+Hinge|Opening|The lid turns about it.|cylinder x|90,18,18|plastic black|0,418,-150
+
+# Bathtub | bath tub, bath, tub
+= A long tub with taps, a drain and an overflow.
+Tub|Tub|Holds the water. The sloped end supports the back.|lofted y|760,500,1600|ceramic white|0,330,0|0,72,76 20,82,85 45,88,91 70,94,96 88,99,99 100,100,100 r62 top
+Feet|Tub|Carry the weight of the tub and the water.|turned y|70,110,70|brass|-240,55,560;240,55,560;-240,55,-560;240,55,-560|45,0 60,12 36,40 60,75 100,100
+Water|Water|Holds up part of the body's weight.|lofted y|600,240,1330|water|0,260,20|0,86,90 100,100,100 r62
+Tap pillar|Taps|Brings hot and cold water.|cylinder y|34,120,34|brass|0,630,-760
+Tap spout|Taps|Sends the water into the tub.|bent z|30,80,150|brass|0,700,-700|50,0,0 50,80,10 50,100,50 50,80,90 50,30,100 t34
+Tap handles|Taps|Open the hot and the cold water.|wheel y|60,16,60|brass|-90,610,-750;90,610,-750|n4
+Overflow|Drain|Lets water out before the tub runs over.|turned z|60,60,10|brass|0,500,-690|100,0 90,100
+Drain plug|Drain|Keeps the water in.|turned y|56,16,56|rubber black|0,154,-420|100,0 100,40 40,60 30,100
+
+# Toilet | commode, western toilet, toilet seat
+= A bowl whose bent pipe keeps water in it, which blocks the smell from the drain.
+Bowl|Bowl|Its slope leads everything to the drain.|lofted y|370,300,520|ceramic white|0,270,60|0,52,62 30,62,72 75,96,96 100,100,100 r90 top
+Pedestal|Bowl|Carries the weight and hides the bent pipe.|lofted y|250,170,440|ceramic white|0,85,20|0,100,100 40,84,88 100,86,82 r70
+Water|Bowl|Stays in the bend and blocks the smell.|turned y|170,50,170|water|0,190,60|50,0 100,100 98,99
+Seat|Seat|Comfortable ring to sit on.|torus y|380,30,380|plastic white|0,432,90
+Lid|Seat|Closes the bowl. Here it is open.|lofted y|360,420,26|plastic white|0,640,-165|0,84,100 40,100,100 80,86,90 100,40,80 r20
+Tank|Flush|Holds the water for one flush.|lofted y|400,360,180|ceramic white|0,600,-280|0,92,92 30,98,98 100,100,100 r24 shell
+Tank lid|Flush|Covers the tank.|lofted y|420,34,200|ceramic white|0,796,-280|0,96,94 40,100,100 100,97,94 r24
+Float|Flush|Rises with the water and shuts the inlet when full.|sphere|80,80,80|plastic orange|90,690,-280
+Flush valve|Flush|Lifts to let all the water rush out.|turned y|70,120,70|rubber red|-60,490,-280|100,0 90,20 40,30 36,100
+Flush button|Flush|Opens the flush valve.|turned y|46,14,46|steel|0,818,-280|100,0 100,60 80,100
+
+# Sink | wash basin, washbasin, basin, bathroom sink
+= A basin whose bent drain pipe holds water and blocks the smell.
+Basin|Basin|Catches the water and leads it to the drain.|lofted y|560,170,420|ceramic white|0,845,0|0,40,46 30,72,76 80,96,96 90,100,100 100,100,100 r55 top
+Pedestal|Support|Carries the basin and hides the pipes.|lofted y|200,760,180|ceramic white|0,380,-60|0,100,100 12,72,76 70,64,70 100,92,96 r70 shell
+Tap body|Tap|Mixes hot and cold water.|turned y|44,120,44|steel|0,975,-165|100,0 100,8 70,14 66,80 80,100
+Tap spout|Tap|Sends the water into the basin.|bent z|26,46,140|steel|0,1030,-100|50,0,0 50,80,25 50,100,65 50,60,100 t60
+Tap lever|Tap|Up for more water, sideways for warmer.|lofted z|22,12,90|steel|0,1046,-140|0,90,100 50,70,80 100,100,60 r60
+Drain|Drain|Opening at the lowest point.|turned y|50,14,50|steel|0,776,0|80,0 100,100
+Bent trap|Drain|Keeps some water in its bend, which stops the smell.|bent y|34,220,190|steel|0,660,-80|50,100,42 50,30,42 50,0,60 50,30,80 50,55,86 50,60,100 t18
+
+# Shower head | shower
+= Splits one stream of water into many fine jets.
+Wall flange|Pipe|Fixes the pipe to the wall.|turned z|66,66,14|steel|0,270,-190|100,0 90,60 50,100
+Arm|Pipe|Brings the water out from the wall.|bent z|22,90,190|steel|0,240,-90|50,70,0 50,100,35 50,80,75 50,0,100 t26
+Ball joint|Head|Lets the head tilt.|sphere|34,34,34|steel|0,190,6
+Head|Head|Spreads the water over many holes.|turned y|200,70,200|steel|0,146,10|100,0 100,16 80,34 30,62 18,100
+Nozzle plate|Head|Its small holes make the jets fast.|turned y|184,6,184|plastic grey|0,109,10|98,0 100,100
+Outer nozzles|Head|Rubber tips that are easy to clean.|cylinder y|7,8,7|rubber black|0,103,10 y74*18
+Middle nozzles|Head|Rubber tips that are easy to clean.|cylinder y|7,8,7|rubber black|0,103,10 y48*12
+Inner nozzles|Head|Rubber tips that are easy to clean.|cylinder y|7,8,7|rubber black|0,103,10 y22*6
+
+# Toothbrush | tooth brush
+= Soft bristles on a long thin handle.
+Handle|Handle|Long and shaped, to reach the back teeth.|lofted z|15,12,130|plastic blue|0,8,-40|0,60,70 12,90,95 45,100,100 75,70,74 100,42,50 r90
+Neck|Handle|Thin, so it bends before you press too hard.|lofted z|7,6,34|plastic blue|0,8,40|0,96,100 50,80,90 100,100,100 r90
+Head|Head|Carries the bristles.|lofted z|13,6,32|plastic blue|0,8,71|0,60,90 30,100,100 75,96,100 100,50,80 r80
+Outer bristles|Head|Clean along the gums.|box y|2.6,11,4|fabric white|-3.6,16,60;3.6,16,60;-3.6,16,66;3.6,16,66;-3.6,16,72;3.6,16,72;-3.6,16,78;3.6,16,78
+Middle bristles|Head|Reach between the teeth.|box y|2.6,12,4|fabric blue|0,16.5,60;0,16.5,66;0,16.5,72;0,16.5,78
+Thumb grip|Handle|Rubber that does not slip when wet.|lofted z|9,3,44|rubber white|0,13.5,-6|0,60,60 50,100,100 100,50,60 r90
+
+# Scissors | pair of scissors, scissor
+= Two levers that turn about one screw. Cutting near the screw gives the most force.
+Right blade|Blades|Slides along the other blade and cuts.|flat z|44,130,3|steel|14,172,2|0,6 12,0 30,8 92,78 100,100 52,72 14,34
+Left blade|Blades|Slides along the other blade and cuts.|flat z|44,130,3|steel|-14,172,-2|100,6 88,0 70,8 8,78 0,100 48,72 86,34
+Pivot screw|Pivot|Both levers turn about it.|bolt z|14,14,12|steel|0,116,0
+Right shank|Handles|Carries the force from the fingers to the blade.|bent y|44,60,8|plastic red|-20,92,2|100,100,50 60,50,50 0,0,50 t36
+Left shank|Handles|Carries the force from the thumb to the blade.|bent y|44,60,8|plastic red|20,92,-2|0,100,50 40,50,50 100,0,50 t36
+Finger ring|Handles|Fits two or three fingers.|torus z|60,60,12|plastic red|-52,36,2|
+Thumb ring|Handles|Fits the thumb.|torus z|52,52,12|plastic red|50,40,-2|
+
+# Pencil | wooden pencil, lead pencil
+= A stick of graphite and clay inside two halves of wood.
+Wooden body|Body|Protects the brittle core.|turned z|8,8,140|wood yellow|0,4,-10|100,0 100,100 99,50 n6
+Sharpened cone|Point|Bare wood where the pencil was sharpened.|turned z|8,8,20|wood|0,4,70|100,0 30,100
+Graphite point|Point|Leaves thin layers of carbon on the paper.|turned z|2.6,2.6,8|dark-metal black|0,4,83|100,0 12,100
+Graphite core|Point|Runs through the whole pencil.|cylinder z|2.4,2.4,150|dark-metal black|0,4,0
+Metal band|Eraser|Holds the eraser.|turned z|8.6,8.6,12|brass|0,4,-86|100,0 100,20 90,30 100,40 90,60 100,70 100,100
+Eraser|Eraser|Lifts the graphite off the paper.|turned z|7.6,7.6,12|rubber pink|0,4,-97|70,0 100,30 100,100
+
+# Pen | ballpoint pen, ball pen, ink pen
+= A tiny rolling ball that spreads thick ink.
+Lower barrel|Body|Grip that holds the refill.|turned z|11,11,66|plastic blue|0,6,30|96,0 100,40 86,80 42,100 both
+Upper barrel|Body|Screws on and holds the clicker.|turned z|11,11,64|plastic white|0,6,-36|90,0 100,10 100,100 both
+Middle ring|Body|Covers the joint.|turned z|11.6,11.6,4|steel|0,6,-3|96,0 100,50 96,100
+Tip|Point|Metal cone that guides the refill.|turned z|5,5,12|steel|0,6,68|100,0 40,100
+Ball|Point|Rolls on the paper and carries the ink.|sphere|1.4,1.4,1.4|steel|0,6,74.6
+Ink refill|Ink|Tube of thick ink.|cylinder z|3.4,3.4,100|glass blue|0,6,12
+Spring|Click|Pushes the refill back in.|coil z|5,5,20|steel|0,6,48|n8
+Button|Click|Pushes the ball out for writing.|turned z|6,6,16|steel|0,6,-75|80,0 100,20 100,100
+Clip|Body|Holds the pen in a pocket.|lofted z|4,2,44|steel|0,13,-44|0,100,100 80,80,90 100,60,100 r40
+
+# Stapler | paper stapler
+= A lever that pushes a wire staple through paper and folds its ends.
+Base|Base|Carries the anvil.|lofted z|38,12,160|dark-metal black|0,6,0|0,86,80 10,100,100 90,100,100 100,84,70 r40
+Anvil|Base|Its two grooves fold the staple's legs.|box z|24,3,14|steel|0,13.5,66
+Magazine|Staples|Channel that holds the row of staples.|box z|15,12,136|steel|0,32,2
+Staples|Staples|Glued row of wire staples.|box z|12,8,50|aluminium|0,40,38
+Feed spring|Staples|Pushes the row to the front.|coil z|7,7,64|steel|0,36,-24|n12
+Top arm|Arm|Lever that pushes one staple down.|lofted z|32,30,158|plastic red|0,56,2|0,72,70 15,96,96 70,100,100 100,80,56 r60
+Pusher blade|Arm|Pushes only the front staple.|box y|12,24,2|steel|0,44,73
+Hinge pin|Pivot|The arm and the base turn about it.|cylinder x|42,7,7|steel|0,32,-68
+Hinge brackets|Pivot|Carry the pin.|flat x|3,44,30|steel|-18,28,-66;18,28,-66|0,0 100,0 78,80 50,100 22,80
+Return spring|Pivot|Lifts the arm again.|coil y|9,16,9|steel|0,19,-34|n4
+
+# Book | textbook, notebook, novel
+= Folded sheets sewn and glued into a cover.
+Front cover|Cover|Stiff board that protects the pages.|box y|160,3,236|leather blue|0,31.5,0
+Back cover|Cover|Stiff board that protects the pages.|box y|160,3,236|leather blue|0,1.5,0
+Spine|Cover|Joins both covers and hides the glue.|lofted z|9,33,236|leather blue|-81,16.5,0|0,100,100 100,100,100 r60
+Pages|Pages|Thin sheets of paper.|box y|152,26,226|fabric cream|1,16.5,0
+Head band|Pages|Strip of cloth at the end of the spine.|cylinder y|4,26,4|fabric red|-75,16.5,113;-75,16.5,-113
+Bookmark|Pages|Ribbon that marks the page.|bent z|8,2,70|fabric red|20,18,140|50,50,0 50,80,50 90,20,100 t90
+Title band|Cover|Shows the title.|box y|110,1,30|brass|6,33.2,60
+
+# Hourglass | sand clock, sand timer, hour glass
+= Sand runs through a narrow neck at a steady rate, so it measures time.
+Glass|Glass|Two bulbs joined by a narrow neck.|turned y|90,190,90|glass|0,115,0|40,0 88,8 100,22 80,38 14,49 14,51 80,62 100,78 88,92 40,100
+Upper sand|Sand|Still waiting to fall.|turned y|60,38,60|organic yellow|0,142,0|8,0 60,45 96,92 100,100 50,96
+Lower sand|Sand|Shows how much time has passed.|turned y|76,34,76|organic yellow|0,42,0|80,0 100,30 60,65 8,100
+Falling sand|Sand|A thin stream that hardly changes its speed.|cylinder y|2,62,2|organic yellow|0,88,0
+Bottom plate|Frame|Lets the glass stand.|turned y|130,18,130|wood|0,9,0|94,0 100,25 94,50 86,100
+Top plate|Frame|The other foot, once it is turned over.|turned y|130,18,130|wood|0,221,0|86,0 94,50 100,75 94,100
+Posts|Frame|Keep the glass from being knocked.|turned y|12,196,12|wood|0,115,0 y54*3|90,0 60,8 100,30 70,50 100,70 60,92 90,100
+
+# Bell | hand bell, school bell, church bell, temple bell
+= A metal cup that rings when the clapper hits it.
+Bell|Bell|Bends in and out many times a second and shakes the air.|turned y|130,120,130|brass gold|0,60,0|100,0 97,6 80,22 64,50 56,78 36,94 10,100 bottom
+Clapper rod|Clapper|Swings freely inside.|cylinder y|5,84,5|steel|0,68,0
+Clapper ball|Clapper|Hits the rim, the part that sounds best.|sphere|24,24,24|steel|0,20,0
+Collar|Handle|Joins the handle to the bell.|turned y|30,16,30|brass|0,126,0|100,0 80,50 100,100
+Handle|Handle|Wood that does not stop the ringing.|turned y|32,100,32|wood|0,182,0|60,0 90,22 70,50 100,82 60,100
+
+# Key | door key, house key
+= Its teeth lift the pins of only one lock.
+Bow|Key|Wide end that gives the fingers leverage.|torus y|34,5,34|brass|0,3,-38
+Shank|Key|Reaches into the lock.|turned z|8,8,60|brass|0,3,8|100,0 100,6 80,10 80,92 70,100
+Collar|Key|Stops the key at the right depth.|turned z|12,12,5|brass|0,3,-16|80,0 100,50 80,100
+Bit|Key|Its shape must match the lock.|flat y|20,4,18|brass|12,3,26|0,0 100,0 100,35 60,35 60,60 100,60 100,100 0,100 sharp
+
+# Hammer | claw hammer
+= A heavy head on a long lever, with a claw for pulling nails.
+Handle|Handle|A long lever: the head moves faster than the hand.|lofted y|30,280,38|wood|0,140,0|0,96,96 8,100,100 30,82,80 75,62,66 100,66,70 r80
+Grip|Handle|Rubber that softens the shock.|lofted y|33,110,41|rubber blue|0,58,0|0,96,96 10,100,100 60,92,90 100,86,84 r80
+Head|Head|Its weight carries the energy of the swing.|lofted z|28,28,60|steel|0,284,8|0,80,86 40,100,100 80,84,84 100,74,74 r50
+Striking face|Head|Hard flat face that hits the nail.|turned z|30,30,20|steel|0,284,46|74,0 80,40 100,50 100,90 92,100
+Left claw|Head|Grips the nail from one side and levers it out.|bent z|8,36,64|steel|-8,276,-50|60,90,100 50,100,60 30,60,20 10,0,0 t95
+Right claw|Head|Grips the nail from the other side and levers it out.|bent z|8,36,64|steel|8,276,-50|40,90,100 50,100,60 70,60,20 90,0,0 t95
+Wedge|Head|Spreads the wood, so the head cannot fly off.|box z|3,8,22|steel|0,298,4
+
+# Screwdriver | screw driver
+= A thick handle that turns a thin blade with much more force.
+Handle|Handle|Thick, so the hand turns with a long lever.|turned z|32,32,110|plastic red|0,16,-60|60,0 92,6 100,25 90,55 100,75 70,90 60,100
+Rubber grips|Handle|Stop the hand from slipping.|box z|5,5,64|rubber black|0,16,-66 z14*6
+Shaft|Blade|Hard steel rod.|cylinder z|7,7,130|steel|0,16,55
+Collar|Blade|Holds the rod in the handle.|turned z|14,14,8|steel|0,16,-3|100,0 100,50 70,100
+Flat tip|Blade|Fits the slot of the screw.|lofted z|8,7,24|steel|0,16,130|0,84,100 40,100,60 100,84,16 r10
+
+# Wrench | spanner, open end wrench
+= A long lever that grips a nut on its flat sides.
+Handle|Handle|The longer it is, the less force you need.|lofted z|22,7,150|steel|0,5,0|0,100,100 15,82,90 85,82,90 100,100,100 r50
+Open jaw|Jaws|Slips onto the nut from the side.|flat y|52,9,46|steel|0,5,92|20,100 0,62 8,18 28,0 34,48 50,58 66,48 72,0 92,18 100,62 80,100 sharp
+Ring end|Jaws|Grips all six corners of the nut.|torus y|42,10,42|steel|0,5,-92
+Nut|Work|The nut being turned.|bolt y|18,10,18|brass|0,5,103
+
+# Pliers | plier, combination pliers
+= Two long levers and two short jaws, so a light squeeze grips hard.
+Right jaw|Jaws|Grips with its rough face.|lofted y|15,56,14|steel|8,176,0|0,100,100 50,96,90 100,50,60 r24
+Left jaw|Jaws|Grips with its rough face.|lofted y|15,56,14|steel|-8,176,0|0,100,100 50,96,90 100,50,60 r24
+Joint|Pivot|Both levers cross here.|turned z|40,40,16|steel|0,140,0|90,0 100,20 100,80 90,100
+Pivot pin|Pivot|Both levers turn about it.|cylinder z|14,14,20|dark-metal|0,140,0
+Right handle|Handles|Long lever.|bent y|44,130,14|plastic red|30,64,0|0,100,50 70,72,50 100,40,50 78,0,50 t30
+Left handle|Handles|Long lever.|bent y|44,130,14|plastic red|-30,64,0|100,100,50 30,72,50 0,40,50 22,0,50 t30
+
+# Saw | hand saw, handsaw
+= A row of small sharp teeth. Each one cuts a little wood.
+Blade|Blade|Thin steel that stays straight when it is pushed.|flat x|1.6,120,420|steel|0,66,70|0,0 100,46 100,72 90,96 0,100 sharp
+Teeth|Blade|Bent left and right in turn, so the blade does not stick.|flat x|2.4,12,14|steel|0,8,-128;0,10,-108;0,13,-88;0,15,-68;0,18,-48;0,21,-28;0,23,-8;0,26,12;0,29,32;0,31,52;0,34,72;0,36,92;0,39,112;0,42,132;0,44,152;0,47,172;0,49,192;0,52,212;0,55,232;0,57,252|0,100 100,100 50,0 sharp
+Handle|Handle|Fits the hand and pushes in line with the teeth.|bent z|24,130,110|wood brown|0,70,-190|50,96,100 50,100,40 50,70,0 50,30,14 50,0,60 50,20,100 50,60,92 50,96,100 t27
+Screws|Handle|Clamp the blade in the handle.|cylinder x|28,10,10|brass|0,100,-144;0,56,-144
+
+# Axe | ax, hatchet
+= A wedge on a long lever that splits wood.
+Head|Head|A wedge that turns a downward push into a sideways push.|lofted z|28,110,150|steel|0,560,45|0,100,58 30,94,54 70,40,72 100,5,100 r20
+Handle|Handle|Long, so the head gathers speed.|bent y|30,640,70|wood|0,320,-6|50,0,80 50,8,40 50,40,20 50,75,40 50,100,40 t48
+Wedge|Head|Holds the head on the handle.|box z|5,12,40|dark-metal|0,618,-8
+
+# Shovel | spade
+= A broad blade on a long handle.
+Blade|Blade|Cuts into the soil and carries it.|lofted y|230,300,46|steel|0,150,0|0,24,40 25,80,70 70,100,100 100,92,80 r20
+Socket|Blade|Holds the handle.|turned y|42,130,42|steel|0,350,-4|100,0 90,50 80,100 both
+Shaft|Handle|Long lever for lifting.|cylinder y|32,720,32|wood|0,740,-4
+Foot rests|Blade|The foot pushes here.|box x|90,8,30|steel|-68,302,0;68,302,0
+Grip arms|Handle|Join the grip to the shaft.|bent y|110,90,24|plastic black|0,1140,-4|0,100,50 6,50,50 50,0,50 94,50,50 100,100,50 t21
+Grip|Handle|The hand holds here and steers.|turned x|116,30,30|plastic black|0,1184,-4|80,0 100,15 86,50 100,85 80,100
+
+# Wheelbarrow | wheel barrow
+= A lever on one wheel. The wheel carries most of the load.
+Tray|Tray|Holds the load close to the wheel.|lofted y|620,260,860|painted-metal green|0,520,60|0,66,58 90,98,97 100,100,100 r22 top
+Left beam|Frame|One long lever from the wheel to the hand.|bent z|60,210,1500|steel|-190,400,-60|100,0,100 60,16,60 20,60,20 0,100,0 t17
+Right beam|Frame|One long lever from the wheel to the hand.|bent z|60,210,1500|steel|190,400,-60|0,0,100 40,16,60 80,60,20 100,100,0 t17
+Tire|Wheel|Rolls easily over rough ground.|tire x|90,360,360|rubber|0,180,640|n24
+Wheel|Wheel|The turning point of the lever.|wheel x|60,250,250|steel|0,180,640|n6
+Axle|Wheel|The wheel turns on it.|cylinder x|300,20,20|steel|0,180,640
+Wheel forks|Frame|Join the axle to the frame.|bent y|30,150,60|steel|-145,240,650;145,240,650|50,0,30 50,100,80 t60
+Legs|Frame|Let the barrow stand.|bent y|30,350,150|steel|-200,175,-240;200,175,-240|50,100,100 50,8,60 50,0,40 50,8,20 50,100,0 t18
+Grips|Handles|Soft ends for the hands.|cylinder z|40,40,140|rubber|-218,504,-760;218,504,-760
+
+# Watering can | garden watering can
+= A can whose spout starts at the bottom and ends above the water level.
+Can|Can|Holds the water.|turned y|200,220,200|painted-metal green|0,112,0|96,0 100,4 100,92 92,97 70,100 top
+Spout|Pouring|Reaches above the water level, so nothing spills until it is tipped.|bent z|34,220,220|painted-metal green|0,140,196|50,0,0 50,20,26 50,70,76 50,100,100 t14
+Rose|Pouring|Many small holes make a soft rain.|turned z|80,80,40|brass|0,256,318|30,0 90,75 100,85 90,100
+Spout brace|Pouring|Keeps the long spout from bending.|bent z|8,8,130|steel|0,206,150|50,50,0 50,50,100 t90
+Top handle|Handling|For carrying.|bent z|24,90,170|painted-metal green|0,250,0|50,0,0 50,70,14 50,100,50 50,70,86 50,0,100 t18
+Back handle|Handling|For tipping.|bent z|22,170,80|painted-metal green|0,120,-130|50,100,100 50,90,20 50,50,0 50,14,30 50,0,100 t26
+Water|Water|Flows as soon as the spout is the lowest edge.|turned y|184,130,184|water|0,72,0|97,0 100,50 98,100
+
+# Beaker | glass beaker, lab beaker, laboratory beaker
+= A straight glass with a spout and a scale for rough volumes.
+Beaker|Glass|Thin glass that stands heat.|turned y|80,110,80|glass|0,55,0|92,0 98,3 98,92 104,100 top
+Spout|Glass|Guides the liquid when pouring.|lofted y|18,12,20|glass|0,103,44|0,30,30 100,100,100 r80
+Scale lines|Scale|Show the volume.|torus y|80.6,0.8,80.6|white-paint|0,28,0;0,42,0;0,56,0;0,70,0
+Liquid|Contents|What is being measured.|turned y|72,56,72|water blue|0,34,0|96,0 100,6 100,100
+Stirring rod|Tool|Mixes without reacting.|bent y|40,150,6|glass|12,84,0|0,0,50 100,100,50 t80
+
+# Conical flask | flask lab, erlenmeyer flask, laboratory flask
+= A wide base and a narrow neck, so you can swirl without spilling.
+Flask|Glass|The slope keeps splashes inside.|turned y|100,160,100|glass|0,80,0|90,0 98,3 98,10 34,74 30,80 30,96 38,100 top
+Liquid|Contents|Reacts while you swirl it.|turned y|88,46,88|water blue|0,28,0|97,0 100,8 66,100
+Stopper|Closure|Closes the neck.|turned y|34,30,34|rubber|0,162,0|76,0 100,100 99,98
+Scale lines|Scale|Show the rough volume.|torus y|74,0.9,74|white-paint|0,43,0
+
+# Test tube | test tubes, test tube rack
+= Small tubes for trying out reactions, held in a rack.
+Rack base|Rack|Keeps the rack steady.|box y|200,12,60|wood|0,6,0
+Rack top|Rack|Holds the tubes upright.|box y|200,10,60|wood|0,90,0
+Rack sides|Rack|Join both boards.|box y|10,84,60|wood|-95,48,0;95,48,0
+Test tubes|Tubes|Thin glass with a round bottom that heats evenly.|turned y|18,130,18|glass|-60,79,0;-20,79,0;20,79,0;60,79,0|10,0 60,2 94,7 100,14 100,97 110,100 top
+Red liquid|Contents|A sample.|turned y|14,40,14|water red|-60,38,0|12,0 70,8 100,20 100,100
+Blue liquid|Contents|A sample.|turned y|14,56,14|water blue|-20,46,0|12,0 70,6 100,14 100,100
+Green liquid|Contents|A sample.|turned y|14,34,14|water green|20,35,0|12,0 70,9 100,24 100,100
+Stopper|Closure|Closes a tube.|turned y|18,18,18|rubber|60,146,0|80,0 100,100 99,98
+
+# Bunsen burner | gas burner, burner
+= Gas mixes with air in the tube, so it burns hot and clean.
+Base|Base|Heavy, so the burner does not tip.|turned y|90,22,90|dark-metal|0,11,0|100,0 100,40 84,60 30,100
+Gas inlet|Gas|Brings in the gas.|cylinder x|50,10,10|brass|58,26,0
+Hose|Gas|Rubber pipe from the gas tap.|bent x|120,26,60|rubber orange|138,18,20|0,40,0 30,0,10 70,0,70 100,10,100 t30
+Gas jet|Gas|A tiny hole that makes the gas fast, so it pulls in air.|turned y|12,24,12|brass|0,34,0|100,0 100,50 30,100
+Air collar|Air|Turns to open or close the air holes.|turned y|26,22,26|brass|0,44,0|100,0 100,100 99,50 both
+Air holes|Air|Let air mix with the gas.|cylinder z|9,9,28|dark-metal black|0,44,0
+Barrel|Air|Gas and air mix on the way up.|turned y|17,110,17|steel|0,104,0|100,0 100,94 112,96 112,100 both
+Outer flame|Flame|Hottest just above the inner cone.|turned y|26,90,26|glass blue|0,204,0|56,0 100,24 70,64 4,100
+Inner flame|Flame|Gas that has not burnt yet.|turned y|12,34,12|glass blue|0,176,0|80,0 80,20 4,100
+
+# Magnifying glass | magnifier, hand lens, magnifying lens
+= A lens, thicker in the middle, that bends light and makes things look bigger.
+Lens|Lens|Bends the light towards the middle.|lofted z|96,96,12|glass|0,190,0|0,12,12 22,84,84 50,100,100 78,84,84 100,12,12 r100
+Rim|Frame|Protects the edge of the lens.|torus z|108,108,9|steel|0,190,0
+Ferrule|Handle|Joins the rim to the handle.|turned y|15,26,15|brass|0,126,0|90,0 100,30 60,100
+Handle|Handle|For holding it steady.|turned y|24,114,24|wood brown|0,57,0|60,0 96,10 80,45 100,75 62,100
+
+# Compass | magnetic compass
+= A light magnet on a needle point. It turns until it points north.
+Case|Case|Made of brass, which does not disturb the magnet.|turned y|80,18,80|brass|0,9,0|92,0 100,20 100,100 top sharp
+Dial|Dial|Shows the directions.|cylinder y|70,1.5,70|white-paint|0,7,0
+North mark|Dial|Shows where north should be.|flat y|8,1,12|plastic red|0,8,28|0,100 100,100 50,0
+Direction marks|Dial|East, south and west.|box y|4,1,4|plastic black|28,8,0;-28,8,0;0,8,-28
+Pivot|Needle|A sharp point with hardly any friction.|turned y|5,9,5|steel|0,11,0|100,0 50,20 6,100
+North half|Needle|The end of the magnet that points north.|flat y|9,1.4,28|steel red|0,14.5,14|0,100 100,100 50,0 sharp
+South half|Needle|The end of the magnet that points south.|flat y|9,1.4,28|steel|0,14.5,-14|0,0 100,0 50,100 sharp
+Glass cover|Case|Keeps the wind off the needle.|cylinder y|72,2,72|glass|0,17,0
+Ring|Case|For a cord.|torus y|24,4,24|brass|0,10,-52
+
+# Thermometer | glass thermometer, clinical thermometer
+= A liquid that grows when it warms and climbs a thin tube.
+Glass tube|Tube|Protects the thin channel.|turned y|10,220,10|glass|0,124,0|80,0 100,4 100,96 40,100
+Bulb|Liquid|Holds most of the liquid.|turned y|11,22,11|glass red|0,11,0|30,0 90,20 100,60 60,100
+Red column|Liquid|The warmer it gets, the higher it climbs.|cylinder y|2.4,120,2.4|glass red|0,80,2
+Back plate|Scale|Carries the scale.|lofted y|44,250,6|wood|0,140,-9|0,90,100 6,100,100 94,100,100 100,80,100 r20
+Long marks|Scale|Every ten degrees.|box x|14,1.2,1|plastic black|13,50,-5.6;13,75,-5.6;13,100,-5.6;13,125,-5.6;13,150,-5.6;13,175,-5.6;13,200,-5.6
+Clips|Scale|Hold the tube.|torus y|14,3,14|steel|0,40,0;0,215,0
+
+# Balance scale | weighing scale, beam balance, weighing balance, scales, scale
+= A lever with equal arms. It is level when both sides weigh the same.
+Base|Stand|Keeps the stand upright.|turned y|180,26,180|wood brown|0,13,0|100,0 100,30 84,60 30,100
+Pillar|Stand|Carries the pivot.|turned y|26,360,26|brass|0,200,0|80,0 50,10 42,80 60,92 90,100
+Beam|Beam|A lever that turns about its middle.|flat z|420,40,8|brass|0,392,0|0,40 40,30 50,0 60,30 100,40 100,60 60,75 50,100 40,75 0,60
+Pivot|Beam|A sharp edge, so there is almost no friction.|cylinder z|14,14,22|steel|0,392,0
+Pointer|Beam|Shows when the beam is level.|flat z|10,120,3|steel red|0,320,8|50,0 100,90 80,100 20,100 0,90 sharp
+Left chains|Pans|Hang the pan from the beam.|bent y|110,190,4|steel|-205,292,0|0,0,50 50,100,50 100,0,50 sharp t3
+Right chains|Pans|Hang the pan from the beam.|bent y|110,190,4|steel|205,292,0|0,0,50 50,100,50 100,0,50 sharp t3
+Pans|Pans|Hold what is weighed.|turned y|130,24,130|brass|-205,190,0;205,190,0|20,0 70,30 94,80 100,100 top
+Weights|Weights|Their mass is known exactly.|turned y|30,42,30|brass|-222,212,0;-188,212,0|100,0 100,60 50,68 34,76 60,86 50,100
+Apple|Weights|What is being weighed.|turned y|62,56,62|organic red|205,216,0|40,0 80,12 100,55 84,88 46,100
+
+# Pendulum | simple pendulum
+= A weight on a string. Its swing time depends only on the length of the string.
+Base|Stand|Keeps the stand from tipping.|lofted y|200,20,140|wood brown|0,10,0|0,100,100 60,100,100 100,94,92 r14
+Post|Stand|Holds the arm up.|cylinder y|14,420,14|steel|0,225,-50
+Arm|Stand|Holds the string away from the post.|cylinder z|12,12,90|steel|0,425,-14
+Clamp|Stand|Fixes the arm at any height.|box y|24,26,24|dark-metal|0,425,-50
+String|Pendulum|Light and does not stretch.|bent y|100,290,2|fabric white|50,276,24|0,100,50 100,0,50 sharp t90
+Bob|Pendulum|Heavy, so air hardly slows it.|sphere|40,40,40|brass|106,118,24
+Lowest point mark|Scale|The bob is fastest here.|cone y|10,14,10|plastic red|0,27,24
+
+# Horseshoe magnet | magnet, u magnet
+= Both poles side by side, so the field between them is strong.
+Bend|Magnet|Joins both arms and guides the field.|bent y|110,120,24|painted-metal red|0,110,0|10,0,50 10,45,50 25,86,50 50,100,50 75,86,50 90,45,50 90,0,50 t22
+North pole|Poles|The field lines leave here.|box y|24,34,24|steel|-43,34,0
+South pole|Poles|The field lines enter here.|box y|24,34,24|steel|43,34,0
+Nails|Work|Iron becomes a magnet while it is near.|cylinder x|90,4,4|dark-metal|0,14,-6;0,14,4
+Paper clips|Work|Pulled up from the table.|torus x|3,16,16|steel|-43,8,0;43,8,0
+
+# Binoculars | binocular, field glasses
+= Two small telescopes side by side. Prisms fold the light, so they stay short.
+Left barrel|Body|Holds the lenses in line.|turned z|56,56,120|rubber black|-38,36,10|56,0 60,30 84,45 88,62 100,75 100,100 both
+Right barrel|Body|Holds the lenses in line.|turned z|56,56,120|rubber black|38,36,10|56,0 60,30 84,45 88,62 100,75 100,100 both
+Front lenses|Optics|Gather the light.|cylinder z|48,48,6|glass blue|-38,36,62;38,36,62
+Prisms|Optics|Turn the picture the right way up.|flat y|30,24,30|glass|-38,36,4;38,36,4|0,0 100,0 50,100 sharp
+Eyepieces|Optics|Make the picture bigger.|turned z|36,36,24|plastic black|-38,36,-60;38,36,-60|100,0 100,30 86,40 86,100 both
+Eye lenses|Optics|The eye looks in here.|cylinder z|24,24,4|glass|-38,36,-66;38,36,-66
+Bridge|Body|A hinge that fits the distance between your eyes.|lofted y|40,16,60|plastic black|0,36,4|0,100,90 50,90,100 100,100,90 r20
+Focus wheel|Focus|Moves the eyepieces in and out.|gear z|24,24,22|rubber black|0,50,-10|n30
+
+# Loudspeaker | speaker, music speaker, loud speaker
+= A coil in a magnet shakes a paper cone, and the cone shakes the air.
+Cabinet|Box|Stops the sound from the back cancelling the front.|box y|220,340,20|wood brown|0,170,-90
+Cabinet sides|Box|Close the box.|box y|16,340,190|wood brown|-102,170,5;102,170,5
+Cabinet top and bottom|Box|Close the box.|box x|190,16,190|wood brown|0,332,5;0,8,5
+Front board|Box|Carries the drivers.|box z|190,310,14|plastic black|0,170,88
+Woofer cone|Woofer|Large paper cone that moves slowly for low notes.|turned z|150,150,40|fabric grey|0,120,84|24,0 34,20 92,92 100,100 both
+Woofer edge|Woofer|Soft ring that lets the cone move.|torus z|162,162,10|rubber black|0,120,102
+Dust cap|Woofer|Keeps dust out of the coil.|dome z|46,46,14|fabric black|0,120,84
+Voice coil|Woofer|The changing current in it pushes against the magnet.|coil z|36,36,26|copper|0,120,56|n8
+Magnet|Woofer|Its steady field gives the coil something to push on.|turned z|90,90,30|dark-metal|0,120,28|100,0 100,45 90,50 100,55 100,100
+Tweeter|Tweeter|Small dome that moves fast for high notes.|dome z|34,34,14|aluminium|0,254,100
+Tweeter plate|Tweeter|Spreads the high notes.|turned z|90,90,10|plastic black|0,254,97|100,0 100,60 44,40 40,100 both
+Bass port|Box|Opening that helps the lowest notes.|torus z|40,40,8|plastic black|-62,204,96
+
+# Microphone | mic
+= Sound shakes a thin skin with a coil on it. In a magnet, that makes a current.
+Grille|Head|Protects the skin and lets sound in.|sphere|54,54,54|steel|0,204,0
+Grille ring|Head|Joins both halves of the grille.|torus y|57,6,57|dark-metal|0,202,0
+Diaphragm|Capsule|Thin skin that moves with the sound.|dome y|30,5,30|plastic white|0,196,0
+Coil|Capsule|Moves with the skin and makes a current.|coil y|20,12,20|copper|0,186,0|n6
+Magnet|Capsule|Its field makes the current.|cylinder y|14,18,14|dark-metal|0,180,0
+Body|Body|Fits the hand.|turned y|48,160,48|dark-metal black|0,105,0|50,0 54,20 74,70 84,88 100,100 top
+Switch|Body|Turns the sound on or off.|lofted y|10,24,8|plastic red|0,132,19|0,80,80 50,100,100 100,80,80 r60
+Plug|Cable|Connects the cable.|cylinder y|20,26,20|steel|0,14,0
+Cable|Cable|Carries the small current away.|bent x|160,16,80|rubber black|78,8,20|0,100,0 20,0,10 70,0,80 100,0,100 t30
+
+# Solar panel | solar cell, photovoltaic panel
+= Light frees electrons in thin silicon plates, and that is a current.
+Frame long sides|Frame|Stiff edge for mounting.|box x|1000,36,24|aluminium|0,420,297;0,980,-297
+Cells|Cells|Dark silicon that turns light into electricity.|bent y|20,560,560|glass blue|0,700,0|50,0,100 50,100,0 t1
+Glass|Cells|Lets light in and keeps rain out.|flat x|980,596,630|glass blue|0,704,0|0,96 97,0 100,4 3,100 sharp
+Cell lines|Cells|Thin wires that collect the current.|bent y|6,560,594|steel|-320,712,6;-160,712,6;0,712,6;160,712,6;320,712,6|50,100,0 50,0,100 t1
+Front legs|Stand|Tilt the panel to the sun.|cylinder y|30,410,30|steel|-420,205,286;420,205,286
+Back legs|Stand|Taller than the front legs.|cylinder y|30,970,30|steel|-420,485,-296;420,485,-296
+Junction box|Electrical|Joins the wires.|box y|110,60,40|plastic black|0,760,-110
+Cable|Electrical|Carries the current away.|bent y|40,740,120|rubber black|0,370,-170|50,100,100 50,60,20 50,0,0 t10
+
+# Traffic light | traffic signal, stop light, traffic lights
+= Three lamps that tell drivers to stop, get ready or go.
+Pole|Post|Raises the lamps so all drivers can see them.|cylinder y|110,2600,110|painted-metal grey|0,1300,0
+Base plate|Post|Bolted to the ground.|turned y|320,60,320|dark-metal|0,30,0|100,0 100,40 44,60 40,100
+Housing|Signal|Keeps out the rain.|lofted y|340,980,240|painted-metal black|0,3000,20|0,92,92 4,100,100 96,100,100 100,92,92 r14
+Red light|Signal|Stop.|turned z|220,220,40|glass red|0,3310,150|100,0 90,60 30,100
+Yellow light|Signal|Get ready.|turned z|220,220,40|glass yellow|0,3000,150|100,0 90,60 30,100
+Green light|Signal|Go.|turned z|220,220,40|glass green|0,2690,150|100,0 90,60 30,100
+Visors|Signal|Shade the lamps, so sunlight does not make them look lit.|bent z|260,120,150|painted-metal black|0,3400,210;0,3090,210;0,2780,210|0,0,50 10,60,50 50,100,50 90,60,50 100,0,50 t16
+Control box|Electrical|Times the lamps.|box y|260,420,200|painted-metal grey|0,1000,150
+
+# Street lamp | street light, lamp post, streetlight
+= A lamp on a high arm, so its light reaches far along the road.
+Base|Post|Bolted to the ground. The wires come in here.|turned y|360,700,360|painted-metal grey|0,350,0|100,0 100,8 66,14 62,92 46,100
+Pole|Post|Tapered, because the bottom carries the most.|turned y|170,6000,170|painted-metal grey|0,3600,0|100,0 60,100
+Arm|Arm|Holds the lamp over the road.|bent z|90,900,1700|painted-metal grey|0,6980,820|50,0,0 50,60,14 50,92,50 50,100,100 t10
+Lamp housing|Lamp|Keeps rain out and leads the heat away.|lofted z|300,150,760|painted-metal grey|0,7430,1980|0,40,60 25,90,100 80,100,100 100,60,40 r60
+Light panel|Lamp|LEDs that shine downwards.|lofted z|240,30,520|glass white|0,7350,2020|0,80,100 50,100,100 100,70,100 r40
+Light sensor|Controls|Turns the lamp on when it gets dark.|turned y|80,70,80|plastic blue|0,7540,1950|100,0 100,50 60,100
+Service door|Electrical|Opens for repairs.|box z|120,300,12|dark-metal|0,360,112
+
+# Mailbox | post box, letter box, postbox, letterbox
+= A box with a slot for letters and a locked door.
+Body|Box|Keeps the letters dry.|turned y|420,1200,420|painted-metal red|0,680,0|100,0 100,100 99,50
+Base|Box|Heavy foot.|turned y|480,90,480|painted-metal black|0,45,0|100,0 100,70 90,100
+Cap|Box|Leads the rain away from the slot.|turned y|500,170,500|painted-metal red|0,1360,0|92,0 100,14 98,30 70,60 30,86 6,100
+Slot frame|Slot|Takes in letters but not hands.|lofted z|300,80,40|painted-metal red|0,1180,206|0,100,100 100,94,86 r20
+Slot|Slot|The letters go in here.|box z|230,24,12|dark-metal black|0,1180,226
+Notice plate|Front|Shows the times of collection.|box z|170,130,10|white-paint|0,1010,208
+Door|Front|Opened to collect the letters.|lofted z|270,460,60|painted-metal red|0,620,190|0,100,100 100,96,97 r10
+Lock|Front|Only the postal worker has the key.|turned z|40,40,16|brass|100,640,226|100,0 90,100
+
+# Fire hydrant | hydrant
+= A valve on the water main with outlets for fire hoses.
+Barrel|Body|Water rises in it when the valve is opened.|turned y|210,480,210|painted-metal red|0,300,0|100,0 100,4 84,6 82,90 100,93 100,100
+Base flange|Body|Bolted to the pipe in the ground.|turned y|320,60,320|painted-metal red|0,30,0|100,0 100,60 72,70 70,100
+Flange bolts|Body|Hold it to the pipe.|bolt y|28,40,28|steel|0,50,0 y130*8
+Bonnet|Top|Covers the valve rod.|turned y|230,150,230|painted-metal red|0,612,0|100,0 100,14 90,40 60,76 30,100
+Operating nut|Top|Turned with a big wrench to open the water.|bolt y|56,70,56|brass|0,715,0
+Side outlets|Outlets|Fit the fire hoses.|cylinder x|350,110,110|painted-metal red|0,420,0
+Side caps|Outlets|Keep dirt out.|flat x|40,130,130|steel|-190,420,0;190,420,0|30,0 70,0 100,30 100,70 70,100 30,100 0,70 0,30 sharp
+Front outlet|Outlets|Larger, for the fire engine's pump.|cylinder z|150,150,120|painted-metal red|0,390,130
+Front cap|Outlets|Keeps dirt out.|flat z|170,170,44|steel|0,390,206|30,0 70,0 100,30 100,70 70,100 30,100 0,70 0,30 sharp
+
+# House | home, small house, cottage, hut
+= Walls carry a sloped roof that sheds the rain.
+Foundation|Structure|Spreads the weight over the ground.|box y|8400,400,6400|concrete|0,200,0
+Walls|Structure|Carry the roof and keep the weather out.|box y|8000,2900,6000|white-paint cream|0,1850,0
+Gables|Structure|Close the ends under the roof.|flat x|7900,2100,6000|white-paint cream|0,4340,0|0,0 100,0 50,100 sharp
+Front roof slope|Roof|Rain runs down it.|flat x|9000,2500,3700|ceramic red|0,4360,1810|0,96 97,0 100,8 4,100 sharp
+Back roof slope|Roof|Rain runs down it.|flat x|9000,2500,3700|ceramic red|0,4360,-1810|100,96 3,0 0,8 96,100 sharp
+Ridge|Roof|Covers the joint at the top.|cylinder x|9000,220,220|ceramic red|0,5580,0
+Chimney|Roof|Leads the smoke out above the roof.|lofted y|800,1900,800|stone red|2300,5350,-1000|0,86,86 86,86,86 88,100,100 100,100,100 r4 sharp
+Door|Openings|The way in.|box z|1050,2150,120|wood brown|0,1480,3010
+Door knob|Openings|Opens the latch.|sphere|90,90,90|brass|380,1450,3110
+Window glass|Openings|Lets the light in.|box z|1200,1200,60|glass blue|-2500,1950,3010;2500,1950,3010
+Window frames|Openings|Hold the glass.|frame z|1400,1400,120|white-paint|-2500,1950,3030;2500,1950,3030
+Window bars|Openings|Divide the glass.|box y|60,1200,100|white-paint|-2500,1950,3040;2500,1950,3040
+Doorstep|Openings|Step up to the door.|box y|1800,200,900|stone|0,100,3600
+
+# Water tower | overhead water tank, water tank
+= Water stored high up. Its weight gives the pressure in the taps.
+Tank|Tank|Holds water for a whole neighbourhood.|turned y|9000,5200,9000|painted-metal blue|0,18000,0|20,0 70,14 96,36 100,46 100,80 94,86 40,97 8,100 shell
+Water|Tank|The higher it stands, the higher the pressure.|turned y|8600,3300,8600|water|0,17300,0|20,0 70,22 98,58 100,100
+Legs|Tower|Carry the heavy tank.|cylinder y|420,16800,420|steel|0,8400,0 y3500*6
+Lower ring|Tower|Ties the legs together.|torus y|7400,260,7400|steel|0,5500,0
+Upper ring|Tower|Ties the legs together.|torus y|7400,260,7400|steel|0,11000,0
+Riser pipe|Pipes|Water goes up and comes down in it.|cylinder y|900,15500,900|painted-metal blue|0,7750,0
+Walkway|Tank|For checking the tank.|tube y|10000,160,10000|steel|0,17700,0
+Railing|Tank|Keeps people from falling.|torus y|10000,120,10000|steel|0,18800,0;0,18300,0
+Footings|Tower|Spread the load over the ground.|turned y|1300,600,1300|concrete|0,300,0 y3500*6|100,0 100,40 60,60 56,100
+Vent|Tank|Lets air in as the water leaves.|turned y|900,700,900|painted-metal blue|0,20900,0|60,0 60,40 100,50 20,100
+
+# Water well | well, village well
+= A deep lined hole with a rope, a bucket and a crank.
+Wall|Shaft|Stops people and dirt from falling in.|turned y|1500,900,1500|stone grey|0,450,0|100,0 96,10 96,84 104,86 104,100 both
+Water|Shaft|Ground water that seeps in.|turned y|1240,60,1240|water|0,120,0|100,0 100,100 99,50
+Posts|Frame|Carry the roller and the roof.|box y|110,1430,110|wood brown|-700,1585,0;700,1585,0
+Roller|Winch|The rope winds up on it.|turned x|1100,190,190|wood|0,1650,0|80,0 80,16 60,20 60,80 80,84 80,100
+Crank|Winch|A long lever, so the bucket feels lighter.|bent y|360,330,40|dark-metal|900,1510,0|0,100,50 45,100,50 45,0,50 100,0,50 sharp t90
+Rope|Winch|Lifts the bucket.|cylinder y|28,560,28|fabric cream|0,1290,0
+Coils of rope|Winch|Wound rope.|coil x|320,250,250|fabric cream|0,1650,0|n9
+Bucket|Bucket|Brings up the water.|turned y|300,280,300|wood brown|0,900,0|76,0 100,100 99,98 top
+Bucket handle|Bucket|The rope is tied here.|bent y|280,160,14|steel|0,1000,0|0,0,50 10,60,50 50,100,50 90,60,50 100,0,50 t9
+Front roof slope|Roof|Keeps leaves and rain out.|flat x|1900,620,860|ceramic red|0,2480,400|0,92 95,0 100,10 6,100 sharp
+Back roof slope|Roof|Keeps leaves and rain out.|flat x|1900,620,860|ceramic red|0,2480,-400|100,92 5,0 0,10 94,100 sharp
+
+# Tent | camping tent
+= Thin cloth pulled tight by poles, ropes and pegs.
+Left wall|Cloth|Sheds the rain.|flat z|1240,1420,2300|fabric orange|-590,720,0|0,0 5,0 100,96 97,100 sharp
+Right wall|Cloth|Sheds the rain.|flat z|1240,1420,2300|fabric orange|590,720,0|100,0 95,0 0,96 3,100 sharp
+Back wall|Cloth|Closes the back.|flat z|2300,1360,14|fabric cream|0,690,-1130|0,0 100,0 50,100 sharp
+Left door flap|Door|Rolls aside.|flat z|1000,1330,14|fabric cream|-640,680,1130|0,0 70,0 100,100 sharp
+Right door flap|Door|Rolls aside.|flat z|1000,1330,14|fabric cream|640,680,1130|100,0 30,0 0,100 sharp
+Poles|Frame|Hold the ridge up.|cylinder y|34,1460,34|aluminium|0,730,1160;0,730,-1160
+Ground sheet|Cloth|Keeps the damp out.|box y|2340,16,2280|fabric green|0,8,0
+Front rope|Ropes|Pulls the ridge tight.|bent z|14,1440,1000|fabric white|0,730,1660|50,100,0 50,0,100 t2
+Back rope|Ropes|Pulls the ridge tight.|bent z|14,1440,1000|fabric white|0,730,-1660|50,100,100 50,0,0 t2
+Pegs|Ropes|Hold the ropes in the ground.|cone y|40,130,40|steel|0,40,2170;0,40,-2170;-1200,40,1000;1200,40,1000;-1200,40,-1000;1200,40,-1000
+
+# Park bench | bench, garden bench
+= Wooden slats on cast iron ends.
+Seat slats|Seat|Flat strips with gaps, so the rain runs off.|box x|1500,30,80|wood|0,440,190;0,436,95;0,430,0;0,426,-95
+Back slats|Back|Support the back.|box x|1500,90,26|wood|0,570,-190;0,690,-215;0,810,-240
+Left end|Frame|Cast iron that carries the load.|bent y|50,900,560|dark-metal black|-640,450,-10|50,0,100 50,40,94 50,46,60 50,46,28 50,100,0 t11
+Right end|Frame|Cast iron that carries the load.|bent y|50,900,560|dark-metal black|640,450,-10|50,0,100 50,40,94 50,46,60 50,46,28 50,100,0 t11
+Back legs|Frame|Stop the bench from tipping backwards.|bent y|50,430,190|dark-metal black|-640,215,-200;640,215,-200|50,0,0 50,60,40 50,100,100 t26
+Armrests|Frame|Support the arms.|bent z|56,230,470|dark-metal black|-640,570,20;640,570,20|50,90,0 50,100,50 50,88,92 50,40,100 50,0,80 t13
+Bolts|Frame|Hold the slats.|sphere|22,22,22|steel|-640,456,190;640,456,190;-640,452,95;640,452,95
+
+# Swing | playground swing, jhula
+= A seat on two chains. It swings like a pendulum.
+Left front leg|Frame|Leans, so the frame cannot tip.|bent y|40,2300,900|painted-metal blue|-1100,1150,450|50,0,100 50,100,0 t9
+Left back leg|Frame|Leans, so the frame cannot tip.|bent y|40,2300,900|painted-metal blue|-1100,1150,-450|50,0,0 50,100,100 t9
+Right front leg|Frame|Leans, so the frame cannot tip.|bent y|40,2300,900|painted-metal blue|1100,1150,450|50,0,100 50,100,0 t9
+Right back leg|Frame|Leans, so the frame cannot tip.|bent y|40,2300,900|painted-metal blue|1100,1150,-450|50,0,0 50,100,100 t9
+Top beam|Frame|Carries the swing.|cylinder x|2300,90,90|painted-metal blue|0,2300,0
+Side bars|Frame|Tie the legs together.|cylinder z|50,50,1000|painted-metal blue|-1100,1000,0;1100,1000,0
+Chains|Swing|Long chains swing slowly.|cylinder y|16,1720,16|steel|-240,1410,0;240,1410,0
+Seat|Swing|Carries the rider.|bent x|560,60,200|rubber black|0,530,0|0,100,50 30,20,50 50,0,50 70,20,50 100,100,50 t60
+Bearings|Swing|The swing turns here with little friction.|torus x|20,80,80|steel|-240,2262,0;240,2262,0
+
+# Anchor | ship anchor, boat anchor
+= Its arms dig into the sea bed when the ship pulls sideways.
+Shank|Anchor|Long lever that turns the arms into the ground.|lofted y|90,1200,70|dark-metal|0,680,0|0,100,100 60,72,86 100,60,72 r30
+Arms|Anchor|Dig into the sea bed.|bent z|960,420,90|dark-metal|0,250,0|0,100,50 12,48,50 32,10,50 50,0,50 68,10,50 88,48,50 100,100,50 t21
+Left fluke|Anchor|Broad plate that holds a lot of sand.|flat z|190,230,60|dark-metal|-430,400,0|0,30 40,100 100,24 60,0 sharp
+Right fluke|Anchor|Broad plate that holds a lot of sand.|flat z|190,230,60|dark-metal|430,400,0|100,30 60,100 0,24 40,0 sharp
+Stock|Anchor|Lies across the arms, so one arm always points down.|turned z|70,70,840|dark-metal|0,1160,0|60,0 100,3 60,8 80,50 60,92 100,97 60,100
+Ring|Chain|The chain is fixed here.|torus x|34,190,190|steel|0,1350,0
+Chain links|Chain|Heavy chain keeps the pull low and sideways.|torus z|100,150,26|steel|0,1490,0;0,1700,0
+Turned links|Chain|Every second link is turned.|torus x|26,150,100|steel|0,1595,0;0,1805,0
+
+# Rowing boat | row boat, rowboat, boat, wooden boat, dinghy
+= A hollow hull that floats because it pushes away its own weight of water.
+Hull|Hull|Pushes water aside, and the water pushes back up.|lofted z|1400,480,3800|wood brown|0,240,0|0,60,96 14,82,96 45,100,100 75,78,100 92,34,100 100,8,100 r55
+Inside|Hull|The hollow space keeps the boat light.|lofted z|1230,30,3300|wood|0,474,-60|0,58,100 14,80,100 45,100,100 75,76,100 94,28,100 100,8,100 r20
+Rim|Hull|Stiffens the edge.|bent z|1420,40,3820|wood red|0,490,0|20,50,0 5,50,18 0,50,45 10,50,75 34,50,93 50,50,100 66,50,93 90,50,75 100,50,45 95,50,18 80,50,0 t3
+Seats|Seats|Keep the sides apart and carry the rowers.|box x|1260,40,240|wood|0,520,-900;0,520,100
+Front seat|Seats|For a passenger.|box x|820,40,220|wood|0,520,1050
+Oarlocks|Oars|The oars turn here.|torus z|80,80,20|brass|-690,560,-300;690,560,-300
+Left oar|Oars|A lever that pushes against the water.|bent x|1900,420,60|wood|-1120,520,-300|0,0,50 100,100,50 t12
+Right oar|Oars|A lever that pushes against the water.|bent x|1900,420,60|wood|1120,520,-300|100,0,50 0,100,50 t12
+Oar blades|Oars|Broad ends that grip the water.|lofted x|620,30,170|wood red|-2260,290,-300;2260,290,-300|0,80,80 50,100,100 100,80,80 r50
+
+# Dumbbell | dumb bell, gym weight, weights
+= A short bar with a weight at each end.
+Bar|Bar|Fits the hand.|turned x|360,30,30|steel|0,90,0|90,0 90,30 84,34 100,50 84,66 90,70 90,100
+Inner plates|Weights|Heavy iron.|turned x|34,180,180|dark-metal black|-95,90,0;95,90,0|30,0 94,4 100,30 100,70 94,96 30,100
+Outer plates|Weights|Heavy iron.|turned x|28,140,140|dark-metal black|-127,90,0;127,90,0|30,0 94,4 100,30 100,70 94,96 30,100
+Collars|Weights|Lock the plates on the bar.|gear x|22,56,56|steel|-154,90,0;154,90,0|n10
+
+# Trophy | cup trophy, winner cup, award
+= A cup given to a winner.
+Base|Base|Heavy, so the cup stands safely.|lofted y|130,70,130|wood brown|0,35,0|0,100,100 24,100,100 34,86,86 100,80,80 r6 sharp
+Name plate|Base|Carries the winner's name.|box z|60,26,4|brass|0,42,58
+Stem|Cup|Lifts the cup.|turned y|70,90,70|brass gold|0,112,0|100,0 92,8 40,20 24,40 50,52 24,64 40,100
+Cup|Cup|The prize.|turned y|150,150,150|brass gold|0,226,0|26,0 60,10 86,34 88,70 100,100 top
+Left handle|Cup|Shaped like an ear.|bent y|60,110,14|brass gold|-92,242,0|100,95,50 40,100,50 0,72,50 30,40,50 70,20,50 100,0,50 t18
+Right handle|Cup|Shaped like an ear.|bent y|60,110,14|brass gold|92,242,0|0,95,50 60,100,50 100,72,50 70,40,50 30,20,50 0,0,50 t18
+Star|Cup|Decoration.|flat z|46,46,14|painted-metal red|0,250,75|50,100 38,64 0,62 30,38 20,0 50,22 80,0 70,38 100,62 62,64 sharp
+
+# Whistle | referee whistle, sports whistle
+= Air splits on a sharp edge and swirls in a round room, which makes the note.
+Chamber|Body|Its size sets the note.|turned x|22,38,38|painted-metal red|0,20,-14|94,0 100,8 100,92 94,100 both
+Side walls|Body|Close the room.|cylinder x|3,37,37|painted-metal red|-10,20,-14;10,20,-14
+Mouthpiece|Body|Leads the air to the edge.|lofted z|22,14,44|painted-metal red|0,31,20|0,100,100 60,96,90 100,90,60 r16
+Sound edge|Body|Splits the air, and this starts the sound.|flat x|18,5,10|steel|0,40,-6|0,0 100,0 0,100 sharp
+Ball|Inside|Rolls round and makes the note tremble.|sphere|13,13,13|wood|0,12,-14
+Ring|Body|For the cord.|torus x|3,15,15|steel|0,22,-39
+
+# Shuttlecock | badminton shuttlecock, shuttle, birdie
+= Light feathers behind a heavy tip, so it always flies tip first.
+Cork tip|Tip|The heavy end flies first.|turned y|27,26,27|fabric white|0,13,0|10,0 60,8 90,34 100,70 98,100
+Band|Tip|Covers the joint.|turned y|28,5,28|fabric green|0,24,0|100,0 100,100 99,50
+Feathers|Skirt|Slow it down through the air.|turned y|66,60,66|fabric white|0,57,0|45,0 100,100 both
+Quills|Skirt|Stiff middle of each feather.|cylinder y|1.4,18,1.4|organic cream|0,31,0 y13.5*16
+Lower thread|Skirt|Ties the quills together.|torus y|38,1.6,38|fabric white|0,40,0
+Upper thread|Skirt|Ties the quills together.|torus y|46,1.6,46|fabric white|0,48,0
+
+# Basketball hoop | basketball net, basket, basketball
+= A ring exactly 3.05 metres above the floor, with a board behind it.
+Pole|Stand|Keeps the board out of the players' way.|bent y|160,3300,900|painted-metal blue|0,1650,-800|50,0,0 50,55,0 50,84,20 50,100,100 t17
+Base|Stand|Heavy, so the stand cannot tip.|lofted y|1000,260,1400|plastic black|0,130,-1000|0,100,100 60,96,97 100,60,70 r20
+Backboard|Board|Shots can bounce off it into the ring.|box z|1800,1050,30|white-paint|0,3425,-330
+Board edge|Board|Shows where the board ends.|frame z|1820,1070,34|painted-metal red|0,3425,-330
+Aiming square|Board|A good place to aim.|frame z|590,450,40|painted-metal red|0,3290,-328
+Ring|Ring|Almost twice as wide as the ball.|torus y|450,20,450|painted-metal orange|0,3050,-85
+Bracket|Ring|Holds the ring on the board.|box y|140,80,60|painted-metal orange|0,3050,-310
+Net|Ring|Slows the ball, so everyone sees the score.|turned y|440,420,440|fabric white|0,2830,-85|58,0 56,30 72,65 100,100 both
+Ball|Ball|Air inside pushes back, so it bounces.|sphere|240,240,240|rubber orange|650,120,500
+
+# Bowling pin | bowling, bowling ball and pin
+= A pin with its weight low down, and a heavy ball.
+Pin|Pin|Falls only when it is pushed hard or high.|turned y|121,380,121|plastic white|0,190,0|42,0 48,2 86,20 100,31 84,48 46,62 38,70 48,80 53,88 40,97 12,100
+Stripes|Pin|Mark the neck.|torus y|51,7,51|plastic red|0,262,0;0,276,0
+Base ring|Pin|Protects the edge that lands on the floor.|turned y|52,8,52|plastic|0,4,0|96,0 100,60 99,100
+Bowling ball|Ball|Heavy, so it keeps rolling after a hit.|sphere|216,216,216|plastic blue|230,108,60
+Finger holes|Ball|For the thumb and two fingers.|cylinder y|24,8,24|plastic black|230,212,78;212,212,44;248,212,44
+
+# Tabla | tabla drum, tabla drums
+= A pair of drums. The black spot of paste makes the skin ring with a clear note.
+Dayan body|Dayan|Small wooden drum for the high notes.|turned y|210,250,210|wood brown|-150,135,0|94,0 100,20 98,60 90,90 80,100
+Dayan skin|Dayan|Shakes when the fingers hit it.|turned y|166,8,166|leather cream|-150,262,0|100,0 98,70 90,100
+Dayan spot|Dayan|Weight in the middle that gives one clear note.|turned y|70,4,70|organic black|-150,267,0|100,0 86,70 60,100
+Dayan rim|Dayan|Braided leather that keeps the skin tight.|torus y|176,16,176|leather brown|-150,254,0
+Dayan straps|Dayan|Pull the skin tight.|cylinder y|7,190,7|leather cream|-150,150,0 y102*14
+Tuning blocks|Dayan|Hit upwards or downwards to tune the drum.|cylinder y|24,56,24|wood|-150,110,0 y112*7
+Bayan body|Bayan|Metal drum for the deep notes.|turned y|270,240,270|steel|160,130,0|44,0 80,14 100,44 96,76 82,100
+Bayan skin|Bayan|Pressed with the hand to bend the note.|turned y|222,8,222|leather cream|160,254,0|100,0 98,70 90,100
+Bayan spot|Bayan|Off the middle, so the hand can press beside it.|turned y|82,4,82|organic black|176,259,12|100,0 86,70 60,100
+Bayan rim|Bayan|Braided leather that keeps the skin tight.|torus y|236,16,236|leather brown|160,246,0
+Rings|Stand|Cloth rings that keep the drums steady.|torus y|230,46,230|fabric red|-150,20,0;160,20,0
+
+# Xylophone | glockenspiel, metallophone
+= Bars of different lengths. The shorter the bar, the higher its note.
+Long rail|Frame|Carries the bars where they move least.|bent x|430,16,40|wood|0,24,62|0,50,100 100,50,0 t90
+Back rail|Frame|Carries the bars where they move least.|bent x|430,16,40|wood|0,24,-62|0,50,0 100,50,100 t90
+End blocks|Frame|Join both rails.|box z|24,32,170|wood|-216,20,0;216,20,0
+Red bar|Bars|Longest bar, lowest note.|lofted z|42,9,230|painted-metal red|-168,40,0|0,90,90 4,100,100 96,100,100 100,90,90 r30
+Orange bar|Bars|Second note.|lofted z|42,9,215|painted-metal orange|-120,40,0|0,90,90 4,100,100 96,100,100 100,90,90 r30
+Yellow bar|Bars|Third note.|lofted z|42,9,200|painted-metal yellow|-72,40,0|0,90,90 4,100,100 96,100,100 100,90,90 r30
+Green bar|Bars|Fourth note.|lofted z|42,9,186|painted-metal green|-24,40,0|0,90,90 4,100,100 96,100,100 100,90,90 r30
+Light blue bar|Bars|Fifth note.|lofted z|42,9,172|painted-metal blue|24,40,0|0,90,90 4,100,100 96,100,100 100,90,90 r30
+Purple bar|Bars|Sixth note.|lofted z|42,9,158|painted-metal purple|72,40,0|0,90,90 4,100,100 96,100,100 100,90,90 r30
+Pink bar|Bars|Seventh note.|lofted z|42,9,146|painted-metal pink|120,40,0|0,90,90 4,100,100 96,100,100 100,90,90 r30
+Short red bar|Bars|Shortest bar, highest note.|lofted z|42,9,134|painted-metal red|168,40,0|0,90,90 4,100,100 96,100,100 100,90,90 r30
+Mallet sticks|Mallets|Light sticks.|cylinder z|7,7,240|wood|-20,56,60;36,56,60
+Mallet heads|Mallets|Hard balls that make the bars ring.|sphere|24,24,24|rubber blue|-20,60,-64;36,60,-64
+
+# Pulley | pulley system, rope pulley, pulley wheel
+= A wheel that turns a downward pull into an upward lift.
+Wheel|Wheel|Its groove keeps the rope in place.|turned z|180,180,36|steel|0,560,0|100,0 100,10 80,32 80,68 100,90 100,100
+Axle|Wheel|The wheel turns on it.|cylinder z|24,24,90|dark-metal|0,560,0
+Side plates|Frame|Hold the axle from both sides.|flat z|70,240,8|painted-metal yellow|0,610,28;0,610,-28|20,0 80,0 100,16 80,60 80,100 20,100 20,60 0,16
+Top block|Frame|Joins the plates.|box y|60,40,70|painted-metal yellow|0,720,0
+Hook|Frame|Hangs the pulley from a beam.|bent y|80,120,18|steel|0,790,0|50,0,50 50,30,50 90,50,50 90,85,50 50,100,50 14,85,50 14,66,50 t24
+Rope|Rope|Pull one side down and the other goes up.|bent y|170,520,14|fabric cream|0,390,0|0,0,50 0,66,50 8,85,50 28,96,50 50,100,50 72,96,50 92,85,50 100,66,50 100,20,50 t9
+Load|Load|As heavy as the force you need.|lofted y|150,130,150|dark-metal|-78,65,0|0,100,100 80,100,100 100,70,70 r20 sharp
+Load ring|Load|The rope is tied here.|torus z|44,44,10|steel|-78,140,0
+Handle|Rope|Pull here.|turned x|110,26,26|wood red|78,226,0|70,0 100,20 80,50 100,80 70,100
+
+# Nut and bolt | bolt and nut, bolt, nut, screw
+= A slope wound round a rod. Turning it pulls the parts together with great force.
+Bolt head|Bolt|Six sides for the wrench.|flat y|34,13,30|steel|0,6.5,0|25,0 75,0 100,50 75,100 25,100 0,50 sharp
+Bolt shank|Bolt|Stretches a little and keeps the pull.|cylinder y|17,40,17|steel|0,33,0
+Threaded end|Bolt|The slope that the nut climbs.|turned y|18,50,18|steel|0,78,0|90,0 100,4 90,8 100,12 90,16 100,20 90,24 100,28 90,32 100,36 90,40 100,44 90,48 100,52 90,56 100,60 90,64 100,68 90,72 100,76 90,80 100,84 90,88 100,92 80,100 sharp
+Lower washer|Washers|Spreads the force.|turned y|38,3,38|steel|0,14.5,0|100,0 100,100 99,50
+Plates being joined|Work|Pressed together. Friction holds them.|box y|90,14,70|painted-metal blue|0,23,0;0,37.5,0
+Upper washer|Washers|Spreads the force.|turned y|38,3,38|steel|0,46,0|100,0 100,100 99,50
+Nut|Nut|Its thread fits the bolt.|flat y|34,15,30|brass|0,55,0|25,0 75,0 100,50 75,100 25,100 0,50 sharp
+
+# Spring | coil spring, metal spring
+= Wire that twists a little in every turn. Twice the force makes it twice as short.
+Spring|Spring|Stores energy when it is pressed.|coil y|80,170,80|steel|0,105,0|n8
+Lower plate|Plates|Gives the spring a flat seat.|turned y|110,18,110|painted-metal blue|0,9,0|100,0 100,70 70,80 66,100
+Upper plate|Plates|Spreads the force over the spring.|turned y|110,18,110|painted-metal blue|0,199,0|66,0 70,20 100,30 100,100
+Guide rod|Plates|Stops the spring from bending sideways.|cylinder y|20,230,20|dark-metal|0,120,0
+Weight|Load|Presses the spring together.|turned y|90,70,90|dark-metal|0,243,0|94,0 100,8 100,92 94,100
+
+# Electric plug | plug, power plug, electrical plug
+= Metal pins carry the current. The longest one, earth, keeps you safe.
+Body|Body|Plastic that keeps fingers away from the current.|lofted z|56,52,46|plastic white|0,30,0|0,60,60 40,96,96 60,100,100 100,100,100 r40
+Earth pin|Pins|Thicker and longer, so it connects first.|turned z|9,9,30|brass|0,44,37|100,0 100,86 60,100
+Live and neutral pins|Pins|The current comes in and goes back.|turned z|7,7,24|brass|-11,22,34;11,22,34|100,0 100,86 60,100
+Fuse|Inside|Melts and breaks the circuit if the current is too high.|cylinder x|24,7,7|ceramic|0,32,-4
+Cable grip|Cable|Stops the wires from being pulled out.|turned z|22,22,30|plastic white|0,30,-36|50,0 64,20 60,30 80,50 76,60 100,100
+Cable|Cable|Two current wires and one earth wire.|bent z|50,26,130|rubber black|20,20,-112|10,66,100 14,60,70 60,0,40 100,0,0 t38
+
+# Battery | dry cell, cell, aa battery, battery cell
+= Chemicals push electrons out at one end and pull them in at the other.
+Zinc can|Minus side|Gives electrons to the circuit.|turned y|33,54,33|steel|0,29,0|98,0 100,3 100,97 98,100 top
+Jacket|Case|Label that also insulates the can.|turned y|34.2,50,34.2|plastic red|0,29,0|100,0 100,100 99,50 both
+Gold band|Case|Marks the plus end.|turned y|34.6,12,34.6|brass gold|0,49,0|100,0 100,100 99,50 both
+Paste|Inside|Lets charged particles move between both sides.|turned y|30,46,30|organic|0,29,0|100,0 100,100 99,50
+Carbon rod|Plus side|Collects the current in the middle.|cylinder y|8,52,8|dark-metal black|0,32,0
+Plastic seal|Case|Keeps both sides apart.|turned y|32,3,32|plastic black|0,57,0|100,0 100,60 90,100
+Plus cap|Plus side|Electrons come back here.|turned y|13,6,13|steel|0,60.5,0|100,0 96,60 70,100
+Minus plate|Minus side|Electrons leave here.|turned y|28,2,28|steel|0,1,0|96,0 100,100

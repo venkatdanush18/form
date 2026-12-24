@@ -22,21 +22,28 @@ from build123d import (
 )
 from OCP.BRepTools import BRepTools
 from PIL import Image
+from scipy.interpolate import PchipInterpolator
 from trimesh.visual.material import PBRMaterial
 
+from cad_details import bent_ends, detailed
+
+SCANNED = {"rubber", "wood", "concrete", "stone", "fabric", "leather"}  # the rest are too even for a photo, so src/look/surface.js draws them
 FALLBACK = {  # base colour, metallic, roughness, texture tile in metres
-    "steel": ((190, 196, 200), 1.0, 0.35, 0.25), "dark-metal": ((62, 66, 70), 0.9, 0.5, 0.25), "aluminium": ((214, 217, 220), 1.0, 0.3, 0.25),
-    "copper": ((196, 112, 66), 1.0, 0.32, 0.25), "brass": ((206, 168, 82), 1.0, 0.3, 0.25), "painted-metal": ((168, 48, 40), 0.1, 0.38, 0.5), "white-paint": ((232, 235, 236), 0.0, 0.42, 0.5),
-    "plastic": ((62, 72, 80), 0.0, 0.5, 0.15), "rubber": ((26, 27, 29), 0.0, 0.85, 0.15), "glass": ((170, 210, 220), 0.0, 0.08, 1.0),
+    "steel": ((190, 196, 200), 1.0, 0.24, 0.25), "dark-metal": ((74, 78, 84), 1.0, 0.4, 0.25), "aluminium": ((214, 217, 220), 1.0, 0.34, 0.25),
+    "copper": ((214, 122, 78), 1.0, 0.24, 0.25), "brass": ((222, 180, 96), 1.0, 0.22, 0.25), "painted-metal": ((168, 48, 40), 0.1, 0.38, 0.5), "white-paint": ((232, 235, 236), 0.0, 0.42, 0.5),
+    "plastic": ((62, 72, 80), 0.0, 0.42, 0.15), "rubber": ((26, 27, 29), 0.0, 0.85, 0.15), "glass": ((170, 210, 220), 0.0, 0.08, 1.0),
     "wood": ((150, 104, 66), 0.0, 0.65, 0.6), "concrete": ((150, 150, 146), 0.0, 0.9, 1.5), "stone": ((130, 124, 116), 0.0, 0.9, 1.5),
-    "fabric": ((92, 100, 112), 0.0, 0.95, 0.2), "leather": ((104, 68, 46), 0.0, 0.7, 0.3), "ceramic": ((236, 236, 230), 0.0, 0.2, 0.4),
+    "fabric": ((92, 100, 112), 0.0, 0.95, 0.2), "leather": ((104, 68, 46), 0.0, 0.7, 0.3), "ceramic": ((236, 236, 230), 0.0, 0.16, 0.4),
+    "titanium": ((146, 139, 130), 1.0, 0.42, 0.25), "chrome": ((232, 234, 238), 1.0, 0.07, 0.25), "black-chrome": ((44, 46, 51), 1.0, 0.1, 0.25),
+    "gunmetal": ((98, 104, 113), 1.0, 0.34, 0.25), "anodized": ((52, 104, 176), 1.0, 0.36, 0.25), "carbon-fiber": ((26, 27, 30), 0.0, 0.32, 0.1),
+    "composite": ((206, 209, 211), 0.0, 0.5, 0.2), "marble": ((232, 230, 225), 0.0, 0.2, 0.5), "frosted-glass": ((208, 226, 232), 0.0, 0.62, 1.0),
+    "crystal": ((128, 194, 255), 0.0, 0.07, 0.3), "energy": ((58, 158, 255), 0.0, 0.5, 0.3),
     "water": ((54, 128, 176), 0.0, 0.08, 1.0), "organic": ((112, 140, 92), 0.0, 0.8, 0.3),
 }
 ROUND = {"sphere", "dome", "torus", "gear", "blades", "cage", "coil", "windings", "wheel", "tire", "bolt", "cone", "tube", "cylinder", "shaft", "finned"}
 ROUND |= {"stator", "coils", "rotorcore", "rotorcage", "bearing", "piston", "flywheel", "pulley", "planetary", "brakedisc", "stages", "impeller", "casing", "crankshaft", "camshaft", "cell", "sleeve"}
 PADDED = {"sphere", "dome", "torus", "blades"}
 TAPERED = {"cone", "sphere", "dome"}  # a straight bore would break through their walls
-TEXTURE_ALIAS = {"copper": "steel", "brass": "steel"}
 
 
 def turned(profile: list[tuple[float, float]]):
@@ -484,11 +491,12 @@ def _box(shape, exact: bool) -> tuple[np.ndarray, np.ndarray]:
 
 def fit_to_size(shape, part: dict):
     """Make the solid fill the planned size, whatever the shape code did."""
-    size, exact = part["size"], part["shape"] in PADDED
+    size, exact = part["size"], part["shape"] in PADDED or bool(part.get("drawing"))
     if isinstance(shape, (list, tuple)):
         shape = Compound(children=list(shape))
     low, high = _box(shape, exact)
-    axis = "xyz".index(part["axis"]) if part["shape"] in ROUND else None
+    turned_part = part["drawing"]["make"] == "turned" if part.get("drawing") else part["shape"] in ROUND
+    axis = "xyz".index(part["axis"]) if turned_part else None
     factors = [target / max(b - a, 1e-9) for target, a, b in zip(size, low, high)]
     if axis is not None:
         # Round parts keep their centre line and stay round. Three blades fill less of the box than their circle does.
@@ -520,15 +528,134 @@ def cutter(cut: dict):
     return Pos(*cut["center"]) * solid
 
 
+TURN = {"x": Rot(0, 90, 0), "y": Rot(-90, 0, 0), "z": Rot(0, 0, 0)}
+
+
+def flowing(points: list, steps: int = 6) -> np.ndarray:
+    """More points between the given ones. The curve never swings wider than the points themselves."""
+    points = np.array(points, float)
+    places = np.concatenate([[0], np.cumsum(np.maximum(np.linalg.norm(np.diff(points, axis=0), axis=1), 1e-6))])
+    fine = np.unique(np.concatenate([np.linspace(a, b, steps, endpoint=False) for a, b in zip(places, places[1:])] + [places[-1:]]))
+    return PchipInterpolator(places, points)(fine)
+
+
+def closed_surface(shape) -> bool:
+    size = max(shape.bounding_box().size)
+    vertices, faces = shape.tessellate(size * 0.004, 0.5)
+    BRepTools.Clean_s(shape.wrapped)
+    _, inverse = np.unique(np.round(np.array([[p.X, p.Y, p.Z] for p in vertices]) / (size * 2e-6)), axis=0, return_inverse=True)
+    faces = inverse.reshape(-1)[np.array(faces)]
+    faces = faces[(faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 0] != faces[:, 2])]
+    return bool(trimesh.Trimesh(np.zeros((faces.max() + 1, 3)), faces, process=False).is_watertight)
+
+
+def drawn_shape(part: dict):
+    """The outline that backend/assembly/drawing.py checked, in shares of the part's own space. Sizes are fitted afterwards."""
+    drawing, size = part["drawing"], np.array(part["size"], float)
+    points, make = drawing["points"], drawing["make"]
+    width, height, depth = part["size"]
+    u, v, l = {"x": (depth, height, width), "y": (width, depth, height), "z": (width, height, depth)}[part["axis"]]
+    opened = drawing.get("open", "closed")
+    if part.get("hollow") and opened == "closed":
+        opened = "shell"
+    if make == "turned":
+        r = min(u, v) / 2
+        line = flowing(points) if drawing["curved"] else np.array(points, float)
+        line = [(float(radius) * r, (float(at) - 0.5) * l) for radius, at in line]
+        if opened == "closed":
+            return TURN[part["axis"]] * turned(bent_ends([(0, line[0][1]), *line, (0, line[-1][1])]))
+        wall = min(r, l) * 0.08
+        inner = [(max(radius - wall, r * 0.01), at) for radius, at in line]
+        low, high = line[0][1] + (0 if opened in {"bottom", "both"} else wall), line[-1][1] - (0 if opened in {"top", "both"} else wall)
+        radius_at = lambda at: float(np.interp(at, [item[1] for item in inner], [item[0] for item in inner]))
+        core = [(radius_at(low), low), *[item for item in inner if low < item[1] < high], (radius_at(high), high)]
+        # Cut a little past an open end, so no thin skin is left there.
+        core = [(core[0][0], low - (wall if opened in {"bottom", "both"} else 0)), *core, (core[-1][0], high + (wall if opened in {"top", "both"} else 0))]
+        return TURN[part["axis"]] * (turned([(0, line[0][1]), *line, (0, line[-1][1])]) - turned([(0, core[0][1]), *core, (0, core[-1][1])]))
+    if make == "lofted":
+        def body(inset: float, low: float = 0, high: float = 0):
+            sections = []
+            for index, (at, wide, deep) in enumerate(points):
+                a, b = max(wide * u - 2 * inset, u * 0.02), max(deep * v - 2 * inset, v * 0.02)
+                place = (at - 0.5) * l + (low if index == 0 else high if index == len(points) - 1 else 0)
+                sections.append(Pos(0, 0, place) * RectangleRounded(a, b, min(a, b) * (0.06 + 0.43 * drawing["round"])))
+            return loft(sections, ruled=not drawing["curved"])
+        solid = body(0)
+        if opened != "closed":
+            wall = min(u, v, l) * 0.06
+            solid -= body(wall, -wall if opened in {"bottom", "both"} else wall, wall if opened in {"top", "both"} else -wall)
+        return TURN[part["axis"]] * solid
+    if drawing.get("strokes"):
+        lines = [*drawing["strokes"], points]
+        return Compound(children=[drawn_shape({**part, "drawing": {**drawing, "points": line, "strokes": None}}) for line in lines])
+    if make == "bent":
+        thick = max(sorted(size)[1] * drawing["thick"], max(size) * 0.012) if min(size) > max(size) * 0.02 else min(size)
+        radius = min(thick, max(min(size), max(size) * 0.012)) / 2
+        room = np.maximum(size - 2 * radius, 0)
+        path = [tuple(point) for point in (np.array(points) - 0.5) * room]
+        path = [point for index, point in enumerate(path) if index == 0 or math.dist(point, path[index - 1]) > radius * 0.4]
+        if drawing["curved"]:
+            line = Spline(*path)
+            try:
+                tube = sweep(Plane(origin=line @ 0, z_dir=line % 0) * Circle(radius), path=line)
+                if closed_surface(tube):
+                    return tube
+            except Exception:
+                pass
+            # A bend tighter than the tube folds the surface into itself, so it is built from short rods instead.
+            path = [tuple(line @ (index / 28)) for index in range(29)]
+        return Compound(children=[*[_rod(a, b, radius) for a, b in zip(path, path[1:])], *[Pos(*point) * Sphere(radius) for point in path]])
+    # Flat: cut from a sheet that lies across the thinnest direction, seen from its front, from above or from the right.
+    thin = drawing.get("across", int(size.argmin()))
+    outline = np.array(points, float) - 0.5
+    if drawing["curved"]:
+        closed = flowing([*outline, outline[0]])
+        outline = closed[:-1]
+    across, up = {0: (depth, height), 1: (width, depth), 2: (width, height)}[thin]
+    sheet = Polygon(*[(float(a) * across, float(b) * up) for a, b in outline], align=None)
+    if thin == 0:  # the sheet's own x runs along z, and its y up
+        return Rot(0, -90, 0) * extrude(sheet, size[0] / 2, both=True)
+    if thin == 1:
+        return Rot(-90, 0, 0) * extrude(sheet, size[1] / 2, both=True)
+    return extrude(sheet, size[2] / 2, both=True)
+
+
+def solid_of(part: dict, make):
+    shape = fit_to_size(make(part), part)
+    if not shape.volume or shape.volume <= 0:
+        raise ValueError("empty solid")
+    return shape
+
+
+def seamed(shape, part: dict):
+    """The fine line where the two halves of a housing meet."""
+    across, size = "xyz".index(part["seam"]), part["size"]
+    slab = [value * 1.1 for value in size]
+    slab[across] = max(size) * 0.005
+    return shape - ((shape - shrunk(shape, 0.982)) & Box(*slab))
+
+
 def build_part(part: dict):
-    notes = []
+    notes, shape = [], None
+    if part.get("drawing"):
+        try:
+            shape = solid_of(part, drawn_shape)
+        except Exception as error:
+            notes.append(f"Its own outline could not be drawn ({type(error).__name__}); a plain {part['shape']} is used.")
+            part = {key: value for key, value in part.items() if key != "drawing"}
     try:
-        shape = fit_to_size(world_shape(part), part)
-        if not shape.volume or shape.volume <= 0:
-            raise ValueError("empty solid")
+        shape = shape or solid_of(part, world_shape)
     except Exception as error:
         notes.append(f"Detailed {part['shape']} failed ({type(error).__name__}); a plain block of the same size is used.")
         shape = Box(*part["size"])
+    if not part.get("plain"):
+        shape = detailed(shape, part, shrunk)
+    if part.get("seam"):
+        try:
+            line = seamed(shape, part)
+            shape = line if line.volume > shape.volume * 0.9 else shape
+        except Exception:
+            pass  # only a detail
     for cut in part.get("cuts", []):
         try:
             along = "xyz".index(cut["axis"])
@@ -547,6 +674,40 @@ def build_part(part: dict):
     return (copies[0] if len(copies) == 1 else Compound(children=copies)), notes
 
 
+TOWARDS = {"above": (1, -1), "below": (1, 1), "left": (0, 1), "right": (0, -1), "front": (2, -1), "behind": (2, 1)}
+
+
+def close_gaps(parts: list[dict], shapes: list) -> list:
+    """Slide a part up to the one it is mounted on. The plan let their boxes touch, and a drawn outline can be slimmer than its box."""
+    shapes, at = list(shapes), {part["name"]: index for index, part in enumerate(parts)}
+    for index, part in enumerate(parts):
+        home, place = at.get(part.get("target") or part.get("home")), part.get("mount") or part.get("place")
+        if home is None or place not in TOWARDS or part["count"] != 1 or not (part.get("drawing") or parts[home].get("drawing")):
+            continue
+        axis, sign = TOWARDS[place]
+        limit, near = (part["size"][axis] + parts[home]["size"][axis]) / 2, max(part["size"]) * 0.004
+        moved, step = 0.0, [0.0, 0.0, 0.0]
+        for _ in range(16):  # each step is the free distance, so the part cannot run into the other one
+            step[axis] = sign * moved
+            gap = (Pos(*step) * shapes[index]).distance_to(shapes[home])
+            if gap <= near or moved > limit:
+                break
+            moved += gap
+        if gap <= near < moved <= limit:
+            pass
+        elif part.get("mount") and gap > near:  # beside a slimmer outline there is nothing in that direction, so take the shortest way
+            _, here, there = shapes[index].distance_to_with_closest_points(shapes[home])
+            step = [b - a for a, b in zip(here, there)]
+        else:
+            continue
+        family = {part["name"]}
+        for other_index, other in enumerate(parts):
+            if other_index == index or (other.get("target") or other.get("home")) in family:
+                family.add(other["name"])
+                shapes[other_index] = Pos(*step) * shapes[other_index]
+    return shapes
+
+
 # Some scans are near black, which hides detail on FORM's dark stage.
 BRIGHTNESS = {"plastic": 168, "aluminium": 176, "leather": 84, "wood": 112, "stone": 118}
 
@@ -560,9 +721,11 @@ def brighten(image: Image.Image, target: float) -> Image.Image:
     return Image.fromarray(np.clip((pixels - mean) * min(1.6, target / max(mean, 1)) * (0.25 if mean < 20 else 1) + target, 0, 255).astype(np.uint8))
 
 
+GILT = {(212, 168, 74): "brass", (196, 200, 204): "aluminium"}  # gold and silver, as backend/assembly/looks.py gives them
 PAINTED = {"painted-metal", "white-paint"}
 METALS = {"steel", "dark-metal", "aluminium", "copper", "brass"}
-CLEAR = {"glass": 46, "water": 120}  # how much of it is seen, from 0 to 255
+GLAZED = {"ceramic": (1.0, 0.03), "carbon-fiber": (1.0, 0.04), "marble": (0.6, 0.08), "crystal": (1.0, 0.02), "energy": (0.6, 0.1)}  # a clear top layer: how much, and how rough
+CLEAR = {"glass": 46, "water": 120, "frosted-glass": 150}  # how much of it is seen, from 0 to 255
 
 
 def recoloured(image: Image.Image, colour: tuple[int, int, int]) -> Image.Image:
@@ -580,17 +743,21 @@ def in_file(colour, metallic: float, alpha: int = 255) -> list[int]:
 def material_for(part: dict, textures: Path, cache: dict) -> tuple[PBRMaterial, float, str]:
     """The surface of a part: its material, and the tint and glow that backend/assembly/looks.py gave it."""
     name, tint, glow = part["material"], part.get("tint"), part.get("glow")
+    if tint and tuple(tint) in GILT and name not in {"glass", "water", "fabric", "leather", "rubber"}:
+        name, tint = GILT[tuple(tint)], None  # gold on a cup or a trophy is metal, not yellow paint
     key = (name, tuple(tint or ()), tuple(glow or ()))
     if key in cache:
         return cache[key]
     colour, metallic, roughness, tile = FALLBACK.get(name, FALLBACK["steel"])
+    if name == "energy" and not glow:
+        glow = tint or colour
     if tint:
         colour = tuple(tint)
         if name in METALS:  # colour on metal is paint
             metallic, roughness = 0.0, 0.38
-    folder = textures / TEXTURE_ALIAS.get(name, name)
+    folder = textures / name
     source, options = "", {}
-    if (folder / "color.jpg").is_file() and not glow and not (tint and name in METALS):
+    if name in SCANNED and (folder / "color.jpg").is_file() and not glow and not (tint and name in METALS):
         load = lambda file: Image.open(folder / file).convert("RGB")
         options["baseColorTexture"] = recoloured(load("color.jpg"), colour) if tint else brighten(load("color.jpg"), BRIGHTNESS.get(name, 0))
         if (folder / "normal.jpg").is_file():
@@ -598,8 +765,6 @@ def material_for(part: dict, textures: Path, cache: dict) -> tuple[PBRMaterial, 
         if (folder / "orm.jpg").is_file():
             options["metallicRoughnessTexture"] = load("orm.jpg")
             metallic = roughness = 1.0
-        if name in TEXTURE_ALIAS:
-            options["baseColorFactor"] = in_file(colour, metallic)
         source = json.loads((folder / "material.json").read_text()).get("url", "")
     else:
         clear = CLEAR.get(name, 255) if not glow else 255
@@ -613,19 +778,22 @@ def material_for(part: dict, textures: Path, cache: dict) -> tuple[PBRMaterial, 
     return cache[key]
 
 
-def lacquered(glb: bytes) -> bytes:
-    """Give paint its clear top coat. trimesh cannot write that part of the glTF format, so it is added to the file."""
+def finished(glb: bytes) -> bytes:
+    """Give paint and glaze their clear top coat, and say what each material is, so FORM can draw its fine surface.
+    trimesh cannot write these parts of the glTF format, so they are added to the file."""
     length = struct.unpack_from("<I", glb, 12)[0]
     scene = json.loads(glb[20:20 + length])
     coated = False
     for material in scene.get("materials", []):
-        name = material.get("name", "").split(" #")
-        if name[0] in PAINTED or (len(name) > 1 and name[0] in METALS):
-            material.setdefault("extensions", {})["KHR_materials_clearcoat"] = {"clearcoatFactor": 0.8, "clearcoatRoughnessFactor": 0.07}
+        name = material.get("name", "").split(" lit")[0].split(" #")
+        painted_metal = name[0] in PAINTED or (len(name) > 1 and name[0] in METALS)
+        material["extras"] = {"surface": "paint" if painted_metal else name[0], "tile": FALLBACK.get(name[0], FALLBACK["steel"])[3]}
+        if painted_metal or name[0] in GLAZED:
+            coat, rough = (0.8, 0.07) if painted_metal else GLAZED[name[0]]
+            material.setdefault("extensions", {})["KHR_materials_clearcoat"] = {"clearcoatFactor": coat, "clearcoatRoughnessFactor": rough}
             coated = True
-    if not coated:
-        return glb
-    scene["extensionsUsed"] = sorted({*scene.get("extensionsUsed", []), "KHR_materials_clearcoat"})
+    if coated:
+        scene["extensionsUsed"] = sorted({*scene.get("extensionsUsed", []), "KHR_materials_clearcoat"})
     text = json.dumps(scene, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
     rest = glb[20 + length:]
@@ -633,21 +801,29 @@ def lacquered(glb: bytes) -> bytes:
 
 
 def painted(surface, material: PBRMaterial, tile: float):
-    """Smooth shading, and a box projection in real metres, so every part shows its texture at one consistent scale."""
+    """Smooth shading, and a box projection in real metres, so every part shows its texture at one consistent scale.
+    The texture runs along the part, as wood grain and the lines on brushed metal do."""
     mesh = trimesh.graph.smooth_shade(surface, angle=math.radians(32))
-    dominant = np.abs(mesh.vertex_normals).argmax(axis=1)
-    pairs = np.array([[2, 1], [0, 2], [0, 1]])[dominant]
-    mesh.visual = trimesh.visual.TextureVisuals(uv=np.take_along_axis(mesh.vertices, pairs, axis=1) / tile, material=material)
+    # Each face looks straight at one side of the box. A corner between two sides needs one copy for each, or the texture smears there.
+    facing = np.repeat(np.abs(mesh.face_normals).argmax(axis=1), 3)
+    keys, corners = np.unique(mesh.faces.reshape(-1) * 3 + facing, return_inverse=True)
+    points, normals = mesh.vertices[keys // 3], mesh.vertex_normals[keys // 3]
+    order = np.argsort(-mesh.extents, kind="stable")
+    pairs = np.array([[axis for axis in order if axis != side] for side in range(3)])[keys % 3]
+    mesh = trimesh.Trimesh(points, corners.reshape(-1, 3), vertex_normals=normals, process=False)
+    mesh.visual = trimesh.visual.TextureVisuals(uv=np.take_along_axis(points, pairs, axis=1) / tile, material=material)
     return mesh
 
 
 def textured_mesh(shape, part: dict, textures: Path, cache: dict):
     size = max(part["size"])
-    thin = part["shape"] in {"cage", "lattice", "coil", "cable", "torus", "bikeframe", "handlebar"}
-    vertices, faces = shape.tessellate(max(size * (0.006 if thin else 0.0015), 0.01), 0.7 if thin else 0.22)
+    thin = part["shape"] in {"cage", "lattice", "cable", "torus", "bikeframe", "handlebar"}
+    smooth = part["shape"] == "sphere" or (part.get("drawing") or {}).get("make") == "turned"
+    vertices, faces = shape.tessellate(max(size * (0.006 if thin else 0.0015), 0.01), 0.5 if thin else 0.4 if part["shape"] == "coil" else 0.15 if smooth else 0.22)
     points = np.array([[p.X, p.Y, p.Z] for p in vertices])
-    # Faces are meshed one by one, so weld their shared edges before checking the surface.
-    _, first, inverse = np.unique(np.round(points / (size * 2e-6)), axis=0, return_index=True, return_inverse=True)
+    # Faces are meshed one by one, so weld their shared edges before checking the surface. The small shift keeps
+    # round numbers, where most edges lie, away from the border between two rounding steps.
+    _, first, inverse = np.unique(np.round(points / (size * 2e-6) + 0.3137), axis=0, return_index=True, return_inverse=True)
     faces = inverse.reshape(-1)[np.array(faces)]
     faces = faces[(faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 0] != faces[:, 2])]
     watertight = trimesh.Trimesh(points[first] / 1000.0, faces, process=False)
@@ -661,8 +837,9 @@ def main() -> int:
     recipe = json.loads(recipe_path.read_text(encoding="utf-8"))
     scene, solids, report, cache = trimesh.Scene(), [], [], {}
     total = len(recipe["parts"])
-    for index, part in enumerate(recipe["parts"], start=1):
-        shape, notes = build_part(part)
+    built = [build_part(part) for part in recipe["parts"]]
+    shapes = close_gaps(recipe["parts"], [shape for shape, _ in built])
+    for index, (part, shape, (_, notes)) in enumerate(zip(recipe["parts"], shapes, built), start=1):
         mesh, watertight, texture = textured_mesh(shape, part, textures, cache)
         node = part["name"]
         scene.add_geometry(mesh, node_name=node, geom_name=node)
@@ -676,7 +853,7 @@ def main() -> int:
             "volume_mm3": shape.volume, "watertight": watertight, "triangles": len(mesh.faces), "texture": texture, "notes": notes,
         })
         print(json.dumps({"part": node, "done": index, "total": total}), flush=True)
-    (output / "model.glb").write_bytes(lacquered(scene.export(file_type="glb")))
+    (output / "model.glb").write_bytes(finished(scene.export(file_type="glb")))
     try:
         export_step(Compound(label=recipe["name"], children=solids), str(output / "model.step"))
     except Exception as error:

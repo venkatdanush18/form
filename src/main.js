@@ -3923,14 +3923,14 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
       updateStatus('Not a true likeness', 'Use this for part names, not for the shape');
     }
     $('#sceneSubtitle').textContent = unlike
-      ? `FORM found no realistic model, and this drawing does not look like a real ${projectInfo.name}. Use it only for the part names.`
+      ? `FORM found no realistic model, and this drawing does not look like a real ${projectInfo.name}${evidence.looks_like?.length ? ` (closer to: ${evidence.looks_like.join(', ')})` : ''}. Use it only for the part names.`
       : evidence
       ? evidence.kind === 'artist-model'
         ? `${evidence.closest ? `No realistic “${projectInfo.name}” found, so this is a similar object · ` : ''}${components.length} separate parts · “${evidence.title}” by ${evidence.author} · ${evidence.license}${evidence.named_by_model ? ' · AI guessed some part names' : ''}`
         : evidence.kind === 'reference-anatomy'
         ? `${components.length} real anatomy parts · BodyParts3D, CC BY 4.0`
         : evidence.kind === 'maker-cad' ? `${components.length} parts · exact sizes from the CAD file · ${evidence.overall}`
-        : `${components.length} parts · ${evidence.named_in_sources || 0} named in sources · ${evidence.sized_from_sources || 0} with sourced sizes · the rest estimated`
+        : `${evidence.concept ? 'AI-built concept, not an exact model · ' : ''}${components.length} parts · ${evidence.named_in_sources || 0} named in sources · ${evidence.sized_from_sources || 0} with sourced sizes · the rest estimated`
       : projectInfo?.generator === 'source-assembly'
       ? `Source manifest loaded · ${projectInfo.units ? `source units: ${projectInfo.units}` : 'physical units unspecified'} · source accuracy not independently verified`
       : projectInfo?.notes || 'Pinch to rotate · two hands to move and scale';
@@ -5747,6 +5747,7 @@ look = installLook({
   controls, studying: () => !$('#howPanel').classList.contains('hidden') || !$('#gestureHud').classList.contains('hidden') || xrayEnabled,
   centred: () => pepperGhostEnabled || clipRecorder?.state === 'recording',
   light: (place, lit = 1) => { realisticView.setPlace(place); realisticView.setLit(lit); },
+  chooseLight: (light) => realisticView.setChosen(light),
 });
 installFilm({
   button: $('#explainerVideoButton'), scene, renderer, modelRoot, components, geometryById, info: () => projectInfo,

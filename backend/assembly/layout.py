@@ -129,6 +129,8 @@ def solve(parts: list[dict], pack=None) -> None:
             if part["count"] > 1 and part["pattern"] == "mirror":
                 away = max(abs(x), size[0] * 0.55)
                 spots = [[away, y, z], [-away, y, z]]
+            elif part.get("spots"):
+                spots = [list(spot) for spot in part["spots"]]
             elif part.get("ring_radius"):
                 first, second = [index for index in range(3) if index != AXES[part["ring_axis"]]]
                 spots = []
@@ -300,6 +302,8 @@ def scale_all(parts: list[dict], factor: float) -> None:
         part["size"] = [value * factor for value in part["size"]]
         part["pos"] = [value * factor for value in part.get("pos", (0, 0, 0))]
         part["ring_radius"] = part.get("ring_radius", 0) * factor
+        if part.get("spots"):
+            part["spots"] = [[value * factor for value in spot] for spot in part["spots"]]
 
 
 def overall_size(parts: list[dict]) -> list[float]:

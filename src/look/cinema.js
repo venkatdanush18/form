@@ -52,7 +52,7 @@ vec3 take(vec2 p) { vec3 c = min(texture2D(picture, p).rgb, vec3(9.)); return c 
 void main() { vec3 c = take(at + pixel) + take(at - pixel) + take(at + vec2(pixel.x, -pixel.y)) + take(at + vec2(-pixel.x, pixel.y)); gl_FragColor = vec4(c * .25, 1.); }`;
 const STEPS = 5;
 const FINISH = `${DEPTH}${FOCUS}
-uniform sampler2D colour, shade, blurred, lamps; uniform float blurring, shading;
+uniform sampler2D colour, shade, blurred, lamps; uniform float blurring, shading; uniform vec2 film; uniform vec3 hue, dusk;
 void main() {
   vec4 c = texture2D(colour, at), b = texture2D(blurred, at);
   float s = mix(1., texture2D(shade, at).r, shading), d = texture2D(depth, at).r;
@@ -61,16 +61,16 @@ void main() {
   // Light bounces between pale surfaces, so a corner in white marble or pale stone never gets as dark as one in black rubber.
   float own = clamp(dot(c.rgb, vec3(.2126, .7152, .0722)) / max(c.a, .001), .02, .85), deep = s;
   deep = max(deep, ((s * (2.0404 * own - .3324) - 4.7951 * own + .6417) * s + 2.7552 * own + .6903) * s);
-  c = vec4(c.rgb * mix(deep, 1., .12 * s) + vec3(.010, .028, .075) * (1. - c.a) * (1. - s), c.a + (1. - c.a) * (1. - s) * .8);
+  c = vec4(c.rgb * mix(deep, 1., .12 * s) + dusk * (1. - c.a) * (1. - s), c.a + (1. - c.a) * (1. - s) * .8);
   if (c.a > .0005) {
     gl_FragColor = vec4(c.rgb / c.a, 1.);
     #include <tonemapping_fragment>
     vec3 t = clamp(gl_FragColor.rgb, 0., 1.);
     float grey = dot(t, vec3(.2126, .7152, .0722));
-    t = mix(vec3(grey), t, 1.08);
+    t = mix(vec3(grey), t, film.y) * hue;
     gl_FragColor.rgb = max(t, 0.);
     #include <colorspace_fragment>
-    vec3 q = gl_FragColor.rgb; q = mix(q, q * q * (3. - 2. * q), .32); // film contrast
+    vec3 q = gl_FragColor.rgb; q = mix(q, q * q * (3. - 2. * q), film.x); // film contrast
     gl_FragColor = vec4(q * c.a, c.a);
   } else gl_FragColor = vec4(0.);
   // The glow is added as light, so it also shows on the room behind the object.
@@ -88,13 +88,16 @@ export class Cinema {
     this.sheet.frustumCulled = false;
     this.scene.add(this.sheet);
     this.blurring = 0;
-    const shared = { depth: { value: null }, lens: { value: new THREE.Vector2() }, back: { value: new THREE.Matrix4() }, reach: { value: 0.3 }, scale: { value: 1 }, pixel: { value: new THREE.Vector2() }, colour: { value: null }, shade: { value: null }, blurred: { value: null }, focus: { value: new THREE.Vector2(1, 1) }, size: { value: 8 }, blurring: { value: 0 }, shading: { value: 1 }, lamps: { value: null }, picture: { value: null }, tint: { value: new THREE.Color(1, 1, 1) } };
+    const shared = { depth: { value: null }, lens: { value: new THREE.Vector2() }, back: { value: new THREE.Matrix4() }, reach: { value: 0.3 }, scale: { value: 1 }, pixel: { value: new THREE.Vector2() }, colour: { value: null }, shade: { value: null }, blurred: { value: null }, focus: { value: new THREE.Vector2(1, 1) }, size: { value: 8 }, blurring: { value: 0 }, shading: { value: 1 }, lamps: { value: null }, picture: { value: null }, tint: { value: new THREE.Color(1, 1, 1) }, film: { value: new THREE.Vector2(0.32, 1.08) }, hue: { value: new THREE.Vector3(1, 1, 1) }, dusk: { value: new THREE.Vector3(0.010, 0.028, 0.075) } };
     this.uniforms = shared;
     const step = (fragmentShader, toneMapped = false, blend = { blending: THREE.NoBlending }) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms: shared, depthTest: false, depthWrite: false, toneMapped, ...blend });
     this.steps = { shade: step(SHADE), smooth: step(SMOOTH), blur: step(BLUR), finish: step(FINISH, true),
       take: step(TAKE), shrink: step(SHRINK), grow: step(GROW, false, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }) };
     this.small = [];
   }
+
+  /** Film contrast, strength of colour, and a slight colour over everything (light.js). */
+  grade([contrast, colour, ...cast] = [0.32, 1.08, 1, 1, 1]) { this.uniforms.film.value.set(contrast, colour); this.uniforms.hue.value.fromArray(cast); }
 
   fit() {
     const { x, y } = this.renderer.getDrawingBufferSize(this.size);
