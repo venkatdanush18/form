@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -14,7 +15,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import anatomy, blueprints, checker, gentle, kinds, layout, looks, machine_kit, pieces, planner, realmodels, starters, temple_kit
+from . import anatomy, blueprints, checker, describe, gentle, kinds, layout, looks, machine_kit, pieces, planner, realmodels, starters, temple_kit
 from .research import collect, format_length, stem, terms
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,6 +35,7 @@ GOOD = 2.0  # clearly more like this object than like any other: good enough to 
 LIKE = 1.0  # an object put together here must look at least this much like its name, or FORM says that it doesn't
 MACHINE = re.compile(r"\b(?:engine|motor|pump|compressor|turbine|gearbox|transmission|generator|alternator|differential|clutch|turbocharger|actuator|cylinder head|crankshaft|robot arm|reactor|heat exchanger)s?\b", re.I)
 REVISION = "assembly-v28"
+DRAWN = "drawn-2"  # raise it when tools/forge.py draws better, so described objects are drawn again
 KITS = "kits-3"  # raise it when the kits draw better, and saved parts diagrams are drawn again from their plans
 EARLIER_REVISIONS = ("assembly-v11", "assembly-v10")  # their plans are still good, and only the solids are drawn again
 KEEP = 40
@@ -51,8 +53,8 @@ class BuildStopped(RuntimeError):
 
 
 class Job:
-    def __init__(self, job_id: str, name: str, description: str, images: list[str], model: str, style: str = "schematic", choice: int = 0, pick: str = ""):
-        self.style, self.choice, self.pick = style, choice, pick
+    def __init__(self, job_id: str, name: str, description: str, images: list[str], model: str, style: str = "schematic", choice: int = 0, pick: str = "", design: dict | None = None):
+        self.style, self.choice, self.pick, self.design = style, choice, pick, design
         self.near: list[dict] = []
         self.place = False
         self.also_called: list[str] = []
@@ -80,18 +82,18 @@ def ready() -> tuple[bool, str]:
     return True, f"Builds separate CAD parts, or real anatomy meshes for the human body, on this computer.{note}"
 
 
-def start(name: str, description: str, images: list[bytes], model: str, style: str = "schematic", choice: int = 0, pick: str = "") -> Job:
-    """`style` is "real" for an artist-made model, or "schematic" for CAD parts with internals."""
+def start(name: str, description: str, images: list[bytes], model: str, style: str = "schematic", choice: int = 0, pick: str = "", design: dict | None = None) -> Job:
+    """`style` is "real" for an artist-made model, "schematic" for CAD parts with internals, or "describe" for an object drawn from a design."""
     if style == "real" and not (choice or pick):
         pick = approved(name)
     request = [name.strip().casefold(), description.strip(), [hashlib.sha256(item).hexdigest() for item in images]]
     label = lambda *start: hashlib.sha256(json.dumps([*start, *request]).encode()).hexdigest()[:20]
-    digest = label(REVISION + anatomy.revision(name), model, style, choice, *([pick + realmodels.checked_mark(pick)] if pick else []), *([KITS] if style == "schematic" else []))
+    digest = label(REVISION + anatomy.revision(name), model, style, choice, *([pick + realmodels.checked_mark(pick)] if pick else []), *([KITS] if style == "schematic" else []), *([DRAWN, design] if design else []))
     with _JOBS_LOCK:
         job = JOBS.get(digest)
         if job and job.state in {"queued", "running", "done"} and not job.cancelled.is_set() and (job.state != "done" or (job.folder / "manifest.json").is_file()):
             return job
-        job = Job(digest, name.strip(), description.strip(), [base64.b64encode(item).decode() for item in images], model, style, choice, pick)
+        job = Job(digest, name.strip(), description.strip(), [base64.b64encode(item).decode() for item in images], model, style, choice, pick, design)
         JOBS[digest] = job
         try:
             manifest = json.loads((job.folder / "manifest.json").read_text(encoding="utf-8"))
@@ -136,10 +138,10 @@ def run(job: Job) -> None:
             if not job.cancelled.is_set():
                 job.progress, job.detail, job.state = 100, "Ready to choose", "done"
             return
-        chosen = anatomy.select(job.name)
+        chosen = None if job.design else anatomy.select(job.name)
         if chosen and chosen.get("missing"):
             raise BuildStopped("The open anatomy library is not installed. Run npm run setup.")
-        manifest = build_anatomy(job, chosen, work) if chosen else build_real(job, work) if job.style == "real" else None
+        manifest = build_described(job, work) if job.design else build_anatomy(job, chosen, work) if chosen else build_real(job, work) if job.style == "real" else None
         manifest = manifest or _check_likeness(job, rebuild(job, work) or build_cad(job, work), work)
         job.report(3, 97, "Saving the model and its source record")
         (work / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
@@ -989,6 +991,43 @@ def build_temple(job: Job, work: Path, research) -> dict:
     sources = [{"title": document.title, "url": document.url} for document in research.documents if document.url]
     return _manifest(job.name, f"{job.name}, created by FORM with its halls, floors and tower as separate parts.", "researched assembly", "FORM temple kit", note, sources, evidence, records,
                      sound_key="", asset_license="Generated locally · textures CC0 (ambientCG)", asset_credit="FORM, ambientCG")
+
+
+def build_described(job: Job, work: Path) -> dict:
+    """Draw an object from its design: every part apart, with what it is joined to and how it could move."""
+    design = job.design
+    job.report(2, 8, "Drawing the parts")
+    report = _run_builder(job, "forge.py", design, work, 10, 92)
+    fixed = json.loads((work / "report.json").read_text(encoding="utf-8")).get("fixed", [])
+    job.report(3, 94, "Checking every part you asked for")
+    built = list(report.values())
+    if not built or any(not part["triangles"] or not all(math.isfinite(value) for value in [*part["measured_mm"], *part["center_mm"]]) for part in built):
+        raise BuildStopped("The 3D builder made a part without a shape, so FORM did not keep this model.")
+    asked = describe.checked(design, built)
+    job.parts = [part["name"] for part in built]
+    vectors = _explode(report, job.parts)
+    records = []
+    for index, part in enumerate(built):
+        material = part["material"].partition("#")
+        records.append({
+            "id": f"part-{index}", "mesh_name": part["name"], "system": part["system"], "parent": part["joins"][0] if part["joins"] else job.name, "summary": part["role"] or part["name"], "role": part["role"],
+            "evidence": [], "anchor_local": [value / 1000 for value in part["center_mm"]], "explode_vector": vectors[part["name"]],
+            "specs": {"dimensions": f"{planner.describe_size(part['measured_mm'])} (W × H × D)", "materials": " ".join(filter(None, (material[2], material[0].replace("-", " ")))).capitalize(), "accuracy": "Size, shape and place estimated by FORM from the description"},
+            "sound_key": "ambient", "sources": [], "provenance": "estimated", "joins": part["joins"], "moves": part["moves"],
+        })
+    evidence = {
+        "kind": "cad-assembly", "total": len(built), "named_in_sources": 0, "sized_from_sources": 0, "estimated": len(built), "planned_by": "FORM description maker", "overall": f"About {design['size_mm'] / 1000:g} m", "warnings": [],
+        "layout_check": None, "concept": True, "design": design, "asked": asked, "repaired": fixed, "triangles": sum(part["triangles"] for part in built),
+    }
+    note = ("AI-built concept, not an exact model. FORM drew it from the description. Every size is an estimate, and it was not tested for strength or safety, so do not build or repair anything from it."
+            + ("" if asked["complete"] else " Some things in the description are missing. They are listed with the model."))
+    return _manifest(job.name, design["description"][:600] or f"{job.name}, drawn from a description.", "described object", "FORM mesh builder", note, [], evidence, records,
+                     sound_key="", asset_license="Generated locally · textures CC0 (ambientCG)", asset_credit="FORM, ambientCG")
+
+
+def notes_from_photos(name: str, images: list[bytes], model: str) -> str:
+    """What the local AI sees in the photos, in words. The photos stay in memory and are not kept."""
+    return _describe_photos(Job("photos", name, "", [base64.b64encode(item).decode() for item in images], model))
 
 
 def _cad_part(index: int, part: dict, built: dict, vector: list[float]) -> dict:

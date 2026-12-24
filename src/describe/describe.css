@@ -1,0 +1,24 @@
+.project-dialog.is-making > :not(.project-dialog-head, .maker-panel) { display: none; }
+.maker-panel { display: grid; gap: 12px; margin-top: 16px; color: var(--text, #f3f7ff); font-size: 15px; line-height: 1.5; }
+.look .maker-panel :is(p, strong, summary, li) { color: var(--text); }
+.maker-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.maker-row button { flex: none; }
+.maker-row small { color: var(--text-soft, #b9c7e4); font-size: 12.5px; line-height: 1.4; }
+.maker-panel[hidden] { display: none; }
+.maker-panel p { margin: 0; }
+.maker-panel > .local-fallback-button { justify-self: start; }
+.maker-warning { padding: 12px 14px; border: 1px solid rgb(255 211 138 / 55%); border-radius: 12px; background: rgb(255 211 138 / 12%); }
+.maker-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.maker-options button { min-height: 40px; padding: 0 14px; border: 1px solid rgb(255 255 255 / 24%); border-radius: 12px; background: var(--paper, rgb(255 255 255 / 6%)); color: inherit; font: inherit; cursor: pointer; }
+.maker-options button:hover, .maker-options button:focus-visible { border-color: #8fc0ff; }
+.maker-options button[aria-pressed='true'] { border-color: #8fc0ff; background: #1463e0; color: #fff; }
+.maker-foot { display: flex; justify-content: flex-end; gap: 10px; }
+.maker-panel ul, .maker-body ul { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
+.maker-panel li { padding-left: 14px; }
+.maker-panel summary, .maker-body summary { cursor: pointer; font-weight: 600; }
+.maker-start.is-lead { border-color: #8fc0ff; background: #1463e0; color: #fff; }
+.maker-change { display: flex; gap: 8px; }
+.maker-change input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--paper); color: var(--text); font: inherit; }
+.maker-body li { position: relative; padding-left: 22px; }
+.maker-body li::before { position: absolute; left: 2px; content: '✓'; color: #2f9e63; font-weight: 700; }
+.maker-body li.is-missing::before { content: '–'; color: #d5633a; }

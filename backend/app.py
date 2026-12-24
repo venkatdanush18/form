@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from dotenv import load_dotenv
 
 from backend.assembly import jobs as assembly_jobs
-from backend.assembly import anatomy, compare, gentle, kinds, places, doubts, recognise, sounds, step_import, teacher, voices, whatif
+from backend.assembly import anatomy, compare, describe, gentle, kinds, places, doubts, recognise, sounds, step_import, teacher, voices, whatif
 
 load_dotenv()
 
@@ -164,7 +164,7 @@ class ObjectBuildResponse(ObjectBuild):
 
 class ImageRequest(BaseModel):
     name: str = Field(min_length=1, max_length=90)
-    description: str = Field(default="", max_length=1200)
+    description: str = Field(default="", max_length=4000)
 
 
 class ObjectQuestion(BaseModel):
@@ -810,7 +810,7 @@ def _interaction_citations(interaction: object) -> list[ObjectReference]:
 @app.post("/api/build", response_model=ObjectBuildResponse)
 async def build_object(
     name: str = Form(..., min_length=1, max_length=90),
-    description: str = Form(default="", max_length=1200),
+    description: str = Form(default="", max_length=4000),
     images: list[UploadFile] = File(default=[]),
     image: UploadFile | None = File(default=None),
 ) -> ObjectBuildResponse:
@@ -914,11 +914,12 @@ async def build_object(
 @app.post("/api/assembly")
 async def start_assembly(
     name: str = Form(..., min_length=1, max_length=90),
-    description: str = Form(default="", max_length=1200),
+    description: str = Form(default="", max_length=4000),
     images: list[UploadFile] = File(default=[]),
-    style: str = Form(default="real", pattern="^(real|schematic|find)$"),
+    style: str = Form(default="real", pattern="^(real|schematic|find|describe)$"),
     choice: int = Form(default=0, ge=0, le=50),
     pick: str = Form(default="", pattern="^[0-9a-f]{0,40}$"),
+    design: str = Form(default="", max_length=20000),
 ) -> dict[str, object]:
     """Start a separate-part build. The work continues in the background; poll its status."""
     if not name.strip():
@@ -926,6 +927,23 @@ async def start_assembly(
     is_ready, message = assembly_jobs.ready()
     if not is_ready:
         raise HTTPException(status_code=503, detail=message)
+    if style == "describe":
+        return assembly_jobs.start(name, "", [], PLANNER_MODEL, style, design=_design(design)).view()
+    return assembly_jobs.start(name, description, await _photos(images), PLANNER_MODEL, style, choice, pick).view()
+
+
+def _design(text: str) -> dict:
+    """The design of a described object, cut down to what the builder knows."""
+    try:
+        design = json.loads(text)
+    except ValueError:
+        design = None
+    if not isinstance(design, dict):
+        raise HTTPException(status_code=422, detail="The design of this object could not be read. Describe it again.")
+    return describe.clean(design)
+
+
+async def _photos(images: list[UploadFile]) -> list[bytes]:
     photos: list[bytes] = []
     for upload in [item for item in images if item.filename][:MAX_IMAGES]:
         if (upload.content_type or "") not in ALLOWED_MIME_TYPES:
@@ -936,7 +954,33 @@ async def start_assembly(
         photos.append(content)
     if sum(map(len, photos)) > MAX_TOTAL_BYTES:
         raise HTTPException(status_code=413, detail="Reference photos must total no more than 18 MB.")
-    return assembly_jobs.start(name, description, photos, PLANNER_MODEL, style, choice, pick).view()
+    return photos
+
+
+@app.post("/api/design")
+async def design_object(
+    name: str = Form(default="", max_length=90),
+    description: str = Form(default="", max_length=4000),
+    images: list[UploadFile] = File(default=[]),
+    design: str = Form(default="", max_length=20000),
+    answers: str = Form(default="", max_length=2000),
+    change: str = Form(default="", max_length=300),
+) -> dict[str, object]:
+    """Turn a description into a design with at most three questions, take the answers, or follow a change in plain words."""
+    if design and change.strip():
+        return await asyncio.to_thread(describe.change, _design(design), change)
+    if design:
+        try:
+            given = json.loads(answers or "{}")
+        except ValueError:
+            given = {}
+        return {"design": describe.answered(_design(design), given if isinstance(given, dict) else {})}
+    if not name.strip() or len(description.strip()) < 3:
+        raise HTTPException(status_code=422, detail="Give the object a name and describe it first.")
+    photos = await _photos(images)
+    seen = await asyncio.to_thread(assembly_jobs.notes_from_photos, name.strip(), photos, PLANNER_MODEL) if photos else ""
+    plan = await asyncio.to_thread(describe.plan, name.strip(), " ".join(filter(None, (description.strip(), seen))))
+    return {**plan, "seen": seen, "photo_unread": bool(photos) and not seen}
 
 
 class ModelChoice(BaseModel):
@@ -1046,7 +1090,7 @@ async def keep_part_name(request: PartName) -> dict[str, bool]:
 @app.get("/api/reference-image")
 async def get_open_reference_image(
     name: str = Query(..., min_length=1, max_length=90),
-    description: str = Query(default="", max_length=1200),
+    description: str = Query(default="", max_length=4000),
 ) -> dict[str, str]:
     """Get a clearly licensed Commons image before spending any Gemini image quota."""
     return await asyncio.to_thread(_commons_reference_image, name, description)

@@ -12,7 +12,7 @@ import { createSharing, lanAddress } from '../share.mjs';
 const vendor = new URL('../vendor/three/three.module.js', import.meta.url).href;
 registerHooks({ resolve: (name, context, next) => (name === 'three' ? { url: vendor, shortCircuit: true } : next(name, context)) });
 const THREE = await import('three');
-const { splitCopies, surfaceCentre } = await import('../src/upgrades/mechanisms.js');
+const { designedMotions, placeDesigned, splitCopies, surfaceCentre } = await import('../src/upgrades/mechanisms.js');
 const { planMotions, spinAxis, motionNote, machineFor, pistonPhases, pistonDrop } = await import('../src/upgrades/machines.js');
 const { lungs } = await import('../src/upgrades/breath.js');
 const { buildQuiz, buildStory, clue, lessonParts } = await import('../src/upgrades/story.js');
@@ -250,4 +250,25 @@ test('the broad blades of a table fan turn, its cage and the fins of a submarine
   assert.ok(!fan.moves.some((name) => /Base|Cage/.test(name)));
   const fins = await machineOf('submarine', [hub(0), ...[0, 1, 2, 3].map((i) => [`Piece ${i + 1}`, new three.BoxGeometry(0.9, 0.05, 0.6).translate(0.6, 0, 0).rotateZ(i * Math.PI / 2), [0, 3, 0]]), ['Hull', new three.BoxGeometry(1, 1, 8), [0, 3, -4.5]]]);
   assert.ok(!fins.moves.some((name) => /Piece/.test(name)), fins.moves.join());
+});
+
+test('parts of a described object turn by themselves and are carried by what holds them', () => {
+  const spin = (name, axis, speed, more = {}) => ({ id: name, name, moves: { kind: 'spin', axis, pivot: [0, 0, 0], speed, ...more } });
+  const motions = designedMotions([
+    { id: 'Frame', name: 'Frame', moves: null }, spin('Ring 1', [0, 1, 0], 0.25), spin('Ring 2', [1, 0, 0], 0.25, { on: 'Ring 1' }),
+    { id: 'Motor', name: 'Motor', moves: { kind: 'ride', on: 'Ring 1' } }, spin('Broken', [0, 1], 1), { id: 'Lost', name: 'Lost', moves: { kind: 'ride', on: 'Nobody' } },
+  ]);
+  assert.deepEqual(motions.map((motion) => motion.id), ['Ring 1', 'Ring 2', 'Motor']);
+  const at = (id, spun) => new THREE.Vector3(0, 0, 1).applyMatrix4(placeDesigned(motions, spun).get(id)).toArray().map((value) => Math.round(value * 1000) / 1000 + 0);
+  assert.deepEqual(at('Ring 1', 1), [1, 0, 0]);
+  assert.deepEqual(at('Motor', 1), [1, 0, 0]);
+  assert.deepEqual(at('Ring 2', 1), [0, -1, 0]);
+  assert.deepEqual(at('Ring 2', 0), [0, 0, 1]);
+});
+
+test('the report says what is missing from a description', async () => {
+  const { reportOf } = await import('../src/describe/index.js');
+  const report = reportOf({ asked: { asked: [{ asked: 'wheels', built: true }, { asked: 'wings', built: false }], built: 1, of: 2, left_out: ['smoke'] } });
+  assert.match(report.title, /^1 of 2/);
+  assert.deepEqual(report.lines.map((line) => line.good), [true, false, false]);
 });

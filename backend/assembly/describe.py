@@ -137,7 +137,7 @@ detailed detail design designed style look looks looking realistic futuristic mo
 rotate rotates rotating rotation spin spins spinning move moves moving turn turns turning glowing glow transparent mechanical mechanism mechanisms industrial structure system systems component components part parts made make makes build built create created using use used
 can will should must also like center centre central middle side sides front back rear top bottom left right end both main body shape form frame surface surfaces finish cinematic high quality ultra 3d model object objects name purpose carry carries people person goods explore
 round circular square rectangular curved smooth sharp thin thick powered power energy electric metallic metal illumination fine accurate premium scene render lighting background own one two three four five six seven eight nine ten twelve pair set row series
-so who where when while then than them they their you your i me my we our not no without only more most less least but if up down out off about metres meters metre meter armor armour matte steampunk trim edges accents details storey storeys stories floors floor lunar mars moon ocean deep sea city kitchen home work machine colour color coloured colored painted visible separate extending mounted attached placed located covered surrounded supported standing sitting shoulders waist chest flying driving walking hanging""".split())
+so who where when while then than them they their you your i me my we our not no without only more most less least but if up down out off about metres meters metre meter armor armour matte steampunk trim edges accents details storey storeys stories floors floor lunar mars moon ocean deep sea city kitchen home work machine colour color coloured colored painted visible separate extending mounted attached placed located covered surrounded supported standing sitting shoulders waist chest flying driving walking hanging sits stands beside behind next""".split())
 
 
 def number(text: str | None) -> int | None:
@@ -348,7 +348,9 @@ def _unknown(free: str, place) -> list[str]:
     skip = place.group().lower() if place else ""
     objects = [pattern for pattern, _ in THINGS] + [ALIVE, SCENE, SIZE, MECHANICAL]
     known = lambda word: any(pattern.search(word) for pattern in objects) or word in IGNORED or word.rstrip("s") in IGNORED or word in skip or any(words.search(word) for _, words in WORD_MATERIAL + WORD_COLOUR) or re.fullmatch(SHINES, word) or number(word) is not None
-    found = [word for word in re.findall(r"[a-z][a-z-]{2,}[a-z]", free.lower()) if not known(word) and not re.search(r"(?:ly|ing|ed|ful|ous|ible|able|ic|al|ive|est)$", word)]
+    # "a delivery robot": the word in front of the object says what it is for, not what it is made of.
+    purpose = {before for before, after in re.findall(r"([a-z-]+) (?=([a-z-]+))", free.lower()) if any(pattern.search(after) for pattern in objects)}
+    found = [word for word in re.findall(r"[a-z][a-z-]{2,}[a-z]", free.lower()) if not known(word) and word not in purpose and not re.search(r"(?:ly|ing|ed|ful|ous|ible|able|ic|al|ive|est)$", word)]
     return list(dict.fromkeys(found))[:8]
 
 

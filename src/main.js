@@ -13,6 +13,7 @@ import { installSounds } from './sounds/index.js';
 import { Pace } from './pace.js';
 import { installCompare } from './compare/index.js';
 import { installWhatIf } from './whatif/index.js';
+import { installMaker } from './describe/index.js';
 import { installLibrary } from './library/index.js';
 import { installCamera } from './camera/index.js';
 import { installWorkshop } from './workshop/index.js';
@@ -243,6 +244,7 @@ let whatIf = null; // change something or break it
 let library = null; // ready objects, and how to get the 3D tools
 let doubts = null; // questions a student asks
 let soundBoard = null; // the sounds of one object and where they come from
+let maker = null; // objects built from a description
 let modelMarks = null; // trust mark and part names
 let upgrades = null; // lessons, working animations, STEP import and sharing
 
@@ -1975,8 +1977,58 @@ async function researchObjectPlan(name, description, signature, button) {
   $('#referenceStatus').className = data.sources?.length ? 'research-status is-ready' : 'research-status is-warning';
 }
 
-async function createAssemblyFromForm(style = 'real', choice = 0, pick = '', ask = true) {
-  const name = $('#projectNameInput').value.trim();
+/** Wait for a build on this computer to finish. */
+async function followBuild(job, report) {
+  let missed = 0;
+  while (job.state === 'queued' || job.state === 'running') {
+    report(job);
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    try {
+      const response = await fetch(`/api/assembly/${job.id}`, { cache: 'no-store' });
+      const next = await response.json();
+      if (response.status === 404) throw Object.assign(new Error(next.detail), { final: true });
+      if (!response.ok) throw new Error(next.detail || 'The backend is not responding.');
+      job = next;
+      missed = 0;
+    } catch (error) {
+      // The build runs on the backend, so a few missed status checks do not end it.
+      missed += 1;
+      if (error.final || missed > 20) throw error;
+    }
+  }
+  if (job.state !== 'done') throw new Error(job.error || 'The build did not finish.');
+  return job;
+}
+
+async function finishedBuild(job, name) {
+  const [glbResponse, manifestResponse] = await Promise.all([fetch(`/api/assembly/${job.id}/model.glb`), fetch(`/api/assembly/${job.id}/manifest.json`)]);
+  if (!glbResponse.ok || !manifestResponse.ok) throw new Error('The finished model could not be read.');
+  const manifest = await manifestResponse.json();
+  manifest.object.assembly.job = job.id;
+  manifest.object.assembly.step = !!job.result?.step;
+  return { manifest, file: new File([await glbResponse.blob()], `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'object'}.glb`, { type: 'model/gltf-binary' }) };
+}
+
+/** Build a described object again after a change, while the present one stays on screen. */
+async function rebuildDescribed(design, report) {
+  if (assemblyBuildActive) throw new Error('Another build is still running.');
+  assemblyBuildActive = true;
+  try {
+    const payload = new FormData();
+    payload.append('name', design.name);
+    payload.append('style', 'describe');
+    payload.append('design', JSON.stringify(design));
+    const started = await fetch('/api/assembly', { method: 'POST', body: payload });
+    const first = await started.json().catch(() => ({}));
+    if (!started.ok) throw new Error(typeof first.detail === 'string' ? first.detail : 'The build could not start.');
+    const { file, manifest } = await finishedBuild(await followBuild(first, (job) => report(`${job.detail} (${job.progress}%)`)), design.name);
+    if (handTracking) stopHandTracking(false);
+    if (!await importModel(file, null, manifest)) throw new Error('The changed model could not be opened.');
+  } finally { assemblyBuildActive = false; }
+}
+
+async function createAssemblyFromForm(style = 'real', choice = 0, pick = '', ask = true, design = null) {
+  const name = design?.name || $('#projectNameInput').value.trim();
   const status = $('#referenceStatus');
   if (!name) {
     status.textContent = 'Add an object name first.';
@@ -1986,17 +2038,17 @@ async function createAssemblyFromForm(style = 'real', choice = 0, pick = '', ask
   }
   if (assemblyBuildActive) return;
   assemblyBuildActive = true;
-  if (await library?.instead(name)) { assemblyBuildActive = false; closeProjectDialog(); return; }
+  if (!design && await library?.instead(name)) { assemblyBuildActive = false; closeProjectDialog(); return; }
   const button = $('#generateObjectButton');
   button.disabled = true;
   button.textContent = 'Building…';
   try {
     const payload = new FormData();
     payload.append('name', name);
-    payload.append('description', $('#projectBriefInput').value.trim());
+    payload.append('description', design ? '' : $('#projectBriefInput').value.trim());
     payload.append('style', style);
     payload.append('choice', String(choice));
-    for (const file of referenceFiles) payload.append('images', file);
+    if (!design) for (const file of referenceFiles) payload.append('images', file);
     beginLiveBuild(name);
     if (style === 'real' && !choice && !pick && ask) {
       const answer = await modelChooser.choose(name, $('#projectBriefInput').value.trim(), {
@@ -2008,7 +2060,9 @@ async function createAssemblyFromForm(style = 'real', choice = 0, pick = '', ask
       return await createAssemblyFromForm(answer.style || 'real', 0, answer.pick || '', false);
     }
     if (pick) payload.append('pick', pick);
-    setLiveBuildProgress({ title: style === 'real' ? 'Finding a realistic model' : 'Researching the object', detail: 'Reading public articles and measurements…', progress: 1, step: 1, note: 'This usually takes 1 to 3 minutes the first time. You can close this window; the model opens when it is ready.' });
+    if (design) payload.append('design', JSON.stringify(design));
+    if (design) setLiveBuildProgress({ title: 'Building what you described', detail: 'Drawing each part…', progress: 1, step: 2, note: 'This usually takes less than a minute. FORM draws every part itself.' });
+    else setLiveBuildProgress({ title: style === 'real' ? 'Finding a realistic model' : 'Researching the object', detail: 'Reading public articles and measurements…', progress: 1, step: 1, note: 'This usually takes 1 to 3 minutes the first time. You can close this window; the model opens when it is ready.' });
     const started = await fetch('/api/assembly', { method: 'POST', body: payload });
     let job = await started.json().catch(() => ({}));
     if (!started.ok) throw new Error(typeof job.detail === 'string' ? job.detail : 'The build could not start.');
@@ -2016,36 +2070,16 @@ async function createAssemblyFromForm(style = 'real', choice = 0, pick = '', ask
     $('#stopBuildButton').classList.remove('hidden');
     const titles = { 1: style === 'real' ? 'Finding a realistic model' : 'Researching and planning parts', 2: 'Building separate parts', 3: 'Saving and loading the model' };
     let listed = 0;
-    let missed = 0;
-    while (job.state === 'queued' || job.state === 'running') {
-      setLiveBuildProgress({ title: titles[job.stage], detail: job.detail, progress: job.progress, step: job.stage });
-      for (const partName of (job.parts || []).slice(listed)) setLiveBuildProgress({ partName });
-      listed = Math.max(listed, job.parts?.length || 0);
-      await new Promise((resolve) => setTimeout(resolve, 900));
-      try {
-        const response = await fetch(`/api/assembly/${job.id}`, { cache: 'no-store' });
-        const next = await response.json();
-        if (response.status === 404) throw Object.assign(new Error(next.detail), { final: true });
-        if (!response.ok) throw new Error(next.detail || 'The backend is not responding.');
-        job = next;
-        missed = 0;
-      } catch (error) {
-        // The build runs on the backend, so a few missed status checks do not end it.
-        missed += 1;
-        if (error.final || missed > 20) throw error;
-      }
-    }
-    if (job.state !== 'done') throw new Error(job.error || 'The build did not finish.');
+    job = await followBuild(job, (now) => {
+      setLiveBuildProgress({ title: titles[now.stage], detail: now.detail, progress: now.progress, step: now.stage });
+      for (const partName of (now.parts || []).slice(listed)) setLiveBuildProgress({ partName });
+      listed = Math.max(listed, now.parts?.length || 0);
+    });
     setLiveBuildProgress({ title: titles[3], detail: 'Opening the finished model…', progress: 98, step: 3 });
-    const [glbResponse, manifestResponse] = await Promise.all([fetch(`/api/assembly/${job.id}/model.glb`), fetch(`/api/assembly/${job.id}/manifest.json`)]);
-    if (!glbResponse.ok || !manifestResponse.ok) throw new Error('The finished model could not be read.');
-    const manifest = await manifestResponse.json();
-    manifest.object.assembly.job = job.id;
-    manifest.object.assembly.step = !!job.result?.step;
-    const file = new File([await glbResponse.blob()], `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'object'}.glb`, { type: 'model/gltf-binary' });
+    const { file, manifest } = await finishedBuild(job, name);
     clearLiveBuildPreview(false);
     if (handTracking) stopHandTracking(false);
-    lastAssemblyRequest = { name, description: $('#projectBriefInput').value.trim() };
+    lastAssemblyRequest = design ? null : { name, description: $('#projectBriefInput').value.trim() };
     if (!await importModel(file, null, manifest)) throw new Error('The finished model could not be opened.');
     closeProjectDialog();
   } catch (error) {
@@ -3189,6 +3223,7 @@ function setModelReady(ready) {
   soundBoard?.forget();
   doubts?.model(ready);
   whatIf?.model(ready);
+  maker?.model(ready);
   comparing?.model(ready);
   experience.classList.toggle('no-model', !ready);
   look?.modelChanged(ready);
@@ -3296,6 +3331,7 @@ function renderRecentStudies() {
 }
 
 function closeProjectDialog() {
+  maker?.leave();
   clearLiveBuildPreview(false);
   $('#projectOverlay').classList.remove('is-building');
   $('.project-dialog').classList.remove('is-building');
@@ -3856,9 +3892,11 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
         part.soundKey = source.sound_key || part.soundKey;
         part.sources = Array.isArray(source.sources) ? source.sources : [];
         part.userHidden = !!source.hidden;
+        part.joins = Array.isArray(source.joins) ? source.joins : [];
+        part.moves = source.moves || null;
         if (projectInfo?.assembly && Array.isArray(source.explode_vector) && source.explode_vector.length === 3 && source.explode_vector.every(Number.isFinite)) {
           part.explode = new THREE.Vector3(...source.explode_vector);
-          part.source = { 'reference-anatomy': 'BodyParts3D reference mesh', 'maker-cad': 'Maker CAD file (STEP)', 'artist-model': `Model by ${projectInfo.assembly.author}` }[projectInfo.assembly.kind] || 'Local CAD solid (build123d)';
+          part.source = { 'reference-anatomy': 'BodyParts3D reference mesh', 'maker-cad': 'Maker CAD file (STEP)', 'artist-model': `Model by ${projectInfo.assembly.author}` }[projectInfo.assembly.kind] || (projectInfo.assembly.design ? 'Drawn by FORM from the description' : 'Local CAD solid (build123d)');
         }
         if (group) {
           group.name = part.name;
@@ -3916,7 +3954,7 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
     $('#sceneTitle').dataset.imported = 'true';
     $('#sceneType').textContent = projectInfo?.generator === 'hunyuan3d-shape' ? 'HUNYUAN3D SHAPE' : sourceRecord?.id ? 'SAVED MODEL' : projectInfo?.generator === 'source-assembly' ? 'SOURCE ASSEMBLY' : projectInfo ? 'PROJECT MODEL' : 'IMPORTED GLB';
     const evidence = projectInfo?.assembly;
-    if (evidence) $('#sceneType').textContent = { 'reference-anatomy': 'REFERENCE ANATOMY', 'maker-cad': 'MAKER CAD', 'artist-model': 'REALISTIC MODEL' }[evidence.kind] || 'SEPARATE-PART CAD';
+    if (evidence) $('#sceneType').textContent = { 'reference-anatomy': 'REFERENCE ANATOMY', 'maker-cad': 'MAKER CAD', 'artist-model': 'REALISTIC MODEL' }[evidence.kind] || (evidence.design ? 'BUILT FROM YOUR WORDS' : 'SEPARATE-PART CAD');
     const unlike = evidence?.recognisable === false;
     if (unlike) {
       $('#sceneType').textContent = 'PARTS DIAGRAM ONLY';
@@ -3930,6 +3968,7 @@ async function importModel(file, sourceRecord = null, externalManifest = null) {
         : evidence.kind === 'reference-anatomy'
         ? `${components.length} real anatomy parts · BodyParts3D, CC BY 4.0`
         : evidence.kind === 'maker-cad' ? `${components.length} parts · exact sizes from the CAD file · ${evidence.overall}`
+        : evidence.design ? `AI-built concept, not an exact model · ${components.length} separate parts · all sizes estimated`
         : `${evidence.concept ? 'AI-built concept, not an exact model · ' : ''}${components.length} parts · ${evidence.named_in_sources || 0} named in sources · ${evidence.sized_from_sources || 0} with sourced sizes · the rest estimated`
       : projectInfo?.generator === 'source-assembly'
       ? `Source manifest loaded · ${projectInfo.units ? `source units: ${projectInfo.units}` : 'physical units unspecified'} · source accuracy not independently verified`
@@ -5800,7 +5839,7 @@ modelMarks = installMarks({
 modelChooser.suggest($('#formSearchInput'), () => $('#formSearch').requestSubmit(), $('#formSuggestions'));
 
 doubts = installDoubts({
-  opened: () => { soundBoard?.hide(); whatIf?.hide(); look?.refit(); }, closed: () => look?.refit(),
+  opened: () => { soundBoard?.hide(); whatIf?.hide(); maker?.hide(); look?.refit(); }, closed: () => look?.refit(),
   stage: experience, components, info: () => projectInfo, speak: speakVoice, pauseLesson: stopVoicePlayback,
   selectedPart: () => (partDetailMode ? selectedPart() : null),
   step: () => ($('#howPanel').classList.contains('hidden') ? null : upgrades.guideSteps()?.[guideStep] || null),
@@ -5810,7 +5849,7 @@ doubts = installDoubts({
 });
 
 soundBoard = installSounds({
-  opened: () => { doubts.hide(); whatIf?.hide(); }, refit: () => look?.refit(),
+  opened: () => { doubts.hide(); whatIf?.hide(); maker?.hide(); }, refit: () => look?.refit(),
   stage: experience, scene, camera, components, geometryById, info: () => projectInfo, made: soundProfileForObject,
   silent: () => soundProfileForObject().key === 'silent',
   isOn: () => soundEnabled, busy: () => projectAwaitingModel || pepperGhostEnabled, guiding: () => !$('#howPanel').classList.contains('hidden'),
@@ -5847,15 +5886,20 @@ installCamera({
 });
 installWorkshop({ download: downloadBlob, opened() { if (handTracking) stopHandTracking(false); setMotion(false); stopVoicePlayback(); } });
 whatIf = installWhatIf({
-  opened: () => { doubts.hide(); soundBoard.hide(); if (partDetailMode) closePartView(); if (exploded) setExploded(false); stopVoicePlayback(); look?.refit(); }, closed: () => look?.refit(),
+  opened: () => { doubts.hide(); soundBoard.hide(); maker?.hide(); if (partDetailMode) closePartView(); if (exploded) setExploded(false); stopVoicePlayback(); look?.refit(); }, closed: () => look?.refit(),
   stage: experience, components, geometryById, info: () => projectInfo, selectedPart,
   moving: () => (projectInfo?.assembly ? upgrades.movingParts() : components.filter((part) => /crank|piston/i.test(part.name)).map((part) => part.id)), run: (on) => { if (engineMotion !== on) setMotion(on); }, hold: (ids) => upgrades.hold(ids),
   point: (ids, options) => upgrades.teacher.look.emphasise(ids, options),
 });
+maker = installMaker({
+  opened: () => { doubts.hide(); soundBoard.hide(); whatIf.hide(); if (partDetailMode) closePartView(); look?.refit(); }, closed: () => look?.refit(),
+  stage: experience, info: () => projectInfo, toast: showToast, busy: () => assemblyBuildActive,
+  photos: () => referenceFiles, build: (design) => createAssemblyFromForm('describe', 0, '', false, design), rebuild: rebuildDescribed,
+});
 // The lesson, the part card and these boards share one place, so opening one closes the other.
-for (const id of ['#howButton', '#learnButton', '#sidebarGuideButton', '#sidebarLearningButton', '#partsButton']) $(id)?.addEventListener('click', () => { doubts.hide(); soundBoard.hide(); whatIf.hide(); }, true);
+for (const id of ['#howButton', '#learnButton', '#sidebarGuideButton', '#sidebarLearningButton', '#partsButton']) $(id)?.addEventListener('click', () => { doubts.hide(); soundBoard.hide(); whatIf.hide(); maker.hide(); }, true);
 // Saving, sharing and exporting always use the model as it was made.
-$('#moreControlsButton').addEventListener('click', () => whatIf.hide(), true);
+$('#moreControlsButton').addEventListener('click', () => { whatIf.hide(); maker.hide(); }, true);
 document.querySelector('.look-extras')?.prepend($('#soundButton')); // sound is used too often to hide in More
 installLibrary({
   openModel: (file, manifest) => { if (handTracking) stopHandTracking(false); return importModel(file, null, validateSourceManifest(manifest)); },

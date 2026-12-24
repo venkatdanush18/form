@@ -162,35 +162,42 @@ LIGHT = {"blue": (0.0, 0.2, 1.0), "cyan": (0.0, 0.62, 0.9), "white": (0.85, 0.92
 PAINT = {"white": (0.80, 0.80, 0.78), "black": (0.015, 0.016, 0.018), "grey": (0.24, 0.26, 0.28), "silver": (0.55, 0.57, 0.60), "red": (0.44, 0.012, 0.014), "orange": (0.75, 0.12, 0.01), "yellow": (0.86, 0.47, 0.01), "green": (0.014, 0.19, 0.05), "blue": (0.012, 0.085, 0.39), "brown": (0.16, 0.065, 0.025), "gold": (0.65, 0.39, 0.07), "pink": (0.73, 0.25, 0.33), "purple": (0.14, 0.045, 0.26), "cream": (0.80, 0.70, 0.50)}
 
 
+PICTURED = {"wood", "stone", "concrete", "leather", "fabric"}  # these take their look from a photo; FORM draws the fine surface of the others itself
+
+
 def _material(name: str, textures: Path, book: dict) -> dict:
     kind, _, colour = name.partition("-")
+    light = LIGHT.get(colour, LIGHT["blue"])
+    plain = lambda label, tone, metal, rough, surface="", tile=0.25, **more: {"name": label, "pbrMetallicRoughness": {"baseColorFactor": [*tone, more.pop("clear", 1)], "metallicFactor": metal, "roughnessFactor": rough}, **({"extras": {"surface": surface, "tile": tile}} if surface else {}), **more}
+    coat = lambda much, rough: {"extensions": {"KHR_materials_clearcoat": {"clearcoatFactor": much, "clearcoatRoughnessFactor": rough}}}
     if kind == "glow":
-        light = LIGHT.get(colour, LIGHT["blue"])
-        return {"name": f"energy {colour} lit", "pbrMetallicRoughness": {"baseColorFactor": [*(0.25 * value + 0.02 for value in light), 1], "metallicFactor": 0, "roughnessFactor": 0.3}, "emissiveFactor": list(light)}
+        return plain(f"energy {colour} lit", [0.12 * value + 0.01 for value in light], 0, 0.4, "energy", 0.3, emissiveFactor=[0.75 * value for value in light])
     if kind == "crystal":
-        light = LIGHT.get(colour, LIGHT["blue"])
-        return {"name": f"crystal {colour}", "pbrMetallicRoughness": {"baseColorFactor": [*(0.35 + 0.55 * value for value in light), 0.42], "metallicFactor": 0, "roughnessFactor": 0.05}, "emissiveFactor": [round(0.3 * value, 3) for value in light], "alphaMode": "BLEND"}
+        return plain(f"crystal {colour}", [0.12 + 0.75 * value for value in light], 0, 0.07, "crystal", 0.3, emissiveFactor=[round(0.3 * value, 3) for value in light], **coat(1, 0.02))
     if name == "glass":
-        return {"name": "glass", "pbrMetallicRoughness": {"baseColorFactor": [0.62, 0.8, 0.9, 0.13], "metallicFactor": 0, "roughnessFactor": 0.04}, "alphaMode": "BLEND"}
-    if name in {"tint", "lens"}:  # dark glass that mirrors the surroundings
-        return {"name": f"{name} glass", "pbrMetallicRoughness": {"baseColorFactor": [0.015, 0.03, 0.045, 0.72 if name == "tint" else 1], "metallicFactor": 0.2, "roughnessFactor": 0.04}, **({"alphaMode": "BLEND"} if name == "tint" else {})}
+        return plain("glass", (0.42, 0.62, 0.7), 0, 0.06, clear=0.16, alphaMode="BLEND")
+    if name == "tint":  # dark glass that mirrors the surroundings
+        return plain("tinted glass", (0.015, 0.03, 0.045), 0, 0.05, clear=0.72, alphaMode="BLEND")
+    if name == "lens":
+        return plain("lens", (0.012, 0.02, 0.045), 0.2, 0.04, **coat(1, 0.02))
     if name == "solar":
-        return {"name": "solar cells", "pbrMetallicRoughness": {"baseColorFactor": [0.008, 0.02, 0.09, 1], "metallicFactor": 0.4, "roughnessFactor": 0.16}}
+        return plain("solar cells", (0.008, 0.02, 0.09), 0.4, 0.16, **coat(1, 0.04))
     if name == "sail":
-        return {"name": "sail cloth", "pbrMetallicRoughness": {"baseColorFactor": [0.72, 0.66, 0.54, 1], "metallicFactor": 0, "roughnessFactor": 0.92}}
+        return plain("sail cloth", (0.72, 0.66, 0.54), 0, 0.92)
     if kind == "screen":
-        return {"name": "screen lit", "pbrMetallicRoughness": {"baseColorFactor": [0.004, 0.01, 0.02, 1], "metallicFactor": 0, "roughnessFactor": 0.1}, "emissiveFactor": [value * 0.05 for value in LIGHT.get(colour, LIGHT["blue"])]}
+        return plain("screen lit", (0.004, 0.01, 0.02), 0, 0.1, emissiveFactor=[0.05 * value for value in light])
     base, _, paint = name.partition("#")  # "painted-metal#blue"
     tone, metal, rough, folder, strength, _tile = SURFACES.get(base, SURFACES["steel"])
+    metals = {"steel", "aluminium", "titanium", "painted-metal", "dark-metal"}
     if paint in PAINT:
-        tone, metal, rough = PAINT[paint], 0.0 if base in {"steel", "aluminium", "titanium", "painted-metal", "dark-metal"} else metal, rough if base not in {"steel", "titanium", "aluminium"} else 0.34
-    result = {"name": base + (f" #{paint}" if paint else ""), "pbrMetallicRoughness": {"baseColorFactor": [*tone, 1], "metallicFactor": metal, "roughnessFactor": rough}}
-    if folder and (textures / folder / "normal.jpg").is_file():
+        tone, metal, rough = PAINT[paint], 0.0 if base in metals else metal, 0.36 if base in metals else rough
+    painted = base in {"painted-metal", "white-paint"} or (paint and base in metals)
+    surface = "paint" if painted else {"carbon": "carbon-fiber", "gold": "brass"}.get(base, base)
+    result = plain(base + (f" #{paint}" if paint else ""), tone, metal, rough, surface, 1.0, **(coat(0.8, 0.07) if painted else coat(1, 0.04) if base in {"carbon", "ceramic"} else {}))
+    if base in PICTURED and (textures / folder / "color.jpg").is_file():
         result["normalTexture"] = {"index": book["picture"](textures / folder / "normal.jpg"), "scale": strength}
-        if base in {"wood", "stone", "concrete", "leather", "fabric"} and not paint:
+        if not paint:
             result["pbrMetallicRoughness"] = {"baseColorTexture": {"index": book["picture"](textures / folder / "color.jpg")}, "metallicFactor": 0, "roughnessFactor": rough}
-    if base in {"painted-metal", "white-paint", "carbon"} or (paint and base in {"steel", "titanium", "aluminium"}):
-        result["extensions"] = {"KHR_materials_clearcoat": {"clearcoatFactor": 0.8, "clearcoatRoughnessFactor": 0.07}}
     return result
 
 
@@ -210,11 +217,11 @@ def write_glb(design, path: Path, textures: Path, metres: float) -> dict[str, in
         return pictures[file][0]
 
     def numbers(array: np.ndarray, kind: str, target: int, limits: bool = False) -> int:
-        code = {np.dtype("float32"): 5126, np.dtype("uint32"): 5125, np.dtype("uint16"): 5123, np.dtype("int8"): 5120}[array.dtype]
+        code = {np.dtype("float32"): 5126, np.dtype("uint32"): 5125, np.dtype("uint16"): 5123, np.dtype("int16"): 5122}[array.dtype]
         entry = {"bufferView": store(array.tobytes(), target), "componentType": code, "count": len(array), "type": kind}
-        if array.dtype == np.int8:
+        if array.dtype == np.int16:
             entry["normalized"] = True
-            views[-1]["byteStride"] = 4
+            views[-1]["byteStride"] = 8
         if limits:
             entry.update(min=array.min(0).tolist(), max=array.max(0).tolist())
         accessors.append(entry)
@@ -240,15 +247,18 @@ def write_glb(design, path: Path, textures: Path, metres: float) -> dict[str, in
             faces = np.concatenate([item[2] + size for item, size in zip(items, sizes)])
             total += len(faces)
             attributes = {"POSITION": numbers(points.astype(np.float32), "VEC3", 34962, True)}
-            small = np.zeros((len(normals), 4), np.int8)
-            small[:, :3] = np.round(normals * 127)
+            small = np.zeros((len(normals), 4), np.int16)
+            small[:, :3] = np.round(normals * 32767)
             attributes["NORMAL"] = numbers(small, "VEC3", 34962)
-            if "normalTexture" in materials[material_at[material]]:
-                # A flat projection from the nearest side, in the piece's own space, so the grain follows the part.
-                own, facing = np.concatenate([item[3] for item in items]) * metres, np.concatenate([item[4] for item in items])
-                pairs = np.array([[2, 1], [0, 2], [0, 1]])[np.abs(facing).argmax(1)]
-                tile = SURFACES.get(material.partition("#")[0], SURFACES["steel"])[5]
-                attributes["TEXCOORD_0"] = numbers((np.take_along_axis(own, pairs, axis=1) / tile).astype(np.float32), "VEC2", 34962)
+            if "extras" in materials[material_at[material]]:
+                # A flat projection from the nearest side, in the piece's own space and in metres, so lines and grain run along the part.
+                tile = SURFACES.get(material.partition("#")[0], SURFACES["steel"])[5] if "normalTexture" in materials[material_at[material]] else 1.0
+                flat = []
+                for *_, own, facing_way in items:
+                    order = np.argsort(-np.ptp(own, axis=0), kind="stable")
+                    pairs = np.array([[axis for axis in order if axis != side] for side in range(3)])
+                    flat.append(np.take_along_axis(own, pairs[np.abs(facing_way).argmax(1)], axis=1))
+                attributes["TEXCOORD_0"] = numbers((np.concatenate(flat) * metres / tile).astype(np.float32), "VEC2", 34962)
             index = faces.reshape(-1).astype(np.uint32 if len(points) > 65535 else np.uint16)
             primitives.append({"attributes": attributes, "indices": numbers(index, "SCALAR", 34963), "material": material_at[material]})
         counts[part.name] = total

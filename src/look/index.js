@@ -168,7 +168,7 @@ export function installLook(app) {
   function writeName() {
     const name = open ? spoken($('sceneTitle').textContent, app.info()?.name) : 'FORM';
     giant.replaceChildren(...lines(name).map((text) => Object.assign(document.createElement('span'), { textContent: text })));
-    $('anotherModelButton').hidden = !app.info()?.assembly; // nothing was matched for a sample or an opened file
+    $('anotherModelButton').hidden = !app.info()?.assembly || !!app.info().assembly.design; // nothing was matched for a sample or an opened file
     if (open) words.value = '';
     words.placeholder = open ? name : 'Name anything';
     fitName();

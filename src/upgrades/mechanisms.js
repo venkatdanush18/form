@@ -79,6 +79,38 @@ export function surfaceCentre(geometry) {
   return area ? total.divideScalar(area) : total;
 }
 
+/** Movements that came with the design of an object: each part knows its line, its speed and the part that carries it. */
+export function designedMotions(components) {
+  const named = new Map(components.map((part) => [part.name, part]));
+  const vector = (value) => Array.isArray(value) && value.length === 3 && value.every(Number.isFinite);
+  return components.filter(({ moves }) => moves && (moves.kind === 'ride' ? named.has(moves.on) : vector(moves.axis) && vector(moves.pivot) && Number.isFinite(moves.speed))).map((part) => {
+    const { kind, axis = [0, 1, 0], pivot = [0, 0, 0], speed = 0, on = '', range = [0, 0], pulse = false } = part.moves;
+    const size = axis.map(Math.abs), wide = Math.min(-range[0], range[1]);
+    return {
+      id: part.id, designed: true, kind: kind === 'hinge' ? 'swing' : kind, axis: size.indexOf(Math.max(...size)), turns: speed, on: named.get(on)?.id || '',
+      line: new THREE.Vector3(...axis).normalize(), about: new THREE.Vector3(...pivot), pulse,
+      // A joint inside an arm stays still, because its hydraulic cylinder would have to grow with it. A hand, a head or a turntable is free to turn.
+      angle: kind === 'hinge' && wide >= 40 ? Math.min(0.45, wide * 0.0044) : 0,
+    };
+  });
+}
+
+/** Where each designed part is after `spun` seconds: its own turn, then everything that carries it. */
+export function placeDesigned(motions, spun, places = new Map()) {
+  const byId = new Map(motions.map((motion) => [motion.id, motion])), turn = new THREE.Matrix4();
+  const place = (motion, depth) => {
+    if (places.has(motion.id)) return places.get(motion.id);
+    const own = new THREE.Matrix4(), carrier = depth < 40 && byId.get(motion.on);
+    const angle = motion.kind === 'spin' ? (spun * motion.turns % 1) * Math.PI * 2 : motion.angle ? Math.sin(spun * 0.6) * motion.angle : 0;
+    if (angle) own.makeTranslation(motion.about).multiply(turn.makeRotationAxis(motion.line, angle)).multiply(new THREE.Matrix4().makeTranslation(-motion.about.x, -motion.about.y, -motion.about.z));
+    if (carrier) own.premultiply(place(carrier, depth + 1));
+    places.set(motion.id, own);
+    return own;
+  };
+  for (const motion of motions) place(motion, 0);
+  return places;
+}
+
 const wheelName = /wheel|ty?i?re|\brim/i;
 const beatCurve = (t) => { const x = ((t % 1) + 1) % 1; return x < 0.32 ? Math.sin((x / 0.32) * Math.PI) : 0; };
 export class Mechanism {
@@ -93,6 +125,8 @@ export class Mechanism {
     // The artist's own movement is always better than one worked out from names and shapes.
     const shown = this.anatomy() ? [] : this.app.artistMoves?.() || [];
     if (shown.length) { this.pistons = 0; this.hubs = new Map(); return this.motions = shown.map((id) => ({ id, kind: 'artist' })); }
+    const designed = designedMotions(this.app.components);
+    if (this.app.components.some((part) => part.moves)) { this.pistons = 0; this.hubs = new Map(); return this.motions = designed; }
     const parts = this.app.components.map((part) => {
       const group = this.app.geometryById.get(part.id);
       const box = localBox(group);
@@ -330,6 +364,7 @@ export class Mechanism {
   }
 
   note() {
+    if (this.plan().some((motion) => motion.designed)) return 'FORM planned these movements when it drew the object. The speeds are chosen so you can see them, and this is not a physics simulation.';
     const motions = this.plan(), { machine } = this, nameOf = (motion) => String(this.app.components.find((part) => part.id === motion.id)?.name);
     // A figure for the crankshaft says nothing about a model where only the wheels turn.
     const measured = !machine.main || motions.some((motion) => motion.kind === 'slide' || machine.main.test(nameOf(motion))) || (/blades/.test(this.found) && /blade|prop|rotor/i.test(machine.main.source));
@@ -361,6 +396,15 @@ export class Mechanism {
       if (!group) continue;
       const rig = { motion, group, part: partOf(motion), pieces: [], removed: [], glowing: [] };
       this.rigs.push(rig);
+      if (motion.designed) {
+        rig.place = group.position.clone();
+        if (motion.pulse) for (const mesh of meshesOf(group)) {
+          rig.removed.push({ mesh, material: mesh.material });
+          mesh.material = Array.isArray(mesh.material) ? mesh.material.map((item) => item.clone()) : mesh.material.clone();
+          rig.glowing.push(...[mesh.material].flat().filter((item) => item.emissive?.getHex()).map((item) => ({ item, usual: item.emissiveIntensity })));
+        }
+        continue;
+      }
       if (motion.kind === 'beat' || motion.kind === 'breathe' || motion.kind === 'artist') continue;
       if (motion.kind === 'glow') {
         for (const mesh of meshesOf(group)) {
@@ -407,6 +451,7 @@ export class Mechanism {
   advance(delta, speed, running) {
     this.level = running ? Math.min(1, this.level + delta / 1.2) : 0;
     this.time += delta * speed;
+    this.spun += delta * speed * this.level;
     this.turns += delta * speed * this.level * this.machine.shown;
   }
 
@@ -414,7 +459,18 @@ export class Mechanism {
   tick() {
     if (!this.rigs) return;
     const axis = new THREE.Vector3(), turn = new THREE.Quaternion(), whole = Math.PI * 2;
-    for (const { motion, group, part, pieces, glowing } of this.rigs) {
+    const places = this.rigs[0]?.motion.designed ? placeDesigned(this.rigs.map(({ motion }) => (this.held?.has(motion.id) ? { ...motion, turns: 0, angle: 0 } : motion)), this.spun) : null;
+    for (const rig of this.rigs) {
+      const { motion, group, part, pieces, glowing } = rig;
+      if (places) {
+        // The explode step has just put the part at its home plus a shift. The shift stays, the home moves.
+        const home = part.home, way = places.get(motion.id);
+        rig.place.copy(group.position);
+        group.position.sub(home).add(axis.copy(home).applyMatrix4(way));
+        group.quaternion.setFromRotationMatrix(way);
+        for (const { item, usual } of glowing) item.emissiveIntensity = usual * (1 + Math.sin(this.time * 1.6) * 0.22 * this.level);
+        continue;
+      }
       if (this.held?.has(motion.id)) continue;
       if (motion.kind === 'spin') {
         // Pedals go round with the crank but stay level.
@@ -445,7 +501,8 @@ export class Mechanism {
   /** Put every original mesh back, so saving, exporting and measuring see the untouched model. */
   rest() {
     if (!this.rigs) return;
-    for (const { group, pieces, removed } of this.rigs) {
+    for (const { group, pieces, removed, place } of this.rigs) {
+      if (place) { group.position.copy(place); group.quaternion.identity(); }
       for (const { pivot } of pieces) { group.remove(pivot); }
       for (const { pivot } of pieces) pivot.children[0].geometry.dispose(); // the graphics copy only
       for (const { mesh, parent, material } of removed) {
@@ -465,7 +522,7 @@ export class Mechanism {
     this.machine = machineFor('');
     this.found = '';
     this.broad = false;
-    this.time = this.turns = this.level = this.pistons = 0;
+    this.time = this.spun = this.turns = this.level = this.pistons = 0;
   }
 }
 
