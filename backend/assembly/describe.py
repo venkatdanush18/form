@@ -65,6 +65,8 @@ FEATURES: list[tuple[str, str, dict]] = [
     ("railing", r"railings?|guard ?rails?|handrails?", {}),
     ("handle", r"handles?\b|\bgrips?\b", {}),
     ("backrest", r"back ?rests?|seat back", {}),
+    ("crate", r"(?:cargo|storage|delivery|tool|supply|luggage|loading|parcel) ?(?:box|bay|container|crate|bin|compartment|hold|bed|pod|basket)(?:e?s)?\b|(?:cargo|load)\b(?= under| on its)|\bcrates?\b|\bbaskets?\b|\bluggage\b|\bparcels?\b|\btrunk\b", {}),
+    ("winch", r"\bwinch(?:es)?(?: with an? (?:\w+ )?hook)?\b|(?:\w+ )?hooks?\b", {}),
     ("cushion", r"cushions?|padding|upholstery|mattress", {}),
     ("base", r"\bbase\b|pedestal|\bstand\b|plinth", {}),
 ]
@@ -257,6 +259,8 @@ def read(name: str, description: str) -> dict:
                 wish["tool"] = tool(" ".join(wish["asked"]) + " " + everything)
             if what == "legs" and re.search(r"landing|stilt|strut|skid|tripod", match.group(), re.I):
                 wish["still"] = True
+    if {"boom", "winch"} <= features.keys() and not re.search(r"winch", text, re.I):
+        features["boom"]["asked"] += features.pop("winch")["asked"]  # the hook of a crane arm
     # A flying thing named after its rotors ("quadcopter") says how many there are.
     if place is not None and (many := re.match(r"(quad|hexa|octo)", place.group(), re.I)):
         about["has"] = {**about["has"], "rotors": {"quad": 4, "hexa": 6, "octo": 8}[many.group(1).lower()]}
@@ -503,7 +507,7 @@ def _warning(design: dict) -> str:
 
 def understood(design: dict) -> list[str]:
     """What will be built, in plain words, so a person can see at once what FORM took from the description."""
-    names = {what: COUNTED.get(what, {"core": "glowing core", "panels": "glass panels", "gears": "gears", "hydraulics": "hydraulic cylinders", "cockpit": "cabin", "boom": "working arm", "dish": "radar dish", "solar": "solar panels", "tail": "tail fins", "deckhouse": "ship's bridge", "camera": "camera"}.get(what, what)) for what in KINDS}
+    names = {what: COUNTED.get(what, {"core": "glowing core", "panels": "glass panels", "gears": "gears", "hydraulics": "hydraulic cylinders", "cockpit": "cabin", "boom": "working arm", "dish": "radar dish", "solar": "solar panels", "tail": "tail fins", "deckhouse": "ship's bridge", "camera": "camera", "crate": "cargo box", "winch": "winch with a hook"}.get(what, what)) for what in KINDS}
     result = [f"Body: {design.get('body') or 'round frame with turning rings'}, mostly {design['skin'].replace('#', ' ').replace('-', ' ')}, about {design['size_mm'] / 1000:g} m"]
     for wish in design["features"]:
         count = f"{wish['count']} " if wish.get("count", 1) > 1 else ""
@@ -536,7 +540,7 @@ def _follow(design: dict, text: str) -> list[str]:
     if what == "panels" and design["scheme"] == "body":
         what = "windows"
     has = next((wish for wish in design["features"] if wish["what"] == what), None)
-    called = re.sub(r"\s+", " ", match.group().strip()) if match else ""
+    called = re.sub(r"^(?:add|make|paint|remove|put|give|the|more|two|three) ", "", re.sub(r"\s+", " ", match.group().strip()), flags=re.I) if match else ""
     count = _near_count(text, match.start(), match.group()) if match else None
     size = next((word for word in BIGGER if re.search(rf"\b{word}\b", text, re.I)), "")
     colour, material = _colour(text), _material(text)
@@ -609,7 +613,7 @@ def _meant(design: dict, text: str, stopped) -> str:
     action, part = (answer or {}).get("action", "none"), (answer or {}).get("part", "")
     if action == "none" or not part:
         return ""
-    part = {"thrusters": "thrusters", "engines": "thrusters", "boom": "crane arm", "solar": "solar panels", "deckhouse": "wheelhouse", "camera": "camera", "backrest": "backrest", "dish": "dish"}.get(part, part)
+    part = {"thrusters": "thrusters", "engines": "thrusters", "boom": "crane arm", "solar": "solar panels", "deckhouse": "wheelhouse", "camera": "camera", "backrest": "backrest", "dish": "dish", "crate": "cargo box", "winch": "winch"}.get(part, part)
     thing = "it" if part == "whole object" else f"the {part}"
     return {"add": f"add {part}", "remove": f"remove {thing}", "change colour": f"paint {thing} {answer.get('colour')}"}.get(action) or f"make {thing} {action.split()[1]}"
 

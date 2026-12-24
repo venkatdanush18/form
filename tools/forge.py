@@ -19,7 +19,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mesh_kit as kit  # noqa: E402
-from forge_body import on_a_body  # noqa: E402
+from forge_body import FEATURES, on_a_body, on_a_frame  # noqa: E402
 from forge_parts import LIGHT, Part, arm_link, bearing_house, bolts, bounds, cylinder_between, limb_hand, motor, write_glb  # noqa: E402
 from mesh_kit import at, facing, turn  # noqa: E402
 
@@ -240,13 +240,17 @@ def gear_train(design: Design, frame: Part, radius: float, sign: int, speed: flo
     return plate
 
 
+OWN = {"rings", "core", "panels", "arms", "gears", "hydraulics", "frame"}  # what a ringed machine has in its own way
+
+
 def centred(design: Design) -> None:
     """An object built round its centre: a core, rings that turn inside each other, a round frame, and arms outside."""
     given, big = design.given, 1000.0
     rings, core, glass, arms = (design.feature(what) for what in ("rings", "core", "panels", "arms"))
     gears, hydraulics = design.feature("gears"), design.feature("hydraulics")
     count = int(rings.get("count") or 3) if rings else 0
-    has_frame = bool(glass or arms or gears or hydraulics or design.feature("frame")) or not count
+    more = [wish for wish in given.get("features", []) if wish["what"] in FEATURES and wish["what"] not in (OWN if arms else OWN - {"hydraulics"})]
+    has_frame = bool(glass or arms or gears or hydraulics or more or design.feature("frame")) or not count
     sectors = 8
     frame = None
     if has_frame:
@@ -310,8 +314,10 @@ def centred(design: Design) -> None:
                 bearing_house(grip, flip @ at(0, 0, spare - size * 0.02) @ turn("x", 180), size * 0.13, size * 0.1, "gunmetal", design.trim)
     if arms and frame is not None:
         limbs(design, frame, big, int(arms.get("count") or 4), sectors, bool(hydraulics), arms)
-    elif frame is not None:
+    elif frame is not None and not any(design.feature(what) for what in ("legs", "wheels", "tracks", "base")):
         pedestal(design, frame, big)
+    if more:  # everything else is mounted on the round frame, as it would be on a round body
+        on_a_frame(design, frame, big * 1.01, more)
 
 
 def pedestal(design: Design, frame: Part, big: float) -> None:

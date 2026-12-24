@@ -108,6 +108,9 @@ class Drawn(unittest.TestCase):
         self.assertEqual(len({ring["moves"]["speed"] for ring in rings}), 6)
         self.assertEqual([max(ring["measured_mm"]) for ring in rings], sorted((max(ring["measured_mm"]) for ring in rings), reverse=True))
 
+    def test_a_ringed_machine_also_takes_other_parts(self):
+        self.check("Orb", "A round machine with three rings around a glowing crystal core, on four legs, with two lights, an antenna and solar panels.", 25)
+
     def test_a_vehicle_with_a_body_stands_on_its_wheels(self):
         parts = self.check("Courier", "A delivery robot shaped like a rounded box with six wheels, two arms, a glowing blue screen and an antenna. 1.2 metres tall.", 12)
         low = min(part["center_mm"][1] - part["measured_mm"][1] / 2 for part in parts.values())

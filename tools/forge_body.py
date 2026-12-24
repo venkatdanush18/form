@@ -1075,6 +1075,59 @@ def _lens(w: Whole, name: str, place, r: float) -> None:
     part.add(kit.hoop(r * .62, r * .5, r * .03, 1, 64), "gunmetal", at(0, 0, r * .36))
 
 
+def crate(w: Whole, wish: dict) -> None:
+    """A box for the load: hung under what flies or walks, carried on top or on the back of the rest."""
+    under = not w.body.up and w_has(w, "rotors", "wings", "legs", "propeller", "jets")
+    place = w.body.spot("back", .52) if w.body.up else w.body.spot("bottom" if under else "top", .46 if under else .3)
+    wide, long, deep = w.wide * (1.0 if w.body.up else 1.15), min(w.body.length * (.42 if w.body.up else .4), w.wide * 2.2), min(w.wide, w.high) * .62
+    part = w.part(wish.get("name") or "Cargo box", "Cargo", "Carries the load. Its lid opens on two hinges and locks with two catches.", w.given.get("accent", "painted-metal#orange"), place, "crate")
+    sunk = min(w.wide, w.high) * .1  # feet reach into the curved body
+    part.add(kit.box(wide, long, deep, deep * .07), part.material, at(0, 0, deep * .5 + deep * .12))
+    for x in (-1, 1):
+        part.add(kit.box(wide * .12, long * .9, sunk + deep * .16, deep * .03), "gunmetal", at(x * wide * .33, 0, deep * .06 - sunk / 2))
+        for y in (-.36, 0, .36):  # pressed ribs along the sides
+            part.add(kit.box(deep * .05, long * .07, deep * .66, deep * .02), part.material, at(x * wide * .5, y * long, deep * .56))
+        for y in (-1, 1):
+            for z in (.16, 1.08):  # steel corners
+                part.add(kit.box(wide * .1, wide * .1, deep * .1, deep * .02), "steel", at(x * wide * .462, y * (long / 2 - wide * .035), deep * z))
+    lid = w.part("Cargo lid", "Cargo", "Keeps the load dry.", w.metal, place @ at(0, 0, deep * 1.15), "crate")
+    lid.add(kit.box(wide * 1.03, long * 1.02, deep * .12, deep * .04), w.metal, at(0, 0, 0)).add(kit.box(wide * .74, long * .78, deep * .05, deep * .02), w.metal, at(0, 0, deep * .07))
+    lid.hinge((1, 0, 0), (0, long * .51, 0), 0, 100)
+    lid.joins = [part.name]
+    for x in (-.28, .28):
+        lid.add(kit.box(wide * .1, deep * .06, deep * .3, deep * .02), "steel", at(x * wide, -long * .515, -deep * .1))
+        lid.add(kit.rod(deep * .05, wide * .16, deep * .01, 20), "steel", at(x * wide, long * .515, 0) @ turn("y", 90))
+
+
+def winch(w: Whole, wish: dict) -> None:
+    """A cable drum with a hook: under what flies, on the front of the rest."""
+    flies = not w.body.up and w_has(w, "rotors", "wings", "propeller")
+    r = min(w.wide, w.high) * .16
+    drop = w.high * (.45 if w_has(w, "legs") else 1.4) if flies else w.high * .5
+    side = w.body.spot("bottom", .78 if w_has(w, "crate") else .5) if flies else w.body.spot("front", .3) if w.body.up else w.body.spot("front", shift=-w.high * .5)
+    middle = side[:3, 3] + side[:3, 2] * r * 1.35
+    pose = at(*middle)  # upright, whatever it hangs on
+    part = w.part(wish.get("name") or "Winch", "Lifting", "Winds the cable in to lift the load.", "gunmetal", pose, "winch")
+    back = np.linalg.inv(pose) @ side
+    for x in (-1, 1):
+        part.add(kit.box(r * .22, r * 2.0, r * 2.9, r * .06), "gunmetal", back @ at(x * r * 1.3, 0, r * .5))
+        part.add(kit.rod(r * .95, r * .1, r * .02, 48), w.metal, at(x * r * 1.05, 0, 0) @ turn("y", 90))
+    drum = kit.rod(r * .62, r * 2.1, r * .02, 48)
+    part.add(drum, "steel", turn("y", 90))
+    part.add(kit.torus(r * .66, r * .055, 48, 8), "dark-metal", [at((index - 8.5) * r * .11, 0, 0) @ turn("y", 90) for index in range(18)])
+    motor(part, at(r * 1.42, 0, 0) @ turn("y", 90), r * .5, r * .9, w.glow)
+    front = np.array([0, 0, r * .7])
+    cable = w.part("Lifting cable", "Lifting", "Steel rope that carries the load.", "steel", pose, "winch")
+    cable.add(kit.pipe([front, front - [0, drop, 0]], r * .06, 12), "steel")
+    cable.joins = [part.name]
+    hook = w.part("Hook", "Lifting", "Holds the sling. A spring latch stops it from slipping off.", w.given.get("accent", "painted-metal#orange"), pose @ at(*(front - [0, drop, 0])), "winch")
+    hook.add(kit.rod(r * .2, r * .5, r * .05, 24), hook.material, at(0, -r * .1, 0) @ turn("x", 90))
+    path = [(0, -r * .3), (0, -r * .62), (r * .1, -r * .8), (r * .34, -r * .98), (r * .38, -r * 1.3), (r * .1, -r * 1.56), (-r * .26, -r * 1.46), (-r * .4, -r * 1.16)]
+    hook.add(kit.pipe(kit.curve([(x, y, 0) for x, y in path]), r * .12, 16), "steel").add(kit.ball(r * .12, 16), "steel", at(-r * .4, -r * 1.16, 0))
+    hook.add(kit.pipe([(r * .02, -r * .7, 0), (-r * .38, -r * 1.14, 0)], r * .035, 8), "chrome")
+    hook.joins = [cable.name]
+
+
 def handle(w: Whole, wish: dict) -> None:
     if (wish.get("count") or 1) > 1:  # one on each side
         for side, word in ((1, "right"), (-1, "left")):
@@ -1462,7 +1515,7 @@ FEATURES = {
     "cockpit": cockpit, "windows": windows, "doors": doors, "lights": lights, "vents": vents, "antenna": antenna, "dish": dish, "solar": solar, "pipes": pipes, "tanks": tanks, "chimney": chimney,
     "screen": screen, "controls": controls, "camera": camera, "handle": handle, "dome": dome, "spire": spire, "columns": columns, "roof": roof, "stairs": stairs, "balcony": balcony, "boom": boom,
     "rings": rings, "gears": gears, "core": core, "base": base, "speaker": speaker, "fan": fan, "masts": masts, "deckhouse": deckhouse, "railing": railing, "hydraulics": hydraulics,
-    "backrest": backrest, "cushion": cushion,
+    "backrest": backrest, "cushion": cushion, "crate": crate, "winch": winch,
 }
 LATER = ["antenna", "chimney", "hydraulics", "spire"]  # these need to know what else is there
 
@@ -1474,3 +1527,16 @@ def on_a_body(design) -> None:
     for wish in wishes:
         if wish["what"] in FEATURES:
             FEATURES[wish["what"]](w, wish)
+
+
+def on_a_frame(design, frame: Part, radius: float, wishes: list[dict]) -> None:
+    """Puts features on the outside of a round open frame."""
+    design.given["body"] = "ball"
+    w = Whole(design)
+    size = radius / w.wide
+    w.body.length *= size
+    w.body.table[:, 1:4] *= size
+    w.wide = w.high = w.top = radius
+    w.low, w.main = -radius, frame
+    for wish in sorted(wishes, key=lambda wish: LATER.index(wish["what"]) + 1 if wish["what"] in LATER else 0):
+        FEATURES[wish["what"]](w, {key: value for key, value in wish.items() if key != "still"})  # posts would stand under the pole
