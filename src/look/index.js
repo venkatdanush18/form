@@ -11,6 +11,7 @@ import { installGuide } from './guide.js';
 import { installForge, playTitles } from './scenes.js';
 import { Place, PLACES } from './place.js';
 import { Buttons } from './buttons.js';
+import { installLight } from './light.js';
 import { play, ready, setSound, soundOn } from './score.js';
 
 const make = (html) => { const holder = document.createElement('template'); holder.innerHTML = html.trim(); return holder.content.firstElementChild; };
@@ -40,10 +41,20 @@ export function installLook(app) {
     modeButton.title = next;
     modeButton.setAttribute('aria-label', next);
   }
+  let chosen = null; // the light a person chose
+  function useLight(light) {
+    chosen = light.key ? light : null;
+    app.chooseLight?.(chosen);
+    views.cinema.grade(light.film);
+    views.shade(light.shade);
+    if (light.mode && light.mode !== mode) setMode(light.mode);
+    else { world?.setMode(mode, chosen); app.light?.(null); }
+  }
   function setMode(next) {
     if (next === mode) return;
     mode = next;
-    world?.setMode(mode);
+    world?.setMode(mode, chosen);
+    document.body.classList.remove('has-real'); // painted buttons until those for the new light are ready, so their words stay readable
     dressButtons();
     app.light?.(null); // the object gets its light again, from the new time of day
     showMode();
@@ -113,6 +124,7 @@ export function installLook(app) {
   const extras = make('<div class="look-extras"></div>');
   stage.append(extras);
   extras.append($('explainerVideoButton'), document.querySelector('.control-more'));
+  useLight(installLight(extras, icon, useLight).light);
   // Buttons that do not help yet stay out of sight. Remove a line here when its feature works.
   $('generateReferenceImageButton').hidden = true; // uses a paid image service, and FORM should cost nothing
   $('localFallbackButton').hidden = document.querySelector('.local-preview-note').hidden = true; // a rougher copy of Parts diagram

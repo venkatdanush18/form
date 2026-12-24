@@ -27,6 +27,8 @@ SHAPES = {
     "fork": "two-leg wheel fork", "handlebar": "bent handlebar", "carbody": "hollow car, van or cab body with windows",
 }
 MATERIALS = ["steel", "dark-metal", "aluminium", "copper", "brass", "painted-metal", "white-paint", "plastic", "rubber", "glass", "wood", "concrete", "stone", "fabric", "leather", "ceramic", "water", "organic"]
+# A plan may use these too, but the small AI is not asked to choose from them: more choices make it choose worse. looks.py finds them in a part's name.
+FINER = ["titanium", "chrome", "black-chrome", "gunmetal", "anodized", "carbon-fiber", "composite", "marble", "frosted-glass", "crystal", "energy"]
 RELATIONS = ["base", "above", "below", "left", "right", "front", "behind", "inside", "around", "through", "at"]
 PATTERNS = ["single", "ring", "row", "corners", "mirror"]
 MIN_PARTS, MAX_PARTS = 10, 22
@@ -265,7 +267,7 @@ def clean_plan(raw: dict, name: str) -> list[dict]:
         part = {
             "name": label[0].upper() + label[1:], "system": str(item.get("system") or "General")[:60], "role": str(item.get("role") or "").strip()[:240],
             "shape": shape, "axis": item.get("axis") if item.get("axis") in {"x", "y", "z"} else "y", "size": size,
-            "material": item.get("material") if item.get("material") in MATERIALS else "steel",
+            "material": item.get("material") if item.get("material") in {*MATERIALS, *FINER} else "steel",
             "colour": item.get("colour") if item.get("colour") in looks.CHOICES else "natural",
             "place": place if place == "at" or parts else "base", "target": target["name"] if parts and target and place != "at" else "", "pos": pos,
             "count": count, "pattern": pattern, "detail": detail,

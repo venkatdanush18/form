@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Hologram } from './hologram.js';
 import { Cinema } from './cinema.js';
 import { Glow } from './glow.js';
-import { Surfaces } from './surface.js';
+import { FINELY, Surfaces } from './surface.js';
 import { Cover } from './cover.js';
 
 export const VIEWS = ['real', 'hologram', 'both'];
@@ -123,6 +123,9 @@ export class Views {
   /** Someone wants to use FORM now. */
   hurry() { if (this.cover.showing) { this.cover.end(); this.split = this.target(); } }
 
+  /** The colour of shadows on the floor belongs to the light (light.js). In the warehouse they are blue. */
+  shade(colour = 0x0a2550) { this.floor.material.color.setHex(colour); this.cinema.uniforms.dusk.value.set(...(colour === 0x0a2550 ? [0.010, 0.028, 0.075] : this.floor.material.color.toArray())); }
+
   target() { return this.cover.on ? 1 : this.view === 'real' ? 1 : this.view === 'hologram' ? 0 : this.half; }
 
   set(view) { if (VIEWS.includes(view)) this.view = view; }
@@ -148,6 +151,7 @@ export class Views {
       floor.visible = shown;
       this.blur += ((this.calm && !still.matches ? 1 : 0) - this.blur) * Math.min(1, delta * 3);
       this.surfaces.tick();
+      FINELY.value = this.quality < 2 ? 1 : 0;
       floor.material.opacity = this.placed ? this.world.about.shadow ?? 0.5 : 0.4;
       if (this.placed && shown && this.quality < 2 && this.world.about.gloss) this.reflect(this.world.about.gloss);
       // Close up, shade reaches less far and everything stays sharp, or it turns black and grainy.

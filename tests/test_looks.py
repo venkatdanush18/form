@@ -29,6 +29,11 @@ class Colours(unittest.TestCase):
         self.assertEqual(dressed("Cylinder", "painted-metal", evidence=[{"quote": "The cylinder is usually painted red."}])["tint"], list(looks.COLOURS["red"]))
         self.assertNotIn("tint", dressed("Cylinder", "painted-metal", evidence=[{"quote": "A red label is glued to the bottom."}]))
 
+    def test_a_finish_in_the_name_is_used(self):
+        for name, plain, finish in (("Chrome bumper", "steel", "chrome"), ("Titanium frame", "aluminium", "titanium"), ("Carbon fibre wing", "plastic", "carbon-fiber"), ("Crystal core", "glass", "crystal"), ("Marble top", "stone", "marble")):
+            self.assertEqual(dressed(name, plain)["material"], finish)
+        self.assertEqual(dressed("Crystal oscillator", "glass")["material"], "glass")
+
     def test_bare_materials_keep_their_own_colour(self):
         self.assertNotIn("tint", dressed("Crankshaft", "steel", colour="grey"))
         self.assertNotIn("tint", dressed("Handle", "wood", colour="blue"))
@@ -90,11 +95,24 @@ def look(**part): return cad.material_for({"material": "painted-metal", **part},
 paint = look(tint=[178, 28, 30])
 out["paint"] = [int(v) for v in paint.baseColorFactor]
 box = trimesh.creation.box(); box.visual = trimesh.visual.TextureVisuals(uv=box.vertices[:, :2], material=paint)
-glb = cad.lacquered(trimesh.Scene(box).export(file_type="glb"))
+glb = cad.finished(trimesh.Scene(box).export(file_type="glb"))
 size = struct.unpack_from("<I", glb, 12)[0]
 out["coat"] = "KHR_materials_clearcoat" in json.loads(glb[20:20 + size])["materials"][0]["extensions"] and struct.unpack_from("<I", glb, 8)[0] == len(glb) and trimesh.load(io.BytesIO(glb), file_type="glb") is not None
 out["clear"] = int(look(material="glass").baseColorFactor[3])
 out["lamp"] = [float(v) for v in look(material="glass", tint=[178, 28, 30], glow=[178, 28, 30]).emissiveFactor]
+energy = look(material="energy")
+out["energy"] = [float(v) for v in energy.emissiveFactor]
+gold = look(material="ceramic", tint=[212, 168, 74])
+out["gold"] = [gold.name, float(gold.metallicFactor)]
+import cad_details as details
+def solid(name, material, size, **more):
+    part = {"name": name, "material": material, "shape": "box", "size": size, "axis": "y", "detail": 0, "cuts": [], "count": 1, "positions": [[0, 0, 0]], **more}
+    bare, full = cad.build_part({**part, "plain": True})[0], cad.build_part(part)[0]
+    return [bare.volume, full.volume, len(full.faces()) - len(bare.faces()), all(item.is_valid for item in full.solids())]
+flat = {"make": "turned", "points": [[1, 0], [1, 1]], "curved": False, "open": "closed"}
+tube = {"make": "bent", "points": [[.5, .5, 0], [.5, .6, .5], [.5, .9, 1]], "curved": True, "thick": .3}
+out["details"] = {"knob": solid("Volume knob", "plastic", [40, 20, 40], drawing=flat), "plate": solid("Cover plate", "steel", [200, 120, 8]), "spout": solid("Spout", "steel", [30, 60, 120], shape="tube", drawing=tube),
+    "shelf": solid("Shelf", "wood", [200, 120, 8])}
 for kind in ("carved", "tower"):
     height = temple.ornament(kind, 256)
     out[kind] = [float(height.min()), float(height.max()), float(height.std())]
@@ -130,6 +148,20 @@ class Surfaces(unittest.TestCase):
         for found, shown in zip(self.found["paint"], (178, 28, 30, 255)):
             self.assertAlmostEqual(255 * (found / 255) ** (1 / 2.2) if shown < 255 else found, shown, delta=6)
         self.assertTrue(self.found["coat"])
+
+    def test_energy_glows_and_gold_is_metal(self):
+        self.assertGreater(max(self.found["energy"]), 0.5)
+        self.assertEqual(self.found["gold"], ["brass", 1.0])
+
+    def test_small_details_follow_what_a_part_is(self):
+        details = self.found["details"]
+        for name, (bare, full, faces, valid) in details.items():
+            self.assertTrue(valid, name)
+            self.assertLess(abs(full / bare - 1), 0.5 if name == "spout" else 0.2, name)
+        self.assertGreater(details["knob"][2], 20)  # grooves for the fingers
+        self.assertGreater(details["plate"][2], 20)  # four screws
+        self.assertLess(details["spout"][1], details["spout"][0])  # open ends
+        self.assertEqual(details["shelf"][2], 0)  # a plain board stays plain
 
     def test_glass_is_clear_and_a_red_lamp_gives_red_light(self):
         self.assertLess(self.found["clear"], 90)

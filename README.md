@@ -217,6 +217,8 @@ python3 tools/validate_asset_contract.py object.glb object.manifest.json
 
 ### Open-source components for separate parts
 
+`src/credits.json` is the full list that the About window shows. A test checks that every bundled file and texture is in it, with a licence that fits GPL-3.0-or-later.
+
 | Component | Use | License |
 | --- | --- | --- |
 | [Objaverse 1.0](https://huggingface.co/datasets/allenai/objaverse) | Realistic models | List ODC-By 1.0, each model CC BY, CC BY-SA, or CC0 |

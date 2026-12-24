@@ -17,9 +17,16 @@ CHOICES = ["natural", *COLOURS]  # what a plan may say
 SAME = {"gray": "grey", "amber": "orange", "golden": "gold", "beige": "cream", "violet": "purple", "clear": "natural"}
 _WORDS = "|".join([*COLOURS, *SAME])
 WORD = re.compile(rf"\b({_WORDS})\b", re.I)
-PAINTABLE = {"painted-metal", "white-paint", "plastic", "fabric", "leather", "ceramic", "glass", "rubber", "organic", "water"}
+PAINTABLE = {"painted-metal", "white-paint", "plastic", "fabric", "leather", "ceramic", "glass", "rubber", "organic", "water", "anodized", "crystal", "energy", "marble", "composite", "frosted-glass", "carbon-fiber"}
 METAL = {"steel", "dark-metal", "aluminium"}
 PAINT = {"white", "black", "red", "orange", "yellow", "green", "blue", "cream"}  # on metal these can only be paint
+METALLIC = {"steel", "dark-metal", "aluminium", "painted-metal"}
+NAMED = [  # a finish that the part's own name gives, and the plain materials it may take the place of
+    (re.compile(r"\bblack chrome\b", re.I), METALLIC | {"plastic"}, "black-chrome"), (re.compile(r"\bchromed?\b", re.I), METALLIC | {"plastic"}, "chrome"),
+    (re.compile(r"\btitanium\b", re.I), METALLIC, "titanium"), (re.compile(r"\bgun ?metal\b", re.I), METALLIC, "gunmetal"), (re.compile(r"\banodi[sz]ed\b", re.I), METALLIC, "anodized"),
+    (re.compile(r"\bcarbon[ -]?fib(?:er|re)\b", re.I), METALLIC | {"plastic", "fabric", "rubber"}, "carbon-fiber"), (re.compile(r"\bmarble\b", re.I), {"stone", "ceramic", "concrete"}, "marble"),
+    (re.compile(r"\bfrosted\b", re.I), {"glass", "plastic"}, "frosted-glass"), (re.compile(r"\b(?:crystals?|gem(?:stone)?s?|diamonds?)\b(?! (?:display|oscillator|holder|clamp|mount))", re.I), {"glass", "ceramic", "stone", "plastic"}, "crystal"),
+]
 MEANING = [  # colours that road and safety rules fix for every machine
     (re.compile(r"\b(?:tail|brake|stop|rear)[ -]?(?:lights?|lamps?)\b", re.I), "red"),
     (re.compile(r"\b(?:indicator|turn[ -]?signal|blinker|hazard)s?\b(?=.*\b(?:lights?|lamps?|lens(?:es)?)\b)|\b(?:turn[ -]?signal|blinker)s?\b", re.I), "orange"),
@@ -76,6 +83,10 @@ def dress(parts: list[dict]) -> list[dict]:
     for part in parts:
         part.pop("tint", None)
         part.pop("glow", None)
+        for words, plain, finish in NAMED:
+            if part["material"] in plain and words.search(part["name"]):
+                part["material"] = finish
+                break
         colour = colour_of(part)
         if colour and (part["material"] in PAINTABLE or ((part["material"] in METAL or part.get("painted")) and colour in PAINT)):
             part["tint"] = list(COLOURS[colour])

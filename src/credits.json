@@ -1,0 +1,22 @@
+[
+  {"name": "three.js", "use": "Drawing in 3D", "licence": "MIT", "link": "https://threejs.org", "credit": "three.js authors", "files": ["vendor/three"]},
+  {"name": "fflate", "use": "Packs AR files", "licence": "MIT", "link": "https://github.com/101arrowz/fflate", "credit": "Arjun Barrett", "files": ["vendor/three/addons/libs"]},
+  {"name": "QR Code Generator", "use": "QR code for sharing", "licence": "MIT", "link": "https://github.com/kazuhikoarase/qrcode-generator", "credit": "Kazuhiko Arase", "files": ["vendor/qrcode"]},
+  {"name": "Mediabunny", "use": "MP4 files", "licence": "MPL-2.0", "link": "https://mediabunny.dev", "credit": "Vanilagy and contributors", "files": ["vendor/mediabunny"]},
+  {"name": "Sculta", "use": "Quick previews", "licence": "GPL-3.0-or-later", "link": "https://www.npmjs.com/package/sculta-3d", "credit": "Sculta authors", "files": ["sculta-3d"]},
+  {"name": "build123d", "use": "Solids of drawn objects, STEP files", "licence": "Apache-2.0", "link": "https://github.com/gumyr/build123d", "credit": "build123d contributors", "files": []},
+  {"name": "MediaPipe", "use": "Hand control", "licence": "Apache-2.0", "link": "https://github.com/google-ai-edge/mediapipe", "credit": "Google", "files": []},
+  {"name": "CLIP ViT-B/16", "use": "Checks that an object looks like its name", "licence": "MIT", "link": "https://huggingface.co/Xenova/clip-vit-base-patch16", "credit": "OpenAI", "files": []},
+  {"name": "Kokoro 82M", "use": "Voices", "licence": "Apache-2.0", "link": "https://huggingface.co/hexgrad/Kokoro-82M", "credit": "hexgrad", "files": []},
+  {"name": "Objaverse 1.0", "use": "Realistic models by many artists. Each one is named above its model, with its own licence", "licence": "ODC-By-1.0", "link": "https://huggingface.co/datasets/allenai/objaverse", "credit": "Allen Institute for AI and the artists", "files": []},
+  {"name": "BodyParts3D", "use": "Human anatomy", "licence": "CC-BY-4.0", "link": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html", "credit": "© The Database Center for Life Science licensed under CC Attribution 4.0 International", "files": []},
+  {"name": "Studio Small 09", "use": "Studio light and reflections", "licence": "CC0-1.0", "link": "https://polyhaven.com/a/studio_small_09", "credit": "Sergej Majboroda, Poly Haven", "files": ["vendor/environments/studio_small_09_1k.hdr"]},
+  {"name": "Empty Warehouse 01", "use": "The warehouse behind the object, and its light", "licence": "CC0-1.0", "link": "https://polyhaven.com/a/empty_warehouse_01", "credit": "Poly Haven", "files": ["brand/places/warehouse.jpg"]},
+  {"name": "Rubber004", "use": "Rubber surface", "licence": "CC0-1.0", "link": "https://ambientcg.com/a/Rubber004", "credit": "Lennart Demes, ambientCG", "files": ["textures/rubber"]},
+  {"name": "Wood051", "use": "Wood surface", "licence": "CC0-1.0", "link": "https://ambientcg.com/a/Wood051", "credit": "Lennart Demes, ambientCG", "files": ["textures/wood"]},
+  {"name": "Concrete034", "use": "Concrete surface", "licence": "CC0-1.0", "link": "https://ambientcg.com/a/Concrete034", "credit": "Lennart Demes, ambientCG", "files": ["textures/concrete"]},
+  {"name": "Rock030", "use": "Stone surface", "licence": "CC0-1.0", "link": "https://ambientcg.com/a/Rock030", "credit": "Lennart Demes, ambientCG", "files": ["textures/stone"]},
+  {"name": "Fabric030", "use": "Fabric surface", "licence": "CC0-1.0", "link": "https://ambientcg.com/a/Fabric030", "credit": "Lennart Demes, ambientCG", "files": ["textures/fabric"]},
+  {"name": "Leather026", "use": "Leather surface", "licence": "CC0-1.0", "link": "https://ambientcg.com/a/Leather026", "credit": "Lennart Demes, ambientCG", "files": ["textures/leather"]},
+  {"name": "Manrope, Sora and DM Mono", "use": "Letters", "licence": "OFL-1.1", "link": "https://fonts.google.com", "credit": "Mikhail Sharanda, Jonathan Barnbrook, Julián Moncada and Colophon Foundry", "files": []}
+]

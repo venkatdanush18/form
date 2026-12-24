@@ -474,7 +474,7 @@ def second_look(name: str, answer: dict, closest: list[str], loose: list[str]) -
     return "\n\n".join(filter(None, [
         f"The picture shows one model from three sides: from the front left, from the front, and from its right side. It should look like a real {name}" + (f", but it looks more like: {', '.join(closest)}." if closest else "."),
         f"BODY {body.get('name')}: {body.get('kind')}, {body.get('stands')}\nPARTS\n" + "\n".join(rows), loose and "These parts hang in the air: " + ", ".join(loose), _listed(),
-        f"wrong = in one sentence, the biggest difference from a real {name}. Then give the 1 to 3 changes that help most. do = " + "; ".join(f"{key}: {text}" for key, text in CHANGES.items()) + ". Use the exact name of the part. Leave everything that is right alone. body = the right piece for the body, and how it stands.",
+        f"First look for a part in the wrong place: one that sticks up into the air, stands beside what it belongs to, or is far too big. wrong = in one sentence, the biggest difference from a real {name}. Then give up to 3 changes that help most, or none when it looks right. do = " + "; ".join(f"{key}: {text}" for key, text in CHANGES.items()) + ". Use the exact name of the part. Leave everything that is right alone. body = the right piece for the body, and how it stands.",
     ]))
 
 
@@ -482,7 +482,7 @@ def review(model: str, text: str, picture: str, stopped: Callable[[], bool] = la
     whole = schema()["properties"]
     part, body = whole["parts"]["items"], whole["body"]["properties"]
     changes = {"type": "object", "properties": {"do": {"type": "string", "enum": list(CHANGES)}, **part["properties"]}, "required": ["do", *part["required"]]}
-    form = {"wrong": {"type": "string", "maxLength": 200}, "body": {"type": "object", "properties": {key: body[key] for key in ("kind", "stands")}, "required": ["kind", "stands"]}, "changes": {"type": "array", "minItems": 1, "maxItems": 3, "items": changes}}
+    form = {"wrong": {"type": "string", "maxLength": 200}, "body": {"type": "object", "properties": {key: body[key] for key in ("kind", "stands")}, "required": ["kind", "stands"]}, "changes": {"type": "array", "minItems": 0, "maxItems": 3, "items": changes}}
     payload = {
         "model": model, "think": False, "format": {"type": "object", "properties": form, "required": list(form)}, "options": {"temperature": 0.2, "num_predict": 600, "num_ctx": 8192, "repeat_penalty": 1.0},
         "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text, "images": [picture]}],
