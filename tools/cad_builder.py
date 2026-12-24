@@ -25,19 +25,25 @@ from PIL import Image
 from scipy.interpolate import PchipInterpolator
 from trimesh.visual.material import PBRMaterial
 
+from cad_details import bent_ends, detailed
+
+SCANNED = {"rubber", "wood", "concrete", "stone", "fabric", "leather"}  # the rest are too even for a photo, so src/look/surface.js draws them
 FALLBACK = {  # base colour, metallic, roughness, texture tile in metres
-    "steel": ((190, 196, 200), 1.0, 0.35, 0.25), "dark-metal": ((62, 66, 70), 0.9, 0.5, 0.25), "aluminium": ((214, 217, 220), 1.0, 0.3, 0.25),
-    "copper": ((196, 112, 66), 1.0, 0.32, 0.25), "brass": ((206, 168, 82), 1.0, 0.3, 0.25), "painted-metal": ((168, 48, 40), 0.1, 0.38, 0.5), "white-paint": ((232, 235, 236), 0.0, 0.42, 0.5),
-    "plastic": ((62, 72, 80), 0.0, 0.5, 0.15), "rubber": ((26, 27, 29), 0.0, 0.85, 0.15), "glass": ((170, 210, 220), 0.0, 0.08, 1.0),
+    "steel": ((190, 196, 200), 1.0, 0.24, 0.25), "dark-metal": ((74, 78, 84), 1.0, 0.4, 0.25), "aluminium": ((214, 217, 220), 1.0, 0.34, 0.25),
+    "copper": ((214, 122, 78), 1.0, 0.24, 0.25), "brass": ((222, 180, 96), 1.0, 0.22, 0.25), "painted-metal": ((168, 48, 40), 0.1, 0.38, 0.5), "white-paint": ((232, 235, 236), 0.0, 0.42, 0.5),
+    "plastic": ((62, 72, 80), 0.0, 0.42, 0.15), "rubber": ((26, 27, 29), 0.0, 0.85, 0.15), "glass": ((170, 210, 220), 0.0, 0.08, 1.0),
     "wood": ((150, 104, 66), 0.0, 0.65, 0.6), "concrete": ((150, 150, 146), 0.0, 0.9, 1.5), "stone": ((130, 124, 116), 0.0, 0.9, 1.5),
-    "fabric": ((92, 100, 112), 0.0, 0.95, 0.2), "leather": ((104, 68, 46), 0.0, 0.7, 0.3), "ceramic": ((236, 236, 230), 0.0, 0.2, 0.4),
+    "fabric": ((92, 100, 112), 0.0, 0.95, 0.2), "leather": ((104, 68, 46), 0.0, 0.7, 0.3), "ceramic": ((236, 236, 230), 0.0, 0.16, 0.4),
+    "titanium": ((172, 167, 160), 1.0, 0.36, 0.25), "chrome": ((232, 234, 238), 1.0, 0.07, 0.25), "black-chrome": ((44, 46, 51), 1.0, 0.1, 0.25),
+    "gunmetal": ((98, 104, 113), 1.0, 0.34, 0.25), "anodized": ((52, 104, 176), 1.0, 0.36, 0.25), "carbon-fiber": ((26, 27, 30), 0.0, 0.32, 0.1),
+    "composite": ((206, 209, 211), 0.0, 0.5, 0.2), "marble": ((232, 230, 225), 0.0, 0.2, 0.5), "frosted-glass": ((208, 226, 232), 0.0, 0.62, 1.0),
+    "crystal": ((128, 194, 255), 0.0, 0.07, 0.3), "energy": ((58, 158, 255), 0.0, 0.5, 0.3),
     "water": ((54, 128, 176), 0.0, 0.08, 1.0), "organic": ((112, 140, 92), 0.0, 0.8, 0.3),
 }
 ROUND = {"sphere", "dome", "torus", "gear", "blades", "cage", "coil", "windings", "wheel", "tire", "bolt", "cone", "tube", "cylinder", "shaft", "finned"}
 ROUND |= {"stator", "coils", "rotorcore", "rotorcage", "bearing", "piston", "flywheel", "pulley", "planetary", "brakedisc", "stages", "impeller", "casing", "crankshaft", "camshaft", "cell", "sleeve"}
 PADDED = {"sphere", "dome", "torus", "blades"}
 TAPERED = {"cone", "sphere", "dome"}  # a straight bore would break through their walls
-TEXTURE_ALIAS = {"copper": "steel", "brass": "steel"}
 
 
 def turned(profile: list[tuple[float, float]]):
@@ -557,7 +563,7 @@ def drawn_shape(part: dict):
         line = flowing(points) if drawing["curved"] else np.array(points, float)
         line = [(float(radius) * r, (float(at) - 0.5) * l) for radius, at in line]
         if opened == "closed":
-            return TURN[part["axis"]] * turned([(0, line[0][1]), *line, (0, line[-1][1])])
+            return TURN[part["axis"]] * turned(bent_ends([(0, line[0][1]), *line, (0, line[-1][1])]))
         wall = min(r, l) * 0.08
         inner = [(max(radius - wall, r * 0.01), at) for radius, at in line]
         low, high = line[0][1] + (0 if opened in {"bottom", "both"} else wall), line[-1][1] - (0 if opened in {"top", "both"} else wall)
@@ -642,6 +648,8 @@ def build_part(part: dict):
     except Exception as error:
         notes.append(f"Detailed {part['shape']} failed ({type(error).__name__}); a plain block of the same size is used.")
         shape = Box(*part["size"])
+    if not part.get("plain"):
+        shape = detailed(shape, part, shrunk)
     if part.get("seam"):
         try:
             line = seamed(shape, part)
@@ -713,9 +721,11 @@ def brighten(image: Image.Image, target: float) -> Image.Image:
     return Image.fromarray(np.clip((pixels - mean) * min(1.6, target / max(mean, 1)) * (0.25 if mean < 20 else 1) + target, 0, 255).astype(np.uint8))
 
 
+GILT = {(212, 168, 74): "brass", (196, 200, 204): "aluminium"}  # gold and silver, as backend/assembly/looks.py gives them
 PAINTED = {"painted-metal", "white-paint"}
 METALS = {"steel", "dark-metal", "aluminium", "copper", "brass"}
-CLEAR = {"glass": 46, "water": 120}  # how much of it is seen, from 0 to 255
+GLAZED = {"ceramic": (1.0, 0.03), "carbon-fiber": (1.0, 0.04), "marble": (0.6, 0.08), "crystal": (1.0, 0.02), "energy": (0.6, 0.1)}  # a clear top layer: how much, and how rough
+CLEAR = {"glass": 46, "water": 120, "frosted-glass": 150}  # how much of it is seen, from 0 to 255
 
 
 def recoloured(image: Image.Image, colour: tuple[int, int, int]) -> Image.Image:
@@ -733,17 +743,21 @@ def in_file(colour, metallic: float, alpha: int = 255) -> list[int]:
 def material_for(part: dict, textures: Path, cache: dict) -> tuple[PBRMaterial, float, str]:
     """The surface of a part: its material, and the tint and glow that backend/assembly/looks.py gave it."""
     name, tint, glow = part["material"], part.get("tint"), part.get("glow")
+    if tint and tuple(tint) in GILT and name not in {"glass", "water", "fabric", "leather", "rubber"}:
+        name, tint = GILT[tuple(tint)], None  # gold on a cup or a trophy is metal, not yellow paint
     key = (name, tuple(tint or ()), tuple(glow or ()))
     if key in cache:
         return cache[key]
     colour, metallic, roughness, tile = FALLBACK.get(name, FALLBACK["steel"])
+    if name == "energy" and not glow:
+        glow = tint or colour
     if tint:
         colour = tuple(tint)
         if name in METALS:  # colour on metal is paint
             metallic, roughness = 0.0, 0.38
-    folder = textures / TEXTURE_ALIAS.get(name, name)
+    folder = textures / name
     source, options = "", {}
-    if (folder / "color.jpg").is_file() and not glow and not (tint and name in METALS):
+    if name in SCANNED and (folder / "color.jpg").is_file() and not glow and not (tint and name in METALS):
         load = lambda file: Image.open(folder / file).convert("RGB")
         options["baseColorTexture"] = recoloured(load("color.jpg"), colour) if tint else brighten(load("color.jpg"), BRIGHTNESS.get(name, 0))
         if (folder / "normal.jpg").is_file():
@@ -751,8 +765,6 @@ def material_for(part: dict, textures: Path, cache: dict) -> tuple[PBRMaterial, 
         if (folder / "orm.jpg").is_file():
             options["metallicRoughnessTexture"] = load("orm.jpg")
             metallic = roughness = 1.0
-        if name in TEXTURE_ALIAS:
-            options["baseColorFactor"] = in_file(colour, metallic)
         source = json.loads((folder / "material.json").read_text()).get("url", "")
     else:
         clear = CLEAR.get(name, 255) if not glow else 255
@@ -766,19 +778,22 @@ def material_for(part: dict, textures: Path, cache: dict) -> tuple[PBRMaterial, 
     return cache[key]
 
 
-def lacquered(glb: bytes) -> bytes:
-    """Give paint its clear top coat. trimesh cannot write that part of the glTF format, so it is added to the file."""
+def finished(glb: bytes) -> bytes:
+    """Give paint and glaze their clear top coat, and say what each material is, so FORM can draw its fine surface.
+    trimesh cannot write these parts of the glTF format, so they are added to the file."""
     length = struct.unpack_from("<I", glb, 12)[0]
     scene = json.loads(glb[20:20 + length])
     coated = False
     for material in scene.get("materials", []):
-        name = material.get("name", "").split(" #")
-        if name[0] in PAINTED or (len(name) > 1 and name[0] in METALS):
-            material.setdefault("extensions", {})["KHR_materials_clearcoat"] = {"clearcoatFactor": 0.8, "clearcoatRoughnessFactor": 0.07}
+        name = material.get("name", "").split(" lit")[0].split(" #")
+        painted_metal = name[0] in PAINTED or (len(name) > 1 and name[0] in METALS)
+        material["extras"] = {"surface": "paint" if painted_metal else name[0], "tile": FALLBACK.get(name[0], FALLBACK["steel"])[3]}
+        if painted_metal or name[0] in GLAZED:
+            coat, rough = (0.8, 0.07) if painted_metal else GLAZED[name[0]]
+            material.setdefault("extensions", {})["KHR_materials_clearcoat"] = {"clearcoatFactor": coat, "clearcoatRoughnessFactor": rough}
             coated = True
-    if not coated:
-        return glb
-    scene["extensionsUsed"] = sorted({*scene.get("extensionsUsed", []), "KHR_materials_clearcoat"})
+    if coated:
+        scene["extensionsUsed"] = sorted({*scene.get("extensionsUsed", []), "KHR_materials_clearcoat"})
     text = json.dumps(scene, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
     rest = glb[20 + length:]
@@ -786,10 +801,12 @@ def lacquered(glb: bytes) -> bytes:
 
 
 def painted(surface, material: PBRMaterial, tile: float):
-    """Smooth shading, and a box projection in real metres, so every part shows its texture at one consistent scale."""
+    """Smooth shading, and a box projection in real metres, so every part shows its texture at one consistent scale.
+    The texture runs along the part, as wood grain and the lines on brushed metal do."""
     mesh = trimesh.graph.smooth_shade(surface, angle=math.radians(32))
     dominant = np.abs(mesh.vertex_normals).argmax(axis=1)
-    pairs = np.array([[2, 1], [0, 2], [0, 1]])[dominant]
+    order = np.argsort(-mesh.extents, kind="stable")
+    pairs = np.array([[axis for axis in order if axis != facing] for facing in range(3)])[dominant]
     mesh.visual = trimesh.visual.TextureVisuals(uv=np.take_along_axis(mesh.vertices, pairs, axis=1) / tile, material=material)
     return mesh
 
@@ -832,7 +849,7 @@ def main() -> int:
             "volume_mm3": shape.volume, "watertight": watertight, "triangles": len(mesh.faces), "texture": texture, "notes": notes,
         })
         print(json.dumps({"part": node, "done": index, "total": total}), flush=True)
-    (output / "model.glb").write_bytes(lacquered(scene.export(file_type="glb")))
+    (output / "model.glb").write_bytes(finished(scene.export(file_type="glb")))
     try:
         export_step(Compound(label=recipe["name"], children=solids), str(output / "model.step"))
     except Exception as error:

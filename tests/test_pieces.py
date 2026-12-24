@@ -112,8 +112,16 @@ class Correcting(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(pieces, "ask", side_effect=lambda *_: copy.deepcopy(DRILL)), mock.patch.object(jobs, "_refined", side_effect=lambda job, answer, *_: answer), mock.patch.object(pieces, "review", side_effect=lambda *_: next(answers)), mock.patch.object(jobs, "_run_builder"), mock.patch.object(jobs, "_look", side_effect=look):
             return jobs._put_together(jobs.Job("t", "drill", "", [], "m"), jobs_research(), Path(folder))
 
-    def test_it_stops_when_the_shape_is_good(self):
-        self.assertEqual(self.rounds([3.0])[1], 1)
+    def test_it_looks_once_even_when_the_likeness_is_good(self):
+        plan, tries = self.rounds([3.0, 2.8])  # one stray part hardly changes the likeness, so the corrected one is kept
+        self.assertEqual(tries, 2)
+        grip = next(part for part in plan["parts"] if part["name"] == "Grip")
+        usual = next(part for part in pieces.assemble(DRILL)["parts"] if part["name"] == "Grip")
+        self.assertLess(grip["h"], usual["h"])
+
+    def test_it_stops_when_nothing_is_wrong(self):
+        with mock.patch.object(pieces, "changed", side_effect=lambda answer, _: answer):
+            self.assertEqual(self.rounds([3.0])[1], 1)
 
     def test_it_gives_up_after_a_few_rounds_and_keeps_the_best(self):
         plan, tries = self.rounds([-6, -3, -5])

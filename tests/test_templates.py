@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from backend.assembly import jobs, layout, looks, machine_kit, planner, templates
+from backend.assembly import blueprints, jobs, layout, looks, machine_kit, planner, templates
 from backend.assembly.research import Research
 
 LIMIT_BYTES = 120_000
@@ -20,6 +20,11 @@ def ready(name: str) -> list[dict]:
 
 
 class TemplateTests(unittest.TestCase):
+    def test_a_good_online_model_comes_before_a_template(self):
+        self.assertIsNotNone(blueprints.find_blueprint("teapot"))
+        self.assertIsNone(blueprints.by_hand("teapot"))  # so the search is not cut short, see jobs._offer and jobs.build_real
+        self.assertIsNotNone(blueprints.by_hand("desk fan"))
+
     def test_there_are_a_hundred_in_one_small_file(self):
         self.assertGreaterEqual(len(TITLES), 100)
         self.assertEqual(len(TITLES), len({name.casefold() for name in TITLES}))

@@ -22,7 +22,7 @@ export function createRealisticView(scene, renderer) {
   key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -3.4, right: 3.4, top: 3.4, bottom: -3.4, near: 1, far: 18 });
   key.shadow.bias = -0.0003;
-  key.shadow.normalBias = 0.012;
+  key.shadow.normalBias = 0.03;
   key.shadow.radius = 7;
   const rim = new THREE.DirectionalLight(0xb9d4ff, 1.5);
   rim.position.set(3.2, 2.6, -6.5);

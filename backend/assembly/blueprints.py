@@ -235,6 +235,11 @@ def _row(item: dict) -> dict:
 
 
 def find_blueprint(name: str) -> dict | None:
+    """The ready layout for a name: one written by hand, or one of the templates."""
+    return by_hand(name) or templates.find(name)
+
+
+def by_hand(name: str) -> dict | None:
     if not terms(name):
         return None
     for pattern, table, summary in BLUEPRINTS:
@@ -242,4 +247,4 @@ def find_blueprint(name: str) -> dict | None:
             unit, *rows = table.splitlines()
             keys = ("name", "system", "role", "shape", "axis", "w", "h", "d", "material", "place", "target", "count", "pattern", "detail")
             return {"summary": summary, "unit": unit, "parts": [_row(dict(zip(keys, row.split("|")))) for row in rows]}
-    return templates.find(name)
+    return None

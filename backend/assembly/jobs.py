@@ -382,7 +382,7 @@ def _offer(job: Job, work: Path) -> dict:
         return "data:image/jpeg;base64," + base64.b64encode(path.read_bytes()).decode() if path and path.is_file() else ""
 
     return {
-        "skip": False, "closest": closest, "place": job.place, "similar_only": not found or bool(closest), "none": not found, "kit": temple_kit.suits(job.name, research), "own_layout": blueprints.find_blueprint(job.name) is not None,
+        "skip": False, "closest": closest, "place": job.place, "similar_only": not found or bool(closest), "none": not found, "kit": temple_kit.suits(job.name, research), "own_layout": blueprints.by_hand(job.name) is not None,
         "sure": bool(found) and not closest and (found[0]["uid"] == memory.get("picked") or realmodels.certain(found[0])),
         "options": [{"uid": item["uid"], "name": item["name"][:80], "author": item["author"], "picture": picture(item), "wrong": item["uid"] in memory.get("wrong", [])} for item in shown],
     }
@@ -479,7 +479,7 @@ def build_real(job: Job, work: Path) -> dict | None:
     guess = 0.0
     job.report(1, 34, "Choosing the most realistic match")
     known, typical = _hints(job)
-    own_layout = blueprints.find_blueprint(job.name) is not None and not job.pick
+    own_layout = blueprints.by_hand(job.name) is not None and not job.pick  # a ready template is only for when no model is found
     turning = own_layout and bool(SPINS.search(job.name))
     chosen = spare = None
     for step in range(len(found)):
@@ -806,9 +806,10 @@ def _put_together(job: Job, research, work: Path) -> tuple[dict, int] | None:
             if found is None:  # the checker is not installed, so the first try is the answer
                 best = 0.0, plan, answer, found, b""
                 break
-            if best is None or _score(found) > best[0]:
+            # A correction made by looking may lower the likeness a little and still be right: the check does not see one stray part.
+            if best is None or _score(found) > best[0] - (0.5 if tries == 2 and found["recognisable"] else 0):
                 best = _score(found), plan, answer, found, (folder / "look.jpg").read_bytes()
-            if best[3]["margin"] >= GOOD and not best[3]["loose"]:
+            if tries > 1 and best[3]["margin"] >= GOOD and not best[3]["loose"]:
                 break
         if tries == TRIES or job.cancelled.is_set():
             break
@@ -816,7 +817,13 @@ def _put_together(job: Job, research, work: Path) -> tuple[dict, int] | None:
             job.report(1, 45, "Looking at the result to find what is wrong")
             _, _, answer, found, picture = best
             look = pieces.second_look(job.name, answer, [] if found["recognisable"] else found["others"], found["loose"])
-            answer = pieces.meant(pieces.changed(answer, pieces.review(job.model, look, base64.b64encode(picture).decode(), job.cancelled.is_set)), job.name)
+            said = pieces.review(job.model, look, base64.b64encode(picture).decode(), job.cancelled.is_set)
+            if found["recognisable"]:
+                said.pop("body", None)  # the main shape is right already
+            better = pieces.meant(pieces.changed(answer, said), job.name)
+            if better == answer and found["margin"] >= GOOD and not found["loose"]:
+                break  # it looks right as it is
+            answer = better
         else:
             job.report(1, 48, "Starting again with other pieces")
             answer = pieces.meant(pieces.ask(job.model, question, job.cancelled.is_set, 0.8), job.name)

@@ -50,6 +50,8 @@ test('every kind of material gets a surface, and ready-made detail is mostly lef
   assert.equal(surfaceKind({ ...standard, map: {} }), 'pictured');
   assert.equal(surfaceKind({ ...standard, metalness: 1 }), 'metal');
   assert.equal(surfaceKind(standard), 'plain');
+  assert.equal(surfaceKind({ ...standard, userData: { surface: 'titanium' } }), 'made');
+  assert.equal(surfaceKind({ ...standard, map: {}, userData: { surface: 'wood' } }), 'pictured');
   assert.equal(surfaceKind({ isMeshBasicMaterial: true }), null);
   assert.equal(surfaceKind({ ...standard, userData: { glass: 0.2 } }), 'glass');
 });
